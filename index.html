@@ -28,7 +28,7 @@
 <p class="muted">Pilih tanggal dan shift sekali. Masukkan data setiap part, lalu tekan SAVE. Ulangi sampai seluruh part pada shift tersebut selesai.</p>
 <div class="row"><div><label>Tanggal Delivery</label><input id="dDate" type="date" onchange="renderDeliveryCurrent()"></div><div><label>Shift</label><select id="dSession" onchange="renderDeliveryCurrent()"><option value="Session 1">Shift 1</option><option value="Session 2">Shift 2</option><option value="Session 3">Shift 3</option></select></div></div>
 <div class="notice">Setiap kombinasi tanggal dan shift disimpan sebagai batch terpisah. Shift berbeda pada tanggal yang sama tidak akan digabung.</div>
-<label>PIC Delivery</label><select id="dPic"><option value="">Pilih PIC</option></select><label>Model / Part</label><select id="dModel"></select>
+<label>PIC Delivery</label><select id="dPic" onchange="renderDeliveryCurrent()"><option value="">Pilih PIC</option></select><label>Model / Part</label><select id="dModel"></select>
 <label>Berat label (KG)</label><input id="dWeight" type="number" inputmode="decimal" step="0.001" min="0.001" placeholder="Contoh: 25.500">
 <label>Barcode / Unique QR Code</label><div class="row"><input id="dQr" placeholder="Scan atau ketik barcode"><button class="secondary" onclick="scan('dQr')">Scan</button></div>
 <div id="reader" class="hidden"></div><input type="hidden" id="dEditId"><button id="saveDeliveryBtn" style="width:100%;margin-top:14px" onclick="saveDelivery()">SAVE PART DELIVERY</button><button id="cancelEditBtn" class="secondary hidden" style="width:100%;margin-top:8px" onclick="cancelDeliveryEdit()">BATAL EDIT</button><div id="dMsg"></div></div>
@@ -103,7 +103,7 @@ async function addPic(){
  $('newPic').value='';msg('picMsg','PIC berhasil ditambahkan.');await loadPics();$('dPic').value=name;
 }
 
-async function getSession(date,code){let {data,error}=await sb.from('work_sessions').select('id').eq('work_date',date).eq('session_code',code).maybeSingle();if(error)throw error;if(data)return data.id;let r=await sb.from('work_sessions').insert({work_date:date,session_code:code}).select('id').single();if(r.error)throw r.error;return r.data.id}
+async function getSession(date,code,pic){let {data,error}=await sb.from('work_sessions').select('id').eq('work_date',date).eq('session_code',code).eq('pic_name',pic).maybeSingle();if(error)throw error;if(data)return data.id;let r=await sb.from('work_sessions').insert({work_date:date,session_code:code,pic_name:pic}).select('id').single();if(r.error)throw r.error;return r.data.id}
 async function saveDelivery(){
  const btn=$('saveDeliveryBtn');
  try{
@@ -115,7 +115,7 @@ async function saveDelivery(){
   if(!Number.isFinite(w)||w<=0)throw Error('Berat harus lebih besar dari 0 KG.');
   if(!q)throw Error('Barcode / QR Code wajib diisi atau discan.');
   btn.disabled=true;btn.textContent='MENYIMPAN...';
-  const sid=await getSession(date,shift);
+  const sid=await getSession(date,shift,pic);
   const editId=$('dEditId').value;
   let result;
   if(editId){
@@ -136,22 +136,25 @@ async function saveDelivery(){
 async function getPeriod(date,code){let sid=await getSession(date,code);let {data,error}=await sb.from('stock_taking_periods').select('id').eq('session_id',sid).maybeSingle();if(error)throw error;if(data)return data.id;let r=await sb.from('stock_taking_periods').insert({session_id:sid}).select('id').single();if(r.error)throw r.error;return r.data.id}
 async function saveStock(){try{let w=Number($('sWeight').value),q=$('sQr').value.trim(),m=$('sModel').value;if(!m||!q||!Number.isFinite(w)||w<=0)throw Error('Pilih model, isi berat valid, dan scan QR.');let pid=await getPeriod($('sDate').value,$('sSession').value);let {error}=await sb.from('stock_taking_records').insert({period_id:pid,model_id:m,qr_code:q,weight_kg:w,created_by:user.id});if(error){if(error.code==='23505')throw Error('QR sudah tercatat pada periode stock ini.');throw error}$('sWeight').value='';$('sQr').value='';msg('sMsg','Stock actual berhasil disimpan.');await refresh()}catch(e){msg('sMsg',e.message,true)}}
 async function addModel(){if(appRole!=='admin'){msg('mMsg','Hanya Admin yang dapat mengelola Master Model.',true);return}let code=$('newModel').value.trim().toUpperCase(),name=$('newName').value.trim()||code;if(!code){msg('mMsg','Kode model wajib diisi.',true);return}let {error}=await sb.from('part_models').insert({model_code:code,model_name:name});if(error){msg('mMsg',error.message,true);return}$('newModel').value='';$('newName').value='';msg('mMsg','Model berhasil ditambahkan.');await loadModels()}
-async function refresh(){let {data:d,error:de}=await sb.from('delivery_records').select('*,part_models(model_code),work_sessions(id,work_date,session_code)').order('created_at',{ascending:false}).limit(500);if(de){console.error(de);return}let {data:s,error:se}=await sb.from('stock_taking_records').select('*,part_models(model_code),stock_taking_periods(work_sessions(work_date,session_code))').order('created_at',{ascending:false}).limit(500);if(se)console.error(se);cachedDelivery=d||[];cachedStock=s||[];render()}
+async function refresh(){let {data:d,error:de}=await sb.from('delivery_records').select('*,part_models(model_code),work_sessions(id,work_date,session_code,pic_name)').order('created_at',{ascending:false}).limit(500);if(de){console.error(de);return}let {data:s,error:se}=await sb.from('stock_taking_records').select('*,part_models(model_code),stock_taking_periods(work_sessions(work_date,session_code))').order('created_at',{ascending:false}).limit(500);if(se)console.error(se);cachedDelivery=d||[];cachedStock=s||[];render()}
 function render(){let groups=models.map(m=>({m,rows:cachedDelivery.filter(r=>r.model_id===m.id),total:cachedDelivery.filter(r=>r.model_id===m.id).reduce((a,r)=>a+Number(r.weight_kg),0)}));$('deliverySummary').innerHTML=groups.map(g=>`<div class="modelbox"><h3>${esc(g.m.model_code)}</h3><div class="total">${g.total.toFixed(3)} KG</div><b>${g.rows.length} PALLET</b>${g.rows.map(r=>`<div class="record"><span>${esc(r.qr_code)}</span><b>${Number(r.weight_kg).toFixed(3)} KG</b></div>`).join('')}</div>`).join('');$('dashPallet').textContent=cachedDelivery.length;$('dashDev').textContent='—';$('history').innerHTML=cachedDelivery.slice(0,12).map(r=>`<div class="record"><span>${esc(r.part_models?.model_code)} • ${esc(r.qr_code)}<br><small>${esc(r.work_sessions?.work_date||'')}</small></span><b>${Number(r.weight_kg).toFixed(3)} KG</b></div>`).join('')||'Belum ada data.';renderDeliveryCurrent();renderRecon()}
 async function renderDeliveryCurrent(){
- const date=$('dDate')?.value,shift=$('dSession')?.value,box=$('deliveryCurrent');if(!box||!date||!shift)return;
- const rows=cachedDelivery.filter(r=>r.work_sessions?.work_date===date&&r.work_sessions?.session_code===shift);
+ const date=$('dDate')?.value,shift=$('dSession')?.value,pic=$('dPic')?.value,box=$('deliveryCurrent');
+ if(!box||!date||!shift)return;
+ if(!pic){box.innerHTML='<p class="muted">Pilih PIC untuk melihat batch Delivery masing-masing.</p>';currentBatchSessionId=null;currentBatchLocked=false;const pc=$('waPushPanel');if(pc)pc.innerHTML='';return}
+ const rows=cachedDelivery.filter(r=>r.work_sessions?.work_date===date&&r.work_sessions?.session_code===shift&&r.work_sessions?.pic_name===pic);
  const total=rows.reduce((sum,r)=>sum+Number(r.weight_kg||0),0);
  currentBatchSessionId=rows[0]?.work_sessions?.id||null;currentBatchLocked=false;
  if(currentBatchSessionId){const {data:lock}=await sb.from('delivery_report_locks').select('locked').eq('session_id',currentBatchSessionId).maybeSingle();currentBatchLocked=!!lock?.locked}
- const inputCard=$('deliveryInputCard');if(inputCard)inputCard.classList.toggle('hidden',currentBatchLocked);
  const byModel=models.map(m=>({m,rows:rows.filter(r=>r.model_id===m.id)})).filter(x=>x.rows.length);
+ const inputCard=$('deliveryInputCard');if(inputCard)inputCard.classList.toggle('hidden',currentBatchLocked);
  box.innerHTML=`<div class="grid"><div class="metric"><span class="muted">Jumlah barcode tersimpan</span><b>${rows.length}</b></div><div class="metric"><span class="muted">Total berat batch</span><b>${total.toFixed(3)} KG</b></div></div>`+
- (currentBatchLocked?`<div class="notice" style="border-color:#16834a"><b>STATUS: ARCHIVE / SENT / LOCKED</b><p class="muted">Batch sudah masuk Archive. Tidak dapat ditambah atau diubah oleh anggota.</p></div>`:'')+
- (rows.length?byModel.map(g=>`<div class="modelbox"><h3>${esc(g.m.model_code)} • ${g.rows.length} data</h3>${g.rows.map((r,i)=>`<div class="record"><div style="flex:1;min-width:0"><div>${i+1}. ${esc(r.qr_code)}</div><div class="muted">PIC: ${esc(r.pic_name||"Belum diisi")}</div>${(appRole==='admin'||(r.created_by===user.id&&!currentBatchLocked))?`<div class="row-actions"><button class="secondary" onclick="editDelivery('${r.id}')">EDIT</button><button class="danger" onclick="deleteDelivery('${r.id}')">DELETE</button></div>`:''}</div><b>${Number(r.weight_kg).toFixed(3)} KG</b></div>`).join('')}<div class="total">${g.rows.reduce((a,r)=>a+Number(r.weight_kg),0).toFixed(3)} KG</div></div>`).join(''):'<p class="muted">Belum ada part tersimpan untuk tanggal dan shift ini.</p>')+
+ (currentBatchLocked?`<div class="notice" style="border-color:#16834a"><b>STATUS: ARCHIVE / SENT / LOCKED</b><p class="muted">Batch PIC ${esc(pic)} sudah dikirim. Tidak dapat ditambah atau diubah oleh anggota.</p></div>`:'')+
+ (rows.length?byModel.map(g=>`<div class="modelbox"><h3>${esc(g.m.model_code)} • ${g.rows.length} data</h3>${g.rows.map((r,i)=>`<div class="record"><div style="flex:1;min-width:0"><div>${i+1}. ${esc(r.qr_code)}</div><div class="muted">PIC: ${esc(r.pic_name||pic)}</div>${(appRole==='admin'||(r.created_by===user.id&&!currentBatchLocked))?`<div class="row-actions"><button class="secondary" onclick="editDelivery('${r.id}')">EDIT</button><button class="danger" onclick="deleteDelivery('${r.id}')">DELETE</button></div>`:''}</div><b>${Number(r.weight_kg).toFixed(3)} KG</b></div>`).join('')}<div class="total">${g.rows.reduce((a,r)=>a+Number(r.weight_kg),0).toFixed(3)} KG</div></div>`).join(''):'<p class="muted">Belum ada data untuk PIC ini pada tanggal dan shift terpilih.</p>')+
  (rows.length&&currentBatchLocked&&appRole==='admin'?`<button style="width:100%;margin-top:12px" onclick="unlockDeliveryBatch()">BUKA KUNCI BATCH (ADMIN)</button>`:'')+
  (rows.length&&!currentBatchLocked?`<button class="secondary" style="width:100%;margin-top:12px" onclick="confirmDeliverySent()">KONFIRMASI SUDAH DIKIRIM KE WA</button>`:'');
- if(currentBatchLocked){const panel=$('waPushPanel');if(panel)panel.innerHTML='<div class="notice"><b>ARCHIVE</b><p class="muted">Laporan ini sudah dikirim dan diarsipkan.</p></div>';}else{renderWaPushPanel(rows,date,shift);}
+ if(currentBatchLocked){const panel=$('waPushPanel');if(panel)panel.innerHTML='<div class="notice"><b>ARCHIVE</b><p class="muted">Laporan PIC ini sudah dikirim dan diarsipkan.</p></div>';}
+ else renderWaPushPanel(rows,date,shift);
 }
 async function confirmDeliverySent(){
  if(!currentBatchSessionId)return;
@@ -175,7 +178,7 @@ async function loadArchive(){
  if(!locks?.length){box.innerHTML='<p class="muted">Belum ada laporan yang masuk Archive.</p>';return}
  const html=[];
  for(const l of locks){
-  const {data:session}=await sb.from('work_sessions').select('id,work_date,session_code').eq('id',l.session_id).maybeSingle();
+  const {data:session}=await sb.from('work_sessions').select('id,work_date,session_code,pic_name').eq('id',l.session_id).maybeSingle();
   if(!session)continue;
   const rows=cachedDelivery.filter(r=>r.session_id===l.session_id);
   const total=rows.reduce((a,r)=>a+Number(r.weight_kg||0),0);
@@ -198,7 +201,7 @@ function renderWaPushPanel(rows,date,shift){
 }
 async function pushDeliveryWhatsApp(){
  const date=$('dDate')?.value,shift=$('dSession')?.value;
- const rows=cachedDelivery.filter(r=>r.work_sessions?.work_date===date&&r.work_sessions?.session_code===shift);
+ const selectedPic=$('dPic')?.value;const rows=cachedDelivery.filter(r=>r.work_sessions?.work_date===date&&r.work_sessions?.session_code===shift&&r.work_sessions?.pic_name===selectedPic);
  if(!rows.length){msg('waPushMsg','Tidak ada data Delivery untuk tanggal dan shift ini.',true);return}
  const modelGroups=models.map(m=>({code:m.model_code,rows:rows.filter(r=>r.model_id===m.id)})).filter(g=>g.rows.length>0);
  if(!modelGroups.length){msg('waPushMsg','Tidak ada model dengan data Delivery.',true);return}
