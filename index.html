@@ -38,7 +38,7 @@
 <div class="card"><h2>Stock Taking</h2><div class="row"><div><label>Tanggal</label><input id="sDate" type="date"></div><div><label>Session</label><select id="sSession"><option>Session 1</option><option>Session 2</option><option>Session 3</option></select></div></div>
 <label>Model Part</label><select id="sModel"></select><label>Berat aktual (KG)</label><input id="sWeight" type="number" step="0.001" min="0.001" placeholder="Masukkan berat aktual"><label>Unique QR Code</label><div class="row"><input id="sQr" placeholder="Scan / ketik kode QR"><button class="secondary" onclick="scan('sQr')">Scan QR</button></div><button style="width:100%;margin-top:14px" onclick="saveStock()">SAVE STOCK</button><div id="sMsg"></div></div>
 <div class="card"><h2>Reconciliation per Model</h2><p class="muted">Masukkan saldo BAAN per model untuk periode/session yang sama.</p><div id="recon"></div></div></div>
-<div id="master" class="panel hidden"><div class="card"><h2>Pengaturan Master Data</h2><p class="muted">Halaman khusus Admin. Pengaturan PIC dan Model terpisah dari halaman Entry Data.</p><div class="subtabs"><button class="active" data-master="pic" onclick="showMasterPage('pic')">Master PIC</button><button data-master="model" onclick="showMasterPage('model')">Master Model</button><button data-master="users" onclick="showMasterPage('users')">Pengguna</button></div></div><div id="masterPicPage" class="master-page"><div class="card"><h2>Master PIC Delivery</h2><p class="muted">Tambahkan nama PIC satu kali. Operator memilih nama yang tersedia saat Entry Data.</p><label>Nama PIC</label><input id="newPic" placeholder="Contoh: Budi Santoso"><button style="width:100%;margin-top:12px" onclick="addPic()">Tambah PIC</button><div id="picMsg"></div><div id="picList"></div></div></div><div id="masterModelPage" class="master-page hidden"><div class="card"><h2>Master Part Model</h2><label>Kode model baru</label><input id="newModel" placeholder="Contoh: AC6XY"><label>Nama model (opsional)</label><input id="newName" placeholder="Nama model"><button style="width:100%;margin-top:12px" onclick="addModel()">Tambah Model</button><div id="mMsg"></div><div id="modelList"></div></div></div><div id="masterUsersPage" class="master-page hidden"><div class="card"><h2>Manajemen Pengguna</h2><p class="muted">Buat akun terlebih dahulu melalui Supabase Authentication → Users. Setelah itu masukkan email pengguna di sini untuk menentukan role.</p><label>Email pengguna</label><input id="roleEmail" type="email" placeholder="operator@perusahaan.com"><label>Role</label><select id="roleValue"><option value="user">USER / OPERATOR</option><option value="admin">ADMIN</option></select><button style="width:100%;margin-top:12px" onclick="setUserRole()">Simpan Role Pengguna</button><div id="roleMsg"></div><div id="roleList"></div></div></div></div>
+<div id="master" class="panel hidden"><div class="card"><h2>Pengaturan Master Data</h2><p class="muted">Halaman khusus Admin. Pengaturan PIC dan Model terpisah dari halaman Entry Data.</p><div class="subtabs"><button class="active" data-master="pic" onclick="showMasterPage('pic')">Master PIC</button><button data-master="model" onclick="showMasterPage('model')">Master Model</button><button data-master="users" onclick="showMasterPage('users')">Pengguna</button><button data-master="whatsapp" onclick="showMasterPage('whatsapp')">WhatsApp</button></div></div><div id="masterPicPage" class="master-page"><div class="card"><h2>Master PIC Delivery</h2><p class="muted">Tambahkan nama PIC satu kali. Operator memilih nama yang tersedia saat Entry Data.</p><label>Nama PIC</label><input id="newPic" placeholder="Contoh: Budi Santoso"><button style="width:100%;margin-top:12px" onclick="addPic()">Tambah PIC</button><div id="picMsg"></div><div id="picList"></div></div></div><div id="masterModelPage" class="master-page hidden"><div class="card"><h2>Master Part Model</h2><label>Kode model baru</label><input id="newModel" placeholder="Contoh: AC6XY"><label>Nama model (opsional)</label><input id="newName" placeholder="Nama model"><button style="width:100%;margin-top:12px" onclick="addModel()">Tambah Model</button><div id="mMsg"></div><div id="modelList"></div></div></div><div id="masterUsersPage" class="master-page hidden"><div class="card"><h2>Manajemen Pengguna</h2><p class="muted">Buat akun terlebih dahulu melalui Supabase Authentication → Users. Setelah itu masukkan email pengguna di sini untuk menentukan role.</p><label>Email pengguna</label><input id="roleEmail" type="email" placeholder="operator@perusahaan.com"><label>Role</label><select id="roleValue"><option value="user">USER / OPERATOR</option><option value="admin">ADMIN</option></select><button style="width:100%;margin-top:12px" onclick="setUserRole()">Simpan Role Pengguna</button><div id="roleMsg"></div><div id="roleList"></div></div></div></div><div id="masterWhatsappPage" class="master-page hidden"><div class="card"><h2>Pengaturan WhatsApp Customer</h2><p class="muted">Admin mengatur nama grup dan link undangan satu kali. Anggota menggunakan tombol Push untuk menyiapkan laporan dan memilih grup di WhatsApp.</p><label>Nama grup WhatsApp</label><input id="waGroupName" placeholder="Contoh: Delivery Customer KYB"><label>Link undangan grup WhatsApp (opsional)</label><input id="waGroupLink" type="url" placeholder="https://chat.whatsapp.com/..."><button style="width:100%;margin-top:12px" onclick="saveWhatsAppSettings()">Simpan Pengaturan WhatsApp</button><div id="waSettingsMsg"></div><p class="muted">Catatan: WhatsApp tidak mengizinkan aplikasi web memilih grup tertentu secara otomatis. Saat Push, WhatsApp membuka pilihan berbagi; PIC memilih grup yang sudah ditetapkan. Link grup dapat dibuka melalui tombol di bawah.</p><button class="secondary" style="width:100%" onclick="openConfiguredWhatsAppGroup()">BUKA LINK GRUP</button></div></div>
 <div class="card"><h2>Riwayat transaksi terbaru</h2><div id="history" class="muted">Belum ada data.</div><button class="secondary" style="width:100%;margin-top:12px" onclick="exportCsv()">Export CSV / Excel</button></div>
 </section>
 </div><div class="bottom"><span>Part Weight Management • Data tersimpan di Supabase</span></div>
@@ -62,7 +62,8 @@ async function startApp(){
  $('roleBadge').textContent=isAdmin?'ADMINISTRATOR':'USER / OPERATOR';
  document.querySelector('[data-tab="master"]').classList.toggle('hidden',!isAdmin);
  $('master').classList.toggle('hidden',!isAdmin);
- await loadModels();await loadPics();if(isAdmin)await loadRoles();await refresh();
+ await loadModels();
+ await loadWhatsAppSettings();await loadPics();if(isAdmin)await loadRoles();await refresh();
 }
 function showTab(t){if(t==='master'&&appRole!=='admin'){alert('Menu Master Data hanya dapat diakses Admin.');return}document.querySelectorAll('.panel').forEach(x=>x.classList.add('hidden'));$(t).classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===t));if(t==='master')showMasterPage('pic');}
 function showMasterPage(t){if(appRole!=='admin')return;document.querySelectorAll('.master-page').forEach(x=>x.classList.add('hidden'));$('master'+t.charAt(0).toUpperCase()+t.slice(1)+'Page').classList.remove('hidden');document.querySelectorAll('[data-master]').forEach(x=>x.classList.toggle('active',x.dataset.master===t));}
@@ -145,18 +146,38 @@ function renderDeliveryCurrent(){
  (rows.length&&appRole==='admin'?`<button class="danger" style="width:100%;margin-top:12px" onclick="deleteDeliveryBatch('${esc(date)}','${esc(shift)}')">HAPUS SELURUH DELIVERY SHIFT INI</button><p class="muted">Gunakan hanya jika seluruh data delivery pada tanggal dan shift ini memang salah.</p>`:'');
  renderWaPushPanel(rows,date,shift);
 }
+let waGroupSettings={group_name:'',group_link:''};
+async function loadWhatsAppSettings(){
+ if(!sb||!user)return;
+ const {data,error}=await sb.from('whatsapp_settings').select('group_name,group_link').eq('id',1).maybeSingle();
+ if(error){console.warn('Pengaturan WhatsApp belum tersedia:',error.message);return}
+ waGroupSettings=data||{group_name:'',group_link:''};
+ if($('waGroupName'))$('waGroupName').value=waGroupSettings.group_name||'';
+ if($('waGroupLink'))$('waGroupLink').value=waGroupSettings.group_link||'';
+ const label=$('waDestinationLabel');
+ if(label)label.textContent=waGroupSettings.group_name?'Tujuan yang diatur Admin: '+waGroupSettings.group_name:'Tujuan grup belum diatur Admin.';
+}
+async function saveWhatsAppSettings(){
+ if(appRole!=='admin'){msg('waSettingsMsg','Hanya Admin yang dapat mengatur grup WhatsApp.',true);return}
+ const group_name=$('waGroupName').value.trim(),group_link=$('waGroupLink').value.trim();
+ if(group_link&&!/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+/i.test(group_link)){msg('waSettingsMsg','Link grup harus berupa link undangan chat.whatsapp.com.',true);return}
+ const {error}=await sb.from('whatsapp_settings').upsert({id:1,group_name,group_link,updated_at:new Date().toISOString()},{onConflict:'id'});
+ if(error){msg('waSettingsMsg','Gagal menyimpan: '+error.message,true);return}
+ waGroupSettings={group_name,group_link};msg('waSettingsMsg','Pengaturan grup WhatsApp berhasil disimpan.');loadWhatsAppSettings();
+}
+function openConfiguredWhatsAppGroup(){
+ if(!waGroupSettings.group_link){alert('Admin belum mengatur link grup WhatsApp.');return}
+ window.open(waGroupSettings.group_link,'_blank');
+}
 function renderWaPushPanel(rows,date,shift){
  const panel=$('waPushPanel');if(!panel)return;
  if(!rows.length){panel.innerHTML='';return}
- panel.innerHTML=`<div class="notice"><b>Kirim Rekap ke WhatsApp Customer</b><p class="muted">Laporan dibuat otomatis dari data Delivery pada tanggal dan shift yang dipilih. PIC diambil dari transaksi.</p><label>Nomor WhatsApp Customer</label><input id="waCustomerNumber" type="tel" inputmode="tel" placeholder="Contoh: 62812xxxxxxxx"><small class="muted">Masukkan kode negara. Contoh Indonesia: 62812xxxx, tanpa tanda + atau spasi.</small><button style="width:100%;margin-top:12px;background:#16834a" onclick="pushDeliveryWhatsApp()">PUSH TO WHATSAPP</button><div id="waPushMsg" class="muted" style="margin-top:8px"></div></div>`;
+ panel.innerHTML=`<div class="notice"><b>Kirim Rekap ke WhatsApp Customer</b><p class="muted">Laporan dibuat otomatis dari data Delivery pada tanggal dan shift yang dipilih. PIC diambil dari transaksi.</p><div id="waDestinationLabel" class="muted">Memuat tujuan grup...</div><button style="width:100%;margin-top:12px;background:#16834a" onclick="pushDeliveryWhatsApp()">PUSH TO GROUP WA</button><div id="waPushMsg" class="muted" style="margin-top:8px"></div></div>`;
 }
 function pushDeliveryWhatsApp(){
  const date=$('dDate')?.value,shift=$('dSession')?.value;
  const rows=cachedDelivery.filter(r=>r.work_sessions?.work_date===date&&r.work_sessions?.session_code===shift);
  if(!rows.length){msg('waPushMsg','Tidak ada data Delivery untuk tanggal dan shift ini.',true);return}
- let phone=($('waCustomerNumber')?.value||'').replace(/[^0-9]/g,'');
- if(phone.startsWith('0'))phone='62'+phone.slice(1);
- if(!phone||phone.length<9){msg('waPushMsg','Masukkan nomor WhatsApp customer yang valid, termasuk kode negara.',true);return}
  const modelGroups=models.map(m=>({code:m.model_code,rows:rows.filter(r=>r.model_id===m.id)})).filter(g=>g.rows.length>0);
  if(!modelGroups.length){msg('waPushMsg','Tidak ada model dengan data Delivery.',true);return}
  const picNames=[...new Set(rows.map(r=>(r.pic_name||'').trim()).filter(Boolean))];
@@ -174,9 +195,9 @@ function pushDeliveryWhatsApp(){
  });
  lines.push('Thank you.','','*LOGISTIC CKD – RM KYB*');
  const textMessage=lines.join('\n');
- const url='https://wa.me/'+phone+'?text='+encodeURIComponent(textMessage);
+ const url='https://wa.me/?text='+encodeURIComponent(textMessage);
  window.open(url,'_blank');
- msg('waPushMsg','WhatsApp dibuka dengan laporan sesuai tanggal dan shift terpilih. Periksa pesan lalu tekan Send di WhatsApp.');
+ msg('waPushMsg','Pilih grup customer yang sudah ditetapkan di WhatsApp, lalu tekan Send.');
 }
 function editDelivery(id){
  const r=cachedDelivery.find(x=>String(x.id)===String(id));if(!r){msg('dMsg','Data tidak ditemukan. Muat ulang halaman.',true);return}
