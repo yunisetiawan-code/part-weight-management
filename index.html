@@ -44,6 +44,7 @@
 </div><div class="bottom"><span>Part Weight Management • Data tersimpan di Supabase</span></div>
 <script>
 let sb=null, user=null, appRole="user", models=[], pics=[], qrScanner=null, cachedDelivery=[], cachedStock=[];
+let currentBatchLocked=false,currentBatchSessionId=null;
 const $=id=>document.getElementById(id);
 const iso=()=>new Date().toISOString().slice(0,10);
 function msg(id,t,err=false){$(id).innerHTML='<div class="notice '+(err?'err':'good')+'">'+esc(t)+'</div>'}
@@ -134,40 +135,35 @@ async function saveDelivery(){
 async function getPeriod(date,code){let sid=await getSession(date,code);let {data,error}=await sb.from('stock_taking_periods').select('id').eq('session_id',sid).maybeSingle();if(error)throw error;if(data)return data.id;let r=await sb.from('stock_taking_periods').insert({session_id:sid}).select('id').single();if(r.error)throw r.error;return r.data.id}
 async function saveStock(){try{let w=Number($('sWeight').value),q=$('sQr').value.trim(),m=$('sModel').value;if(!m||!q||!Number.isFinite(w)||w<=0)throw Error('Pilih model, isi berat valid, dan scan QR.');let pid=await getPeriod($('sDate').value,$('sSession').value);let {error}=await sb.from('stock_taking_records').insert({period_id:pid,model_id:m,qr_code:q,weight_kg:w,created_by:user.id});if(error){if(error.code==='23505')throw Error('QR sudah tercatat pada periode stock ini.');throw error}$('sWeight').value='';$('sQr').value='';msg('sMsg','Stock actual berhasil disimpan.');await refresh()}catch(e){msg('sMsg',e.message,true)}}
 async function addModel(){if(appRole!=='admin'){msg('mMsg','Hanya Admin yang dapat mengelola Master Model.',true);return}let code=$('newModel').value.trim().toUpperCase(),name=$('newName').value.trim()||code;if(!code){msg('mMsg','Kode model wajib diisi.',true);return}let {error}=await sb.from('part_models').insert({model_code:code,model_name:name});if(error){msg('mMsg',error.message,true);return}$('newModel').value='';$('newName').value='';msg('mMsg','Model berhasil ditambahkan.');await loadModels()}
-async function refresh(){let {data:d,error:de}=await sb.from('delivery_records').select('*,part_models(model_code),work_sessions(work_date,session_code)').order('created_at',{ascending:false}).limit(500);if(de){console.error(de);return}let {data:s,error:se}=await sb.from('stock_taking_records').select('*,part_models(model_code),stock_taking_periods(work_sessions(work_date,session_code))').order('created_at',{ascending:false}).limit(500);if(se)console.error(se);cachedDelivery=d||[];cachedStock=s||[];render()}
+async function refresh(){let {data:d,error:de}=await sb.from('delivery_records').select('*,part_models(model_code),work_sessions(id,work_date,session_code)').order('created_at',{ascending:false}).limit(500);if(de){console.error(de);return}let {data:s,error:se}=await sb.from('stock_taking_records').select('*,part_models(model_code),stock_taking_periods(work_sessions(work_date,session_code))').order('created_at',{ascending:false}).limit(500);if(se)console.error(se);cachedDelivery=d||[];cachedStock=s||[];render()}
 function render(){let groups=models.map(m=>({m,rows:cachedDelivery.filter(r=>r.model_id===m.id),total:cachedDelivery.filter(r=>r.model_id===m.id).reduce((a,r)=>a+Number(r.weight_kg),0)}));$('deliverySummary').innerHTML=groups.map(g=>`<div class="modelbox"><h3>${esc(g.m.model_code)}</h3><div class="total">${g.total.toFixed(3)} KG</div><b>${g.rows.length} PALLET</b>${g.rows.map(r=>`<div class="record"><span>${esc(r.qr_code)}</span><b>${Number(r.weight_kg).toFixed(3)} KG</b></div>`).join('')}</div>`).join('');$('dashPallet').textContent=cachedDelivery.length;$('dashDev').textContent='—';$('history').innerHTML=cachedDelivery.slice(0,12).map(r=>`<div class="record"><span>${esc(r.part_models?.model_code)} • ${esc(r.qr_code)}<br><small>${esc(r.work_sessions?.work_date||'')}</small></span><b>${Number(r.weight_kg).toFixed(3)} KG</b></div>`).join('')||'Belum ada data.';renderDeliveryCurrent();renderRecon()}
-function renderDeliveryCurrent(){
+async function renderDeliveryCurrent(){
  const date=$('dDate')?.value,shift=$('dSession')?.value,box=$('deliveryCurrent');if(!box||!date||!shift)return;
  const rows=cachedDelivery.filter(r=>r.work_sessions?.work_date===date&&r.work_sessions?.session_code===shift);
  const total=rows.reduce((sum,r)=>sum+Number(r.weight_kg||0),0);
+ currentBatchSessionId=rows[0]?.work_sessions?.id||null;currentBatchLocked=false;
+ if(currentBatchSessionId){const {data:lock}=await sb.from('delivery_report_locks').select('locked').eq('session_id',currentBatchSessionId).maybeSingle();currentBatchLocked=!!lock?.locked}
  const byModel=models.map(m=>({m,rows:rows.filter(r=>r.model_id===m.id)})).filter(x=>x.rows.length);
  box.innerHTML=`<div class="grid"><div class="metric"><span class="muted">Jumlah barcode tersimpan</span><b>${rows.length}</b></div><div class="metric"><span class="muted">Total berat batch</span><b>${total.toFixed(3)} KG</b></div></div>`+
- (rows.length?byModel.map(g=>`<div class="modelbox"><h3>${esc(g.m.model_code)} • ${g.rows.length} data</h3>${g.rows.map((r,i)=>`<div class="record"><div style="flex:1;min-width:0"><div>${i+1}. ${esc(r.qr_code)}</div><div class="muted">PIC: ${esc(r.pic_name||"Belum diisi")}</div>${(appRole==='admin'||r.created_by===user.id)?`<div class="row-actions"><button class="secondary" onclick="editDelivery('${r.id}')">EDIT</button><button class="danger" onclick="deleteDelivery('${r.id}')">DELETE</button></div>`:''}</div><b>${Number(r.weight_kg).toFixed(3)} KG</b></div>`).join('')}<div class="total">${g.rows.reduce((a,r)=>a+Number(r.weight_kg),0).toFixed(3)} KG</div></div>`).join(''):'<p class="muted">Belum ada part tersimpan untuk tanggal dan shift ini. Mulai input part pertama di atas.</p>')+
- (rows.length&&appRole==='admin'?`<button class="danger" style="width:100%;margin-top:12px" onclick="deleteDeliveryBatch('${esc(date)}','${esc(shift)}')">HAPUS SELURUH DELIVERY SHIFT INI</button><p class="muted">Gunakan hanya jika seluruh data delivery pada tanggal dan shift ini memang salah.</p>`:'');
+ (currentBatchLocked?`<div class="notice" style="border-color:#16834a"><b>STATUS: SENT / LOCKED</b><p class="muted">Anggota tidak dapat mengedit atau menghapus transaksi batch ini.</p></div>`:'')+
+ (rows.length?byModel.map(g=>`<div class="modelbox"><h3>${esc(g.m.model_code)} • ${g.rows.length} data</h3>${g.rows.map((r,i)=>`<div class="record"><div style="flex:1;min-width:0"><div>${i+1}. ${esc(r.qr_code)}</div><div class="muted">PIC: ${esc(r.pic_name||"Belum diisi")}</div>${(appRole==='admin'||(r.created_by===user.id&&!currentBatchLocked))?`<div class="row-actions"><button class="secondary" onclick="editDelivery('${r.id}')">EDIT</button><button class="danger" onclick="deleteDelivery('${r.id}')">DELETE</button></div>`:''}</div><b>${Number(r.weight_kg).toFixed(3)} KG</b></div>`).join('')}<div class="total">${g.rows.reduce((a,r)=>a+Number(r.weight_kg),0).toFixed(3)} KG</div></div>`).join(''):'<p class="muted">Belum ada part tersimpan untuk tanggal dan shift ini.</p>')+
+ (rows.length&&currentBatchLocked&&appRole==='admin'?`<button style="width:100%;margin-top:12px" onclick="unlockDeliveryBatch()">BUKA KUNCI BATCH (ADMIN)</button>`:'')+
+ (rows.length&&!currentBatchLocked?`<button class="secondary" style="width:100%;margin-top:12px" onclick="confirmDeliverySent()">KONFIRMASI SUDAH DIKIRIM KE WA</button>`:'');
  renderWaPushPanel(rows,date,shift);
 }
-let waGroupSettings={group_name:'',group_link:''};
-async function loadWhatsAppSettings(){
- if(!sb||!user)return;
- const {data,error}=await sb.from('whatsapp_settings').select('group_name,group_link').eq('id',1).maybeSingle();
- if(error){console.warn('Pengaturan WhatsApp belum tersedia:',error.message);return}
- waGroupSettings=data||{group_name:'',group_link:''};
- if($('waGroupName'))$('waGroupName').value=waGroupSettings.group_name||'';
- if($('waGroupLink'))$('waGroupLink').value=waGroupSettings.group_link||'';
- const label=$('waDestinationLabel');
- if(label)label.textContent=waGroupSettings.group_name?'Tujuan yang diatur Admin: '+waGroupSettings.group_name:'Tujuan grup belum diatur Admin.';
+async function confirmDeliverySent(){
+ if(!currentBatchSessionId)return;
+ if(!confirm('Konfirmasi laporan sudah dikirim ke grup WhatsApp? Batch akan dikunci untuk anggota.'))return;
+ const {error}=await sb.rpc('confirm_delivery_report',{p_session_id:currentBatchSessionId});
+ if(error){msg('dMsg','Gagal mengunci laporan: '+error.message,true);return}
+ msg('dMsg','Laporan dikonfirmasi terkirim. Batch terkunci.');await refresh();
 }
-async function saveWhatsAppSettings(){
- if(appRole!=='admin'){msg('waSettingsMsg','Hanya Admin yang dapat mengatur grup WhatsApp.',true);return}
- const group_name=$('waGroupName').value.trim(),group_link=$('waGroupLink').value.trim();
- if(group_link&&!/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+/i.test(group_link)){msg('waSettingsMsg','Link grup harus berupa link undangan chat.whatsapp.com.',true);return}
- const {error}=await sb.from('whatsapp_settings').upsert({id:1,group_name,group_link,updated_at:new Date().toISOString()},{onConflict:'id'});
- if(error){msg('waSettingsMsg','Gagal menyimpan: '+error.message,true);return}
- waGroupSettings={group_name,group_link};msg('waSettingsMsg','Pengaturan grup WhatsApp berhasil disimpan.');loadWhatsAppSettings();
-}
-function openConfiguredWhatsAppGroup(){
- if(!waGroupSettings.group_link){alert('Admin belum mengatur link grup WhatsApp.');return}
- window.open(waGroupSettings.group_link,'_blank');
+async function unlockDeliveryBatch(){
+ if(appRole!=='admin'){msg('dMsg','Hanya Admin yang dapat membuka kunci.',true);return}
+ if(!currentBatchSessionId||!confirm('Buka kunci batch ini? Anggota dapat kembali mengedit/menghapus transaksi miliknya.'))return;
+ const {error}=await sb.rpc('admin_unlock_delivery_report',{p_session_id:currentBatchSessionId});
+ if(error){msg('dMsg','Gagal membuka kunci: '+error.message,true);return}
+ msg('dMsg','Kunci batch berhasil dibuka.');await refresh();
 }
 function renderWaPushPanel(rows,date,shift){
  const panel=$('waPushPanel');if(!panel)return;
@@ -232,6 +228,7 @@ async function pushDeliveryWhatsApp(){
 function editDelivery(id){
  const r=cachedDelivery.find(x=>String(x.id)===String(id));if(!r){msg('dMsg','Data tidak ditemukan. Muat ulang halaman.',true);return}
  if(appRole!=='admin' && r.created_by!==user.id){msg('dMsg','Akses ditolak. Anda hanya boleh mengedit Delivery milik sendiri.',true);return}
+ if(currentBatchLocked && appRole!=='admin'){msg('dMsg','Batch sudah terkunci karena laporan telah dikirim.',true);return}
  $('dEditId').value=r.id;$('dDate').value=r.work_sessions?.work_date||iso();$('dSession').value=r.work_sessions?.session_code||'Session 1';$('dModel').value=r.model_id;$('dPic').value=r.pic_name||'';$('dWeight').value=Number(r.weight_kg);$('dQr').value=r.qr_code;
  $('saveDeliveryBtn').textContent='UPDATE DELIVERY';$('saveDeliveryBtn').classList.add('editmode');$('cancelEditBtn').classList.remove('hidden');
  $('dMsg').innerHTML='';window.scrollTo({top:0,behavior:'smooth'});
@@ -243,6 +240,7 @@ function cancelDeliveryEdit(){
 async function deleteDelivery(id){
  const r=cachedDelivery.find(x=>String(x.id)===String(id));if(!r)return;
  if(appRole!=='admin' && r.created_by!==user.id){msg('dMsg','Akses ditolak. Anda hanya boleh menghapus Delivery milik sendiri.',true);return}
+ if(currentBatchLocked && appRole!=='admin'){msg('dMsg','Batch sudah terkunci karena laporan telah dikirim.',true);return}
  if(!confirm(`HAPUS DATA DELIVERY?\n\nBarcode: ${r.qr_code}\nBerat: ${Number(r.weight_kg).toFixed(3)} KG\n\nData ini akan dihapus permanen.`))return;
  const {error}=await sb.from('delivery_records').delete().eq('id',id);
  if(error){msg('dMsg','Gagal menghapus data: '+error.message,true);return}
