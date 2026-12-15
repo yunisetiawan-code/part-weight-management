@@ -7,7 +7,7 @@
 <script src="https://unpkg.com/html5-qrcode"></script>
 <style>
 :root{--navy:#10243a;--blue:#1769aa;--bg:#f3f6fa;--ink:#172536;--muted:#6b7a8b;--line:#dce4ec;--green:#16834a;--red:#c43b3b}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,-apple-system,Segoe UI,sans-serif}header{background:var(--navy);color:white;padding:18px 16px 16px;position:sticky;top:0;z-index:5}header h1{font-size:19px;margin:0}header small{opacity:.75}.wrap{max-width:680px;margin:auto;padding:14px 13px 90px}.card{background:white;border:1px solid var(--line);border-radius:16px;padding:15px;margin:12px 0;box-shadow:0 2px 8px #10243a0a}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.metric{background:#f5f9fd;border-radius:12px;padding:13px}.metric b{display:block;font-size:24px;margin-top:5px}.muted{color:var(--muted);font-size:12px}.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:12px 0}.tabs button{padding:12px 5px;font-size:13px}.tabs button.active{background:var(--blue);color:white;border-color:var(--blue)}button{border:0;border-radius:11px;padding:13px 14px;background:var(--blue);color:white;font-weight:700;font-size:14px;cursor:pointer}button.secondary{background:#eaf1f8;color:var(--navy)}button.danger{background:#fff0f0;color:var(--red)}button:disabled{opacity:.45}label{display:block;font-size:13px;font-weight:700;margin:12px 0 6px}input,select{width:100%;padding:13px;border:1px solid #cbd6e1;border-radius:10px;background:white;font-size:16px;color:var(--ink)}.row{display:flex;gap:9px;align-items:center}.row>*{flex:1}.hidden{display:none!important}.pill{display:inline-block;padding:5px 9px;border-radius:20px;background:#e9f3ff;color:#145b96;font-size:11px;font-weight:700}.ok{color:var(--green)}.bad{color:var(--red)}.total{font-size:27px;font-weight:800;color:var(--blue);margin-top:4px}.modelbox{border:1px solid var(--line);border-radius:13px;padding:12px;margin:10px 0}.modelbox h3{margin:0 0 8px;font-size:15px}.modelbox .total{font-size:29px}.record{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #edf1f5;font-size:13px}.record:last-child{border:0}.notice{padding:11px;border-radius:10px;background:#edf5ff;margin:10px 0;font-size:13px}.notice.err{background:#fff0f0;color:#9e2525}.notice.good{background:#eaf8ef;color:#176b3b}table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:9px 5px;border-bottom:1px solid #edf1f5}th{color:var(--muted)}.bottom{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);padding:10px max(14px,env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:center;z-index:6}.bottom span{font-size:11px;color:var(--muted)}#reader{width:100%;margin-top:10px}h2{font-size:17px;margin:2px 0 12px}.topline{display:flex;justify-content:space-between;align-items:center}.smallbtn{padding:9px 10px;font-size:12px}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,-apple-system,Segoe UI,sans-serif}header{background:var(--navy);color:white;padding:18px 16px 16px;position:sticky;top:0;z-index:5}header h1{font-size:19px;margin:0}header small{opacity:.75}.wrap{max-width:680px;margin:auto;padding:14px 13px 90px}.card{background:white;border:1px solid var(--line);border-radius:16px;padding:15px;margin:12px 0;box-shadow:0 2px 8px #10243a0a}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.metric{background:#f5f9fd;border-radius:12px;padding:13px}.metric b{display:block;font-size:24px;margin-top:5px}.muted{color:var(--muted);font-size:12px}.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:12px 0}.tabs button{padding:12px 5px;font-size:13px}.tabs button.active{background:var(--blue);color:white;border-color:var(--blue)}button{border:0;border-radius:11px;padding:13px 14px;background:var(--blue);color:white;font-weight:700;font-size:14px;cursor:pointer}button.secondary{background:#eaf1f8;color:var(--navy)}button.danger{background:#fff0f0;color:var(--red)}button:disabled{opacity:.45}label{display:block;font-size:13px;font-weight:700;margin:12px 0 6px}input,select{width:100%;padding:13px;border:1px solid #cbd6e1;border-radius:10px;background:white;font-size:16px;color:var(--ink)}.row{display:flex;gap:9px;align-items:center}.row>*{flex:1}.hidden{display:none!important}.pill{display:inline-block;padding:5px 9px;border-radius:20px;background:#e9f3ff;color:#145b96;font-size:11px;font-weight:700}.ok{color:var(--green)}.bad{color:var(--red)}.total{font-size:27px;font-weight:800;color:var(--blue);margin-top:4px}.modelbox{border:1px solid var(--line);border-radius:13px;padding:12px;margin:10px 0}.modelbox h3{margin:0 0 8px;font-size:15px}.modelbox .total{font-size:29px}.record{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #edf1f5;font-size:13px}.record:last-child{border:0}.notice{padding:11px;border-radius:10px;background:#edf5ff;margin:10px 0;font-size:13px}.notice.err{background:#fff0f0;color:#9e2525}.notice.good{background:#eaf8ef;color:#176b3b}table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:9px 5px;border-bottom:1px solid #edf1f5}th{color:var(--muted)}.bottom{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);padding:10px max(14px,env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:center;z-index:6}.bottom span{font-size:11px;color:var(--muted)}#reader{width:100%;margin-top:10px}h2{font-size:17px;margin:2px 0 12px}.topline{display:flex;justify-content:space-between;align-items:center}.smallbtn{padding:9px 10px;font-size:12px}.row-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.row-actions button{padding:7px 9px;font-size:11px}.editmode{background:#fff8e7;color:#805500}
 </style></head>
 <body>
 <header><div class="topline"><div><h1>PART WEIGHT MANAGEMENT</h1><small>LOGISTICS & WAREHOUSE</small></div><span class="pill">PORTRAIT</span></div></header>
@@ -31,7 +31,7 @@
 <label>Model / Part</label><select id="dModel"></select>
 <label>Berat label (KG)</label><input id="dWeight" type="number" inputmode="decimal" step="0.001" min="0.001" placeholder="Contoh: 25.500">
 <label>Barcode / Unique QR Code</label><div class="row"><input id="dQr" placeholder="Scan atau ketik barcode"><button class="secondary" onclick="scan('dQr')">Scan</button></div>
-<div id="reader" class="hidden"></div><button id="saveDeliveryBtn" style="width:100%;margin-top:14px" onclick="saveDelivery()">SAVE PART DELIVERY</button><div id="dMsg"></div></div>
+<div id="reader" class="hidden"></div><input type="hidden" id="dEditId"><button id="saveDeliveryBtn" style="width:100%;margin-top:14px" onclick="saveDelivery()">SAVE PART DELIVERY</button><button id="cancelEditBtn" class="secondary hidden" style="width:100%;margin-top:8px" onclick="cancelDeliveryEdit()">BATAL EDIT</button><div id="dMsg"></div></div>
 <div class="card"><h2>Progress Batch Delivery</h2><div id="deliveryCurrent"><p class="muted">Pilih tanggal dan shift untuk melihat data.</p></div></div>
 <div class="card"><h2>Rekap Delivery per Model</h2><div id="deliverySummary"></div></div></div>
 <div id="stock" class="panel hidden">
@@ -66,10 +66,16 @@ async function saveDelivery(){
   if(!q)throw Error('Barcode / QR Code wajib diisi atau discan.');
   btn.disabled=true;btn.textContent='MENYIMPAN...';
   const sid=await getSession(date,shift);
-  const {error}=await sb.from('delivery_records').insert({session_id:sid,model_id:m,qr_code:q,weight_kg:w,created_by:user.id});
-  if(error){if(error.code==='23505')throw Error('Barcode ini sudah pernah digunakan. Periksa barcode sebelum melanjutkan.');throw error;}
-  $('dWeight').value='';$('dQr').value='';
-  msg('dMsg','Berhasil disimpan. Silakan lanjut input part berikutnya pada tanggal dan shift yang sama.');
+  const editId=$('dEditId').value;
+  let result;
+  if(editId){
+   result=await sb.from('delivery_records').update({session_id:sid,model_id:m,qr_code:q,weight_kg:w}).eq('id',editId);
+  }else{
+   result=await sb.from('delivery_records').insert({session_id:sid,model_id:m,qr_code:q,weight_kg:w,created_by:user.id});
+  }
+  if(result.error){if(result.error.code==='23505')throw Error('Barcode ini sudah pernah digunakan. Periksa barcode sebelum melanjutkan.');throw result.error;}
+  const wasEdit=!!editId;cancelDeliveryEdit();
+  msg('dMsg',wasEdit?'Perubahan delivery berhasil disimpan.':'Berhasil disimpan. Silakan lanjut input part berikutnya pada tanggal dan shift yang sama.');
   await refresh();$('dWeight').focus();
  }catch(e){msg('dMsg',e.message||'Gagal menyimpan delivery.',true)}
  finally{btn.disabled=false;btn.textContent='SAVE PART DELIVERY'}
@@ -85,7 +91,35 @@ function renderDeliveryCurrent(){
  const total=rows.reduce((sum,r)=>sum+Number(r.weight_kg||0),0);
  const byModel=models.map(m=>({m,rows:rows.filter(r=>r.model_id===m.id)})).filter(x=>x.rows.length);
  box.innerHTML=`<div class="grid"><div class="metric"><span class="muted">Jumlah barcode tersimpan</span><b>${rows.length}</b></div><div class="metric"><span class="muted">Total berat batch</span><b>${total.toFixed(3)} KG</b></div></div>`+
- (rows.length?byModel.map(g=>`<div class="modelbox"><h3>${esc(g.m.model_code)} • ${g.rows.length} data</h3>${g.rows.map((r,i)=>`<div class="record"><span>${i+1}. ${esc(r.qr_code)}</span><b>${Number(r.weight_kg).toFixed(3)} KG</b></div>`).join('')}<div class="total">${g.rows.reduce((a,r)=>a+Number(r.weight_kg),0).toFixed(3)} KG</div></div>`).join(''):'<p class="muted">Belum ada part tersimpan untuk tanggal dan shift ini. Mulai input part pertama di atas.</p>');
+ (rows.length?byModel.map(g=>`<div class="modelbox"><h3>${esc(g.m.model_code)} • ${g.rows.length} data</h3>${g.rows.map((r,i)=>`<div class="record"><div style="flex:1;min-width:0"><div>${i+1}. ${esc(r.qr_code)}</div><div class="row-actions"><button class="secondary" onclick="editDelivery('${r.id}')">EDIT</button><button class="danger" onclick="deleteDelivery('${r.id}')">DELETE</button></div></div><b>${Number(r.weight_kg).toFixed(3)} KG</b></div>`).join('')}<div class="total">${g.rows.reduce((a,r)=>a+Number(r.weight_kg),0).toFixed(3)} KG</div></div>`).join(''):'<p class="muted">Belum ada part tersimpan untuk tanggal dan shift ini. Mulai input part pertama di atas.</p>')+
+ (rows.length?`<button class="danger" style="width:100%;margin-top:12px" onclick="deleteDeliveryBatch('${esc(date)}','${esc(shift)}')">HAPUS SELURUH DELIVERY SHIFT INI</button><p class="muted">Gunakan hanya jika seluruh data delivery pada tanggal dan shift ini memang salah.</p>`:'');
+}
+function editDelivery(id){
+ const r=cachedDelivery.find(x=>String(x.id)===String(id));if(!r){msg('dMsg','Data tidak ditemukan. Muat ulang halaman.',true);return}
+ $('dEditId').value=r.id;$('dDate').value=r.work_sessions?.work_date||iso();$('dSession').value=r.work_sessions?.session_code||'Session 1';$('dModel').value=r.model_id;$('dWeight').value=Number(r.weight_kg);$('dQr').value=r.qr_code;
+ $('saveDeliveryBtn').textContent='UPDATE DELIVERY';$('saveDeliveryBtn').classList.add('editmode');$('cancelEditBtn').classList.remove('hidden');
+ $('dMsg').innerHTML='';window.scrollTo({top:0,behavior:'smooth'});
+}
+function cancelDeliveryEdit(){
+ $('dEditId').value='';$('dWeight').value='';$('dQr').value='';
+ $('saveDeliveryBtn').textContent='SAVE PART DELIVERY';$('saveDeliveryBtn').classList.remove('editmode');$('cancelEditBtn').classList.add('hidden');
+}
+async function deleteDelivery(id){
+ const r=cachedDelivery.find(x=>String(x.id)===String(id));if(!r)return;
+ if(!confirm(`Hapus data barcode ${r.qr_code} dengan berat ${Number(r.weight_kg).toFixed(3)} KG?`))return;
+ const {error}=await sb.from('delivery_records').delete().eq('id',id);
+ if(error){msg('dMsg','Gagal menghapus data: '+error.message,true);return}
+ if($('dEditId').value===String(id))cancelDeliveryEdit();
+ msg('dMsg','Data delivery berhasil dihapus.');await refresh();
+}
+async function deleteDeliveryBatch(date,shift){
+ const rows=cachedDelivery.filter(r=>r.work_sessions?.work_date===date&&r.work_sessions?.session_code===shift);
+ if(!rows.length)return;
+ if(!confirm(`PERHATIAN: Hapus SEMUA ${rows.length} data delivery pada ${date}, ${shift}? Data tidak dapat dikembalikan.`))return;
+ const ids=rows.map(r=>r.id);
+ const {error}=await sb.from('delivery_records').delete().in('id',ids);
+ if(error){msg('dMsg','Gagal menghapus batch: '+error.message,true);return}
+ cancelDeliveryEdit();msg('dMsg','Seluruh data delivery pada shift ini berhasil dihapus.');await refresh();
 }
 async function renderRecon(){let date=$('sDate').value||iso(),code=$('sSession').value;try{let sid=await getSession(date,code);let {data:p}=await sb.from('stock_taking_periods').select('id').eq('session_id',sid).maybeSingle();if(!p){$('recon').innerHTML='<p class="muted">Belum ada pencatatan stock untuk session ini.</p>';return}let {data:b}=await sb.from('stock_baan_balances').select('*').eq('period_id',p.id);let rows=models.map(m=>{let actual=cachedStock.filter(r=>r.model_id===m.id&&r.period_id===p.id).reduce((a,r)=>a+Number(r.weight_kg),0);let baan=(b||[]).find(x=>x.model_id===m.id);return `<div class="modelbox"><h3>${esc(m.model_code)}</h3><div>Actual: <b>${actual.toFixed(3)} KG</b></div><label>BAAN stock (KG)</label><input type="number" step="0.001" id="baan_${m.id}" value="${baan?baan.baan_weight_kg:''}" placeholder="Input saldo BAAN"><button class="secondary smallbtn" style="margin-top:8px" onclick="saveBaan('${p.id}','${m.id}')">Simpan BAAN</button>${baan?`<p class="${Math.abs(actual-Number(baan.baan_weight_kg))<0.001?'ok':'bad'}"><b>Selisih: ${(actual-Number(baan.baan_weight_kg)).toFixed(3)} KG — ${Math.abs(actual-Number(baan.baan_weight_kg))<0.001?'OK':'DEVIASI'}</b></p>`:''}</div>`}).join('');$('recon').innerHTML=rows}catch(e){$('recon').textContent=e.message}}
 async function saveBaan(pid,mid){let v=Number($('baan_'+mid).value);if(!Number.isFinite(v)||v<0){alert('Isi saldo BAAN yang valid');return}let {error}=await sb.from('stock_baan_balances').upsert({period_id:pid,model_id:mid,baan_weight_kg:v,updated_by:user.id},{onConflict:'period_id,model_id'});if(error){alert(error.message);return}await refresh()}
