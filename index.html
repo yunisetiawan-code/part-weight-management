@@ -24,7 +24,7 @@
 <div class="grid" style="margin-top:13px"><div class="metric"><span class="muted">Delivery pallet</span><b id="dashPallet">0</b></div><div class="metric"><span class="muted">Stock deviation</span><b id="dashDev">0</b></div></div></div>
 <div class="tabs"><button class="active" data-tab="delivery" onclick="showTab('delivery')">Entry Data</button><button data-tab="stock" onclick="showTab('stock')">Stock Taking</button><button data-tab="master" onclick="showTab('master')">Master Data</button></div>
 <div id="delivery" class="panel">
-<div class="card"><h2>Input Delivery</h2>
+<div class="card" id="deliveryInputCard"><h2>Input Delivery</h2>
 <p class="muted">Pilih tanggal dan shift sekali. Masukkan data setiap part, lalu tekan SAVE. Ulangi sampai seluruh part pada shift tersebut selesai.</p>
 <div class="row"><div><label>Tanggal Delivery</label><input id="dDate" type="date" onchange="renderDeliveryCurrent()"></div><div><label>Shift</label><select id="dSession" onchange="renderDeliveryCurrent()"><option value="Session 1">Shift 1</option><option value="Session 2">Shift 2</option><option value="Session 3">Shift 3</option></select></div></div>
 <div class="notice">Setiap kombinasi tanggal dan shift disimpan sebagai batch terpisah. Shift berbeda pada tanggal yang sama tidak akan digabung.</div>
@@ -143,13 +143,14 @@ async function renderDeliveryCurrent(){
  const total=rows.reduce((sum,r)=>sum+Number(r.weight_kg||0),0);
  currentBatchSessionId=rows[0]?.work_sessions?.id||null;currentBatchLocked=false;
  if(currentBatchSessionId){const {data:lock}=await sb.from('delivery_report_locks').select('locked').eq('session_id',currentBatchSessionId).maybeSingle();currentBatchLocked=!!lock?.locked}
+ const inputCard=$('deliveryInputCard');if(inputCard)inputCard.classList.toggle('hidden',currentBatchLocked);
  const byModel=models.map(m=>({m,rows:rows.filter(r=>r.model_id===m.id)})).filter(x=>x.rows.length);
  box.innerHTML=`<div class="grid"><div class="metric"><span class="muted">Jumlah barcode tersimpan</span><b>${rows.length}</b></div><div class="metric"><span class="muted">Total berat batch</span><b>${total.toFixed(3)} KG</b></div></div>`+
- (currentBatchLocked?`<div class="notice" style="border-color:#16834a"><b>STATUS: SENT / LOCKED</b><p class="muted">Anggota tidak dapat mengedit atau menghapus transaksi batch ini.</p></div>`:'')+
+ (currentBatchLocked?`<div class="notice" style="border-color:#16834a"><b>STATUS: ARCHIVE / SENT / LOCKED</b><p class="muted">Batch sudah masuk Archive. Tidak dapat ditambah atau diubah oleh anggota.</p></div>`:'')+
  (rows.length?byModel.map(g=>`<div class="modelbox"><h3>${esc(g.m.model_code)} • ${g.rows.length} data</h3>${g.rows.map((r,i)=>`<div class="record"><div style="flex:1;min-width:0"><div>${i+1}. ${esc(r.qr_code)}</div><div class="muted">PIC: ${esc(r.pic_name||"Belum diisi")}</div>${(appRole==='admin'||(r.created_by===user.id&&!currentBatchLocked))?`<div class="row-actions"><button class="secondary" onclick="editDelivery('${r.id}')">EDIT</button><button class="danger" onclick="deleteDelivery('${r.id}')">DELETE</button></div>`:''}</div><b>${Number(r.weight_kg).toFixed(3)} KG</b></div>`).join('')}<div class="total">${g.rows.reduce((a,r)=>a+Number(r.weight_kg),0).toFixed(3)} KG</div></div>`).join(''):'<p class="muted">Belum ada part tersimpan untuk tanggal dan shift ini.</p>')+
  (rows.length&&currentBatchLocked&&appRole==='admin'?`<button style="width:100%;margin-top:12px" onclick="unlockDeliveryBatch()">BUKA KUNCI BATCH (ADMIN)</button>`:'')+
  (rows.length&&!currentBatchLocked?`<button class="secondary" style="width:100%;margin-top:12px" onclick="confirmDeliverySent()">KONFIRMASI SUDAH DIKIRIM KE WA</button>`:'');
- renderWaPushPanel(rows,date,shift);
+ if(currentBatchLocked){const panel=$('waPushPanel');if(panel)panel.innerHTML='<div class="notice"><b>ARCHIVE</b><p class="muted">Laporan ini sudah dikirim dan diarsipkan.</p></div>';}else{renderWaPushPanel(rows,date,shift);}
 }
 async function confirmDeliverySent(){
  if(!currentBatchSessionId)return;
