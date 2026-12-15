@@ -273,16 +273,20 @@ async function confirmCleanupDelete(){
  if(appRole!=='admin')return;
  const ids=[...pendingCleanupSessionIds];if(!ids.length)return;
  const yes=$('cleanupYesBtn'),no=$('cleanupNoBtn');
- yes.disabled=true;yes.textContent='MENGHAPUS...';no.disabled=true;
- for(const sid of ids){
-  const {error:de}=await sb.from('delivery_records').delete().eq('session_id',sid);
-  if(de){alert('Gagal menghapus transaksi: '+de.message);yes.disabled=false;yes.textContent='YES, HAPUS';no.disabled=false;return}
-  const {error:le}=await sb.from('delivery_report_locks').delete().eq('session_id',sid);
-  if(le){alert('Transaksi sudah dihapus, tetapi status Archive gagal dibersihkan: '+le.message);yes.disabled=false;yes.textContent='YES, HAPUS';no.disabled=false;return}
+ yes.disabled=true;yes.textContent='MEMPROSES...';no.disabled=true;
+ try{
+  for(const sid of ids){
+   const {data,error}=await sb.rpc('admin_delete_delivery_batch',{p_session_id:sid});
+   if(error)throw error;
+   if(data===false)throw new Error('Batch tidak berhasil dihapus.');
+  }
+  closeCleanupConfirm();
+  $('cleanPreview').innerHTML='<div class="notice good">Cleansing berhasil. Transaksi, status Archive, dan batch terpilih sudah dihapus.</div>';
+  await refresh();await loadArchive();
+ }catch(err){
+  yes.disabled=false;yes.textContent='YES, HAPUS';no.disabled=false;
+  alert('Penghapusan gagal: '+(err?.message||String(err))+'\\n\\nPeriksa SQL fungsi admin_delete_delivery_batch sudah dijalankan di Supabase.');
  }
- closeCleanupConfirm();
- $('cleanPreview').innerHTML='<div class="notice good">Cleansing berhasil. Transaksi dan status Archive terpilih sudah dihapus.</div>';
- await refresh();await loadArchive();
 }
 async function executeDeliveryCleanup(sessionIds){
  if(appRole!=='admin')return;
