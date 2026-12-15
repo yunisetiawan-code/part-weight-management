@@ -238,7 +238,7 @@ async function previewDeliveryCleanup(){
  if(!summaries.length){$('cleanPreview').innerHTML='<p class="muted">Tidak ada riwayat Delivery sesuai filter.</p>';return}
  const totalCount=summaries.reduce((a,x)=>a+x.count,0),totalWeight=summaries.reduce((a,x)=>a+x.total,0);
  $('cleanPreview').innerHTML=`<div class="notice err"><b>PERIKSA SEBELUM HAPUS</b><p>${summaries.length} batch • ${totalCount} transaksi • ${totalWeight.toFixed(3)} KG</p></div>`+
- summaries.map(x=>`<div class="record"><div><b>${esc(x.session.work_date)} • ${esc(x.session.session_code)} • ${esc(x.session.pic_name||'-')} • Batch #${x.session.batch_no||1}</b><div class="muted">${x.count} transaksi • ${x.total.toFixed(3)} KG • ${x.locked?'ARCHIVE':'OPEN'}</div></div></div>`).join('')+
+ summaries.map(x=>`<div class="record" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div style="flex:1;min-width:0"><b>${esc(x.session.work_date)} • ${esc(x.session.session_code)} • ${esc(x.session.pic_name||'-')} • Batch #${x.session.batch_no||1}</b><div class="muted">${x.count} transaksi • ${x.total.toFixed(3)} KG • ${x.locked?'ARCHIVE':'OPEN'}</div></div><button class="danger" style="width:auto;white-space:nowrap;padding:10px 14px" onclick="executeDeliveryCleanup(['${x.session.id}'])">DELETE</button></div>`).join('')+
  `<button class="danger" style="width:100%;margin-top:12px" onclick="executeDeliveryCleanup(${JSON.stringify(summaries.map(x=>x.session.id))})">HAPUS ${totalCount} TRANSAKSI SECARA PERMANEN</button><p class="muted">Penghapusan permanen tidak dapat dibatalkan.</p>`;
 }
 async function executeDeliveryCleanup(sessionIds){
