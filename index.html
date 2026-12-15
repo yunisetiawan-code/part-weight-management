@@ -32,7 +32,7 @@
 <label>Berat label (KG)</label><input id="dWeight" type="number" inputmode="decimal" step="0.001" min="0.001" placeholder="Contoh: 25.500">
 <label>Barcode / Unique QR Code</label><div class="row"><input id="dQr" placeholder="Scan atau ketik barcode"><button class="secondary" onclick="scan('dQr')">Scan</button></div>
 <div id="reader" class="hidden"></div><input type="hidden" id="dEditId"><button id="saveDeliveryBtn" style="width:100%;margin-top:14px" onclick="saveDelivery()">SAVE PART DELIVERY</button><button id="cancelEditBtn" class="secondary hidden" style="width:100%;margin-top:8px" onclick="cancelDeliveryEdit()">BATAL EDIT</button><div id="dMsg"></div></div>
-<div class="card"><h2>Progress Batch Delivery</h2><div id="deliveryCurrent"><p class="muted">Pilih tanggal dan shift untuk melihat data.</p></div></div>
+<div class="card"><h2>Progress Batch Delivery</h2><div id="deliveryCurrent"><p class="muted">Pilih tanggal dan shift untuk melihat data.</p></div><div id="waPushPanel" style="margin-top:14px"></div></div>
 <div class="card"><h2>Rekap Delivery per Model</h2><div id="deliverySummary"></div></div></div>
 <div id="stock" class="panel hidden">
 <div class="card"><h2>Stock Taking</h2><div class="row"><div><label>Tanggal</label><input id="sDate" type="date"></div><div><label>Session</label><select id="sSession"><option>Session 1</option><option>Session 2</option><option>Session 3</option></select></div></div>
@@ -143,6 +143,40 @@ function renderDeliveryCurrent(){
  box.innerHTML=`<div class="grid"><div class="metric"><span class="muted">Jumlah barcode tersimpan</span><b>${rows.length}</b></div><div class="metric"><span class="muted">Total berat batch</span><b>${total.toFixed(3)} KG</b></div></div>`+
  (rows.length?byModel.map(g=>`<div class="modelbox"><h3>${esc(g.m.model_code)} • ${g.rows.length} data</h3>${g.rows.map((r,i)=>`<div class="record"><div style="flex:1;min-width:0"><div>${i+1}. ${esc(r.qr_code)}</div><div class="muted">PIC: ${esc(r.pic_name||"Belum diisi")}</div>${(appRole==='admin'||r.created_by===user.id)?`<div class="row-actions"><button class="secondary" onclick="editDelivery('${r.id}')">EDIT</button><button class="danger" onclick="deleteDelivery('${r.id}')">DELETE</button></div>`:''}</div><b>${Number(r.weight_kg).toFixed(3)} KG</b></div>`).join('')}<div class="total">${g.rows.reduce((a,r)=>a+Number(r.weight_kg),0).toFixed(3)} KG</div></div>`).join(''):'<p class="muted">Belum ada part tersimpan untuk tanggal dan shift ini. Mulai input part pertama di atas.</p>')+
  (rows.length&&appRole==='admin'?`<button class="danger" style="width:100%;margin-top:12px" onclick="deleteDeliveryBatch('${esc(date)}','${esc(shift)}')">HAPUS SELURUH DELIVERY SHIFT INI</button><p class="muted">Gunakan hanya jika seluruh data delivery pada tanggal dan shift ini memang salah.</p>`:'');
+ renderWaPushPanel(rows,date,shift);
+}
+function renderWaPushPanel(rows,date,shift){
+ const panel=$('waPushPanel');if(!panel)return;
+ if(!rows.length){panel.innerHTML='';return}
+ panel.innerHTML=`<div class="notice"><b>Kirim Rekap ke WhatsApp Customer</b><p class="muted">Laporan dibuat otomatis dari data Delivery pada tanggal dan shift yang dipilih. PIC diambil dari transaksi.</p><label>Nomor WhatsApp Customer</label><input id="waCustomerNumber" type="tel" inputmode="tel" placeholder="Contoh: 62812xxxxxxxx"><small class="muted">Masukkan kode negara. Contoh Indonesia: 62812xxxx, tanpa tanda + atau spasi.</small><button style="width:100%;margin-top:12px;background:#16834a" onclick="pushDeliveryWhatsApp()">PUSH TO WHATSAPP</button><div id="waPushMsg" class="muted" style="margin-top:8px"></div></div>`;
+}
+function pushDeliveryWhatsApp(){
+ const date=$('dDate')?.value,shift=$('dSession')?.value;
+ const rows=cachedDelivery.filter(r=>r.work_sessions?.work_date===date&&r.work_sessions?.session_code===shift);
+ if(!rows.length){msg('waPushMsg','Tidak ada data Delivery untuk tanggal dan shift ini.',true);return}
+ let phone=($('waCustomerNumber')?.value||'').replace(/[^0-9]/g,'');
+ if(phone.startsWith('0'))phone='62'+phone.slice(1);
+ if(!phone||phone.length<9){msg('waPushMsg','Masukkan nomor WhatsApp customer yang valid, termasuk kode negara.',true);return}
+ const modelGroups=models.map(m=>({code:m.model_code,rows:rows.filter(r=>r.model_id===m.id)})).filter(g=>g.rows.length>0);
+ if(!modelGroups.length){msg('waPushMsg','Tidak ada model dengan data Delivery.',true);return}
+ const picNames=[...new Set(rows.map(r=>(r.pic_name||'').trim()).filter(Boolean))];
+ const d=new Date(date+'T00:00:00');
+ const dateText=d.toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'});
+ const now=new Date();
+ const timeText=now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Jakarta'})+' WIB';
+ const shiftText=String(shift).replace('Session ','');
+ let lines=['*PT KAYABA INDONESIA*','*DELIVERY REPORT*','',`Date : ${dateText}`,`Shift : ${shiftText}`,`Time : ${timeText}`,`PIC : ${picNames.join(', ')||'-'}`,''];
+ modelGroups.forEach(g=>{
+   lines.push(`*MODEL : ${g.code}*`,'');
+   g.rows.forEach(r=>lines.push(`${r.qr_code||'-'} : ${Number(r.weight_kg||0).toFixed(3)} KG`));
+   const total=g.rows.reduce((sum,r)=>sum+Number(r.weight_kg||0),0);
+   lines.push(`*TOTAL WEIGHT : ${total.toFixed(3)} KG*`,`*TOTAL PALLET : ${g.rows.length}*`,'');
+ });
+ lines.push('Thank you.','','*LOGISTIC CKD – RM KYB*');
+ const textMessage=lines.join('\n');
+ const url='https://wa.me/'+phone+'?text='+encodeURIComponent(textMessage);
+ window.open(url,'_blank');
+ msg('waPushMsg','WhatsApp dibuka dengan laporan sesuai tanggal dan shift terpilih. Periksa pesan lalu tekan Send di WhatsApp.');
 }
 function editDelivery(id){
  const r=cachedDelivery.find(x=>String(x.id)===String(id));if(!r){msg('dMsg','Data tidak ditemukan. Muat ulang halaman.',true);return}
