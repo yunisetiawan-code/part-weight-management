@@ -15,6 +15,13 @@
 #dMsg:empty{display:none}
 .input-live-status{border-radius:12px;padding:11px 13px;background:#eaf8ef;color:#176b3b;font-weight:700;font-size:13px;margin:8px 0}
 @media(max-width:420px){.compact-pic-shift{grid-template-columns:1fr 1fr;gap:8px}.compact-pic-shift input,.compact-pic-shift select{padding:11px 9px;font-size:15px}}
+
+.dashboard-compact{padding:10px 14px;margin-top:8px;margin-bottom:8px}
+.dashboard-compact .topline{align-items:center}
+.dashboard-compact .date-top{font-size:14px;font-weight:600;color:#526274;margin:0 0 5px}
+.tabs{gap:6px;margin:8px 0 10px}
+.tabs button{padding:9px 6px;font-size:12px;border-radius:9px;min-height:40px}
+.smallbtn{padding:8px 12px;font-size:12px}
 </style></head>
 <body>
 <header><div class="topline"><div><h1>PART WEIGHT MANAGEMENT</h1><small>LOGISTICS & WAREHOUSE</small></div><span class="pill">PORTRAIT</span></div></header>
@@ -27,8 +34,7 @@
 </section>
 <section id="login" class="card hidden"><h2>Login Part Weight Management</h2><label>Email</label><input id="email" type="email" autocomplete="username"><label>Password</label><input id="password" type="password" autocomplete="current-password"><button style="width:100%;margin-top:14px" onclick="login()">Login</button><div id="loginMsg"></div></section>
 <section id="app" class="hidden">
-<div class="card"><div class="topline"><div><div><b id="welcome">Dashboard</b><div class="muted" id="today"></div><div class="pill" id="roleBadge">USER</div></div></div><button class="secondary smallbtn" onclick="logout()">Keluar</button></div>
-<div class="grid" style="margin-top:13px"><div class="metric"><span class="muted">Input Delivery hari ini</span><b id="dashPallet">0</b></div><div class="metric"><span class="muted">Stock deviation</span><b id="dashDev">0</b></div></div></div>
+<div class="card dashboard-compact"><div class="topline"><div><div class="muted date-top" id="today"></div><div class="pill" id="roleBadge">USER</div><b id="welcome" class="hidden">Dashboard</b></div><button class="secondary smallbtn" onclick="logout()">Keluar</button></div><span id="dashPallet" class="hidden">0</span><span id="dashDev" class="hidden">0</span></div>
 <div class="tabs"><button class="active" data-tab="delivery" onclick="showTab('delivery')">Entry Data</button><button data-tab="stock" onclick="showTab('stock')">Stock Taking</button><button data-tab="master" onclick="showTab('master')">Master Data</button><button data-tab="archive" onclick="showTab('archive')">Archive</button></div>
 <div id="delivery" class="panel">
 <div class="card" id="deliveryInputCard"><h2>Input Delivery</h2>
