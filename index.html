@@ -189,11 +189,12 @@ async function renderDeliveryCurrent(){
  const total=rows.reduce((sum,r)=>sum+Number(r.weight_kg||0),0);
  const byModel=models.map(m=>({m,rows:rows.filter(r=>r.model_id===m.id)})).filter(x=>x.rows.length);
  const inputCard=$('deliveryInputCard');if(inputCard)inputCard.classList.toggle('hidden',currentBatchLocked);
- box.innerHTML=`<div class="grid"><div class="metric"><span class="muted">Batch pengiriman</span><b>${activeSession?'#'+(activeSession.batch_no||1):'#1'}</b></div><div class="metric"><span class="muted">Total berat batch</span><b>${total.toFixed(3)} KG</b></div></div>`+
+ box.innerHTML=(currentBatchLocked?`<button style="width:100%;margin:0 0 14px;background:#176fa8" onclick="startNewDeliveryBatch()">+ BUAT BATCH BARU</button>`:'')+
+ `<div class="grid"><div class="metric"><span class="muted">Batch pengiriman</span><b>${activeSession?'#'+(activeSession.batch_no||1):'#1'}</b></div><div class="metric"><span class="muted">Total berat batch</span><b>${total.toFixed(3)} KG</b></div></div>`+
  (currentBatchLocked?`<div class="notice" style="border-color:#16834a"><b>ARCHIVE / SENT / LOCKED</b><p class="muted">Batch #${activeSession.batch_no||1} milik ${esc(pic)} sudah dikirim dan dikunci.</p></div>`:'')+
  (rows.length?byModel.map(g=>`<div class="modelbox"><h3>${esc(g.m.model_code)} • ${g.rows.length} data</h3>${g.rows.map((r,i)=>`<div class="record"><div style="flex:1;min-width:0"><div>${i+1}. ${esc(r.qr_code)}</div><div class="muted">PIC: ${esc(r.pic_name||pic)}</div>${(appRole==='admin'||(r.created_by===user.id&&!currentBatchLocked))?`<div class="row-actions"><button class="secondary" onclick="editDelivery('${r.id}')">EDIT</button><button class="danger" onclick="deleteDelivery('${r.id}')">DELETE</button></div>`:''}</div><b>${Number(r.weight_kg).toFixed(3)} KG</b></div>`).join('')}<div class="total">${g.rows.reduce((a,r)=>a+Number(r.weight_kg),0).toFixed(3)} KG</div></div>`).join(''):'<p class="muted">Belum ada data pada batch ini.</p>')+
- (currentBatchLocked?`${appRole==='admin'?`<button style="width:100%;margin-top:12px" onclick="unlockDeliveryBatch()">BUKA KUNCI BATCH (ADMIN)</button>`:''}<button style="width:100%;margin-top:12px" onclick="startNewDeliveryBatch()">BUAT BATCH BARU UNTUK PENGIRIMAN BERIKUTNYA</button>`:'')+
- (rows.length&&!currentBatchLocked?`<button class="secondary" style="width:100%;margin-top:12px" onclick="confirmDeliverySent()">KONFIRMASI SUDAH DIKIRIM KE WA</button>`:'');
+ (currentBatchLocked?`${appRole==='admin'?`<button class="secondary" style="width:100%;margin-top:12px" onclick="unlockDeliveryBatch()">BUKA KUNCI BATCH (ADMIN)</button>`:''}`:'')+
+ '';
  if(currentBatchLocked){const panel=$('waPushPanel');if(panel)panel.innerHTML='<div class="notice"><b>ARCHIVE</b><p class="muted">Batch ini sudah dikirim dan diarsipkan.</p></div>';}
  else renderWaPushPanel(rows,date,shift);
 }
@@ -320,7 +321,7 @@ async function adminUnlockFromArchive(sessionId){
 function renderWaPushPanel(rows,date,shift){
  const panel=$('waPushPanel');if(!panel)return;
  if(!rows.length){panel.innerHTML='';return}
- panel.innerHTML=`<div class="notice"><b>Kirim Rekap ke WhatsApp Customer</b><p class="muted">Laporan dibuat otomatis dari data Delivery pada tanggal dan shift yang dipilih. PIC diambil dari transaksi.</p><div id="waDestinationLabel" class="muted">Memuat tujuan grup...</div><button style="width:100%;margin-top:12px;background:#16834a" onclick="pushDeliveryWhatsApp()">PUSH TO GROUP WA</button><div id="waPushMsg" class="muted" style="margin-top:8px"></div></div>`;
+ panel.innerHTML=`<div class="notice"><b>Kirim Rekap ke WhatsApp Customer</b><p class="muted">Tekan tombol, pilih grup WhatsApp customer, lalu tekan Send. Setelah kembali ke aplikasi, batch otomatis masuk Archive dan terkunci.</p><div id="waDestinationLabel" class="muted">Memuat tujuan grup...</div><button style="width:100%;margin-top:12px;background:#16834a" onclick="pushDeliveryWhatsApp()">PUSH TO GROUP WA</button><div id="waPushMsg" class="muted" style="margin-top:8px"></div></div>`;
 }
 async function pushDeliveryWhatsApp(){
  const date=$('dDate')?.value,shift=$('dSession')?.value;
@@ -366,15 +367,19 @@ async function pushDeliveryWhatsApp(){
  try{
    if(navigator.canShare && navigator.canShare({files:[file]}) && navigator.share){
      await navigator.share({files:[file],title:'Delivery Report',text:'Delivery Report - '+dateText+' / Shift '+shiftText});
-     msg('waPushMsg','Pilih WhatsApp lalu pilih grup customer dan tekan Send untuk mengirim gambar struk.');
+     const {error:lockError}=await sb.rpc('confirm_delivery_report',{p_session_id:currentBatchSessionId});
+     if(lockError)throw lockError;
+     msg('waPushMsg','Berbagi selesai. Batch otomatis masuk Archive dan terkunci.');
+     await refresh();
    }else{
      const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;a.click();
      const textMessage='DELIVERY REPORT | '+dateText+' | Shift '+shiftText+' | PIC: '+picNames.join(', ')+'\\nLOGISTIC CKD – RM KYB';
      window.open('https://wa.me/?text='+encodeURIComponent(textMessage),'_blank');
-     msg('waPushMsg','Gambar struk sudah diunduh. Lampirkan gambar tersebut di grup WhatsApp yang dituju.');
+     msg('waPushMsg','Gambar struk sudah diunduh. Karena belum dikirim langsung dari menu berbagi, batch belum masuk Archive. Kirim gambar ke grup terlebih dahulu, lalu gunakan konfirmasi Admin bila diperlukan.');
    }
  }catch(err){
-   if(err.name!=='AbortError')msg('waPushMsg','Tidak dapat membuka menu berbagi. Silakan coba lagi.',true);
+   if(err.name==='AbortError'){msg('waPushMsg','Pengiriman dibatalkan. Batch tetap OPEN dan belum masuk Archive.');}
+   else msg('waPushMsg','Pengiriman atau penguncian gagal: '+(err.message||'Silakan coba lagi.'),true);
  }
 }
 function editDelivery(id){
