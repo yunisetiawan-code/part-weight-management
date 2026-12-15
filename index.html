@@ -34,7 +34,15 @@
 <div id="reader" class="hidden"></div><input type="hidden" id="dEditId"><button id="saveDeliveryBtn" style="width:100%;margin-top:14px" onclick="saveDelivery()">SAVE PART DELIVERY</button><button id="cancelEditBtn" class="secondary hidden" style="width:100%;margin-top:8px" onclick="cancelDeliveryEdit()">BATAL EDIT</button><div id="dMsg"></div></div>
 <div class="card"><h2>Progress Batch Delivery</h2><div id="deliveryCurrent"><p class="muted">Pilih tanggal dan shift untuk melihat data.</p></div><div id="waPushPanel" style="margin-top:14px"></div></div>
 <div class="card"><h2>Rekap Delivery per Model</h2><div id="deliverySummary"></div></div></div>
-<div id="archive" class="panel hidden"><div class="card"><h2>Archive Delivery</h2><p class="muted">Daftar batch Delivery yang sudah dikonfirmasi terkirim ke WhatsApp. Data arsip hanya dapat dibuka kembali oleh Admin.</p><div id="archiveList">Memuat arsip...</div></div></div>
+<div id="archive" class="panel hidden">
+<div class="card"><h2>Archive Delivery</h2><p class="muted">Daftar batch Delivery yang sudah dikonfirmasi terkirim ke WhatsApp.</p><div id="archiveList">Memuat arsip...</div></div>
+<div class="card hidden" id="archiveCleanCard"><h2>Data Cleansing / Hapus Riwayat</h2><p class="muted">Khusus Admin. Pilih tanggal, shift, PIC, dan nomor batch. Riwayat OPEN maupun ARCHIVE dapat dihapus permanen.</p>
+<label>Tanggal</label><input type="date" id="cleanDate">
+<label>Shift</label><select id="cleanShift"><option value="">Semua shift</option><option>Session 1</option><option>Session 2</option><option>Session 3</option></select>
+<label>PIC</label><select id="cleanPic"><option value="">Semua PIC</option></select>
+<label>Nomor batch</label><select id="cleanBatch"><option value="">Semua batch</option></select>
+<button class="secondary" style="width:100%;margin-top:10px" onclick="previewDeliveryCleanup()">LIHAT DATA YANG AKAN DIHAPUS</button>
+<div id="cleanPreview"></div></div></div>
 <div id="stock" class="panel hidden">
 <div class="card"><h2>Stock Taking</h2><div class="row"><div><label>Tanggal</label><input id="sDate" type="date"></div><div><label>Session</label><select id="sSession"><option>Session 1</option><option>Session 2</option><option>Session 3</option></select></div></div>
 <label>Model Part</label><select id="sModel"></select><label>Berat aktual (KG)</label><input id="sWeight" type="number" step="0.001" min="0.001" placeholder="Masukkan berat aktual"><label>Unique QR Code</label><div class="row"><input id="sQr" placeholder="Scan / ketik kode QR"><button class="secondary" onclick="scan('sQr')">Scan QR</button></div><button style="width:100%;margin-top:14px" onclick="saveStock()">SAVE STOCK</button><div id="sMsg"></div></div>
@@ -67,7 +75,7 @@ async function startApp(){
  await loadModels();
  await loadWhatsAppSettings();await loadPics();if(isAdmin)await loadRoles();await refresh();
 }
-function showTab(t){if(t==='master'&&appRole!=='admin'){alert('Menu Master Data hanya dapat diakses Admin.');return}document.querySelectorAll('.panel').forEach(x=>x.classList.add('hidden'));$(t).classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===t));if(t==='master')showMasterPage('pic');if(t==='archive')loadArchive();}
+function showTab(t){if(t==='master'&&appRole!=='admin'){alert('Menu Master Data hanya dapat diakses Admin.');return}document.querySelectorAll('.panel').forEach(x=>x.classList.add('hidden'));$(t).classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===t));if(t==='master')showMasterPage('pic');if(t==='archive'){loadArchive();if($('archiveCleanCard'))$('archiveCleanCard').classList.toggle('hidden',appRole!=='admin');loadCleanupFilters();}}
 async function showMasterPage(t){if(appRole!=='admin')return;document.querySelectorAll('.master-page').forEach(x=>x.classList.add('hidden'));$('master'+t.charAt(0).toUpperCase()+t.slice(1)+'Page').classList.remove('hidden');document.querySelectorAll('[data-master]').forEach(x=>x.classList.toggle('active',x.dataset.master===t));if(t==='pic')await loadPics();}
 async function loadModels(){const {data,error}=await sb.from('part_models').select('*').eq('is_active',true).order('model_code');if(error){alert('Gagal membaca master model: '+error.message);return}models=data||[];['dModel','sModel'].forEach(id=>$(id).innerHTML=models.map(m=>`<option value="${m.id}">${esc(m.model_code)}</option>`).join(''));$('modelList').innerHTML=models.map(m=>`<div class="record"><span>${esc(m.model_code)} — ${esc(m.model_name||'')}</span><span class="pill">Aktif</span></div>`).join('')}
 
@@ -202,6 +210,50 @@ async function unlockDeliveryBatch(){
  const {error}=await sb.rpc('admin_unlock_delivery_report',{p_session_id:currentBatchSessionId});
  if(error){msg('dMsg','Gagal membuka kunci: '+error.message,true);return}
  msg('dMsg','Kunci batch berhasil dibuka.');await refresh();
+}
+async function loadCleanupFilters(){
+ if(appRole!=='admin')return;
+ const {data,error}=await sb.from('delivery_pics').select('pic_name').eq('is_active',true).order('pic_name');
+ if(error){console.error(error);return}
+ const sel=$('cleanPic');if(!sel)return;
+ const keep=sel.value;sel.innerHTML='<option value="">Semua PIC</option>'+(data||[]).map(x=>`<option value="${esc(x.pic_name)}">${esc(x.pic_name)}</option>`).join('');
+ if(keep)sel.value=keep;
+}
+async function previewDeliveryCleanup(){
+ if(appRole!=='admin'){alert('Hanya Admin yang dapat melakukan cleansing.');return}
+ const date=$('cleanDate').value,shift=$('cleanShift').value,pic=$('cleanPic').value,batch=$('cleanBatch').value;
+ if(!date&&!shift&&!pic){$('cleanPreview').innerHTML='<p class="bad">Pilih minimal tanggal, shift, atau PIC agar penghapusan tidak terlalu luas.</p>';return}
+ let q=sb.from('work_sessions').select('id,work_date,session_code,pic_name,batch_no');
+ if(date)q=q.eq('work_date',date);if(shift)q=q.eq('session_code',shift);if(pic)q=q.eq('pic_name',pic);if(batch)q=q.eq('batch_no',Number(batch));
+ const {data:sessions,error}=await q.order('work_date',{ascending:false}).order('session_code').order('pic_name').order('batch_no');
+ if(error){$('cleanPreview').innerHTML='<p class="bad">'+esc(error.message)+'</p>';return}
+ const summaries=[];
+ for(const ss of sessions||[]){
+  const {data:rows,error:re}=await sb.from('delivery_records').select('id,weight_kg').eq('session_id',ss.id);
+  if(re){$('cleanPreview').innerHTML='<p class="bad">'+esc(re.message)+'</p>';return}
+  if(!rows?.length)continue;
+  const {data:lock}=await sb.from('delivery_report_locks').select('locked').eq('session_id',ss.id).maybeSingle();
+  summaries.push({session:ss,count:rows.length,total:rows.reduce((a,r)=>a+Number(r.weight_kg||0),0),locked:!!lock?.locked});
+ }
+ if(!summaries.length){$('cleanPreview').innerHTML='<p class="muted">Tidak ada riwayat Delivery sesuai filter.</p>';return}
+ const totalCount=summaries.reduce((a,x)=>a+x.count,0),totalWeight=summaries.reduce((a,x)=>a+x.total,0);
+ $('cleanPreview').innerHTML=`<div class="notice err"><b>PERIKSA SEBELUM HAPUS</b><p>${summaries.length} batch • ${totalCount} transaksi • ${totalWeight.toFixed(3)} KG</p></div>`+
+ summaries.map(x=>`<div class="record"><div><b>${esc(x.session.work_date)} • ${esc(x.session.session_code)} • ${esc(x.session.pic_name||'-')} • Batch #${x.session.batch_no||1}</b><div class="muted">${x.count} transaksi • ${x.total.toFixed(3)} KG • ${x.locked?'ARCHIVE':'OPEN'}</div></div></div>`).join('')+
+ `<button class="danger" style="width:100%;margin-top:12px" onclick="executeDeliveryCleanup(${JSON.stringify(summaries.map(x=>x.session.id))})">HAPUS ${totalCount} TRANSAKSI SECARA PERMANEN</button><p class="muted">Penghapusan permanen tidak dapat dibatalkan.</p>`;
+}
+async function executeDeliveryCleanup(sessionIds){
+ if(appRole!=='admin')return;
+ if(!Array.isArray(sessionIds)||!sessionIds.length)return;
+ const confirmText=`KONFIRMASI CLEANSING\n\nAnda akan menghapus seluruh Delivery pada ${sessionIds.length} batch, termasuk batch Archive.\nData tidak dapat dipulihkan.\n\nKetik HAPUS untuk melanjutkan:`;
+ const answer=prompt(confirmText);if(answer!=='HAPUS')return;
+ for(const sid of sessionIds){
+  const {error:de}=await sb.from('delivery_records').delete().eq('session_id',sid);
+  if(de){alert('Gagal menghapus transaksi: '+de.message);return}
+  const {error:le}=await sb.from('delivery_report_locks').delete().eq('session_id',sid);
+  if(le){alert('Transaksi sudah dihapus, tetapi status Archive gagal dibersihkan: '+le.message);return}
+ }
+ $('cleanPreview').innerHTML='<div class="notice good">Cleansing berhasil. Transaksi dan status Archive terpilih sudah dihapus.</div>';
+ await refresh();await loadArchive();
 }
 async function loadArchive(){
  const box=$('archiveList');if(!box)return;
