@@ -118,7 +118,7 @@ async function saveDelivery(){
   if(editId){
    const original=cachedDelivery.find(x=>String(x.id)===String(editId));
    if(!original)throw Error('Data Delivery tidak ditemukan. Muat ulang halaman.');
-   if(appRole!=='admin'&&original.created_by!==user.id)throw Error('Akses ditolak. Operator hanya dapat mengedit Delivery yang diinput sendiri.');
+   if(appRole!=='admin' && original.created_by!==user.id)throw Error('Akses ditolak. Anggota hanya boleh mengedit Delivery miliknya sendiri.');
    result=await sb.from('delivery_records').update({session_id:sid,model_id:m,qr_code:q,weight_kg:w,pic_name:pic}).eq('id',editId);
   }else{
    result=await sb.from('delivery_records').insert({session_id:sid,model_id:m,qr_code:q,weight_kg:w,pic_name:pic,created_by:user.id});
@@ -141,12 +141,12 @@ function renderDeliveryCurrent(){
  const total=rows.reduce((sum,r)=>sum+Number(r.weight_kg||0),0);
  const byModel=models.map(m=>({m,rows:rows.filter(r=>r.model_id===m.id)})).filter(x=>x.rows.length);
  box.innerHTML=`<div class="grid"><div class="metric"><span class="muted">Jumlah barcode tersimpan</span><b>${rows.length}</b></div><div class="metric"><span class="muted">Total berat batch</span><b>${total.toFixed(3)} KG</b></div></div>`+
- (rows.length?byModel.map(g=>`<div class="modelbox"><h3>${esc(g.m.model_code)} • ${g.rows.length} data</h3>${g.rows.map((r,i)=>`<div class="record"><div style="flex:1;min-width:0"><div>${i+1}. ${esc(r.qr_code)}</div><div class="muted">PIC: ${esc(r.pic_name||"Belum diisi")}</div>${(appRole==='admin'||r.created_by===user.id)?`<div class="row-actions"><button class="secondary" onclick="editDelivery('${r.id}')">EDIT</button>${appRole==='admin'?`<button class="danger" onclick="deleteDelivery('${r.id}')">DELETE</button>`:''}</div>`:''}</div><b>${Number(r.weight_kg).toFixed(3)} KG</b></div>`).join('')}<div class="total">${g.rows.reduce((a,r)=>a+Number(r.weight_kg),0).toFixed(3)} KG</div></div>`).join(''):'<p class="muted">Belum ada part tersimpan untuk tanggal dan shift ini. Mulai input part pertama di atas.</p>')+
+ (rows.length?byModel.map(g=>`<div class="modelbox"><h3>${esc(g.m.model_code)} • ${g.rows.length} data</h3>${g.rows.map((r,i)=>`<div class="record"><div style="flex:1;min-width:0"><div>${i+1}. ${esc(r.qr_code)}</div><div class="muted">PIC: ${esc(r.pic_name||"Belum diisi")}</div>${(appRole==='admin'||r.created_by===user.id)?`<div class="row-actions"><button class="secondary" onclick="editDelivery('${r.id}')">EDIT</button><button class="danger" onclick="deleteDelivery('${r.id}')">DELETE</button></div>`:''}</div><b>${Number(r.weight_kg).toFixed(3)} KG</b></div>`).join('')}<div class="total">${g.rows.reduce((a,r)=>a+Number(r.weight_kg),0).toFixed(3)} KG</div></div>`).join(''):'<p class="muted">Belum ada part tersimpan untuk tanggal dan shift ini. Mulai input part pertama di atas.</p>')+
  (rows.length&&appRole==='admin'?`<button class="danger" style="width:100%;margin-top:12px" onclick="deleteDeliveryBatch('${esc(date)}','${esc(shift)}')">HAPUS SELURUH DELIVERY SHIFT INI</button><p class="muted">Gunakan hanya jika seluruh data delivery pada tanggal dan shift ini memang salah.</p>`:'');
 }
 function editDelivery(id){
  const r=cachedDelivery.find(x=>String(x.id)===String(id));if(!r){msg('dMsg','Data tidak ditemukan. Muat ulang halaman.',true);return}
- if(appRole!=='admin'&&r.created_by!==user.id){msg('dMsg','Akses ditolak. Operator hanya dapat mengedit Delivery yang diinput sendiri.',true);return}
+ if(appRole!=='admin' && r.created_by!==user.id){msg('dMsg','Akses ditolak. Anda hanya boleh mengedit Delivery milik sendiri.',true);return}
  $('dEditId').value=r.id;$('dDate').value=r.work_sessions?.work_date||iso();$('dSession').value=r.work_sessions?.session_code||'Session 1';$('dModel').value=r.model_id;$('dPic').value=r.pic_name||'';$('dWeight').value=Number(r.weight_kg);$('dQr').value=r.qr_code;
  $('saveDeliveryBtn').textContent='UPDATE DELIVERY';$('saveDeliveryBtn').classList.add('editmode');$('cancelEditBtn').classList.remove('hidden');
  $('dMsg').innerHTML='';window.scrollTo({top:0,behavior:'smooth'});
@@ -156,8 +156,8 @@ function cancelDeliveryEdit(){
  $('saveDeliveryBtn').textContent='SAVE PART DELIVERY';$('saveDeliveryBtn').classList.remove('editmode');$('cancelEditBtn').classList.add('hidden');
 }
 async function deleteDelivery(id){
- if(appRole!=='admin'){msg('dMsg','Hanya Admin yang dapat menghapus transaksi.',true);return}
  const r=cachedDelivery.find(x=>String(x.id)===String(id));if(!r)return;
+ if(appRole!=='admin' && r.created_by!==user.id){msg('dMsg','Akses ditolak. Anda hanya boleh menghapus Delivery milik sendiri.',true);return}
  if(!confirm(`HAPUS DATA DELIVERY?\n\nBarcode: ${r.qr_code}\nBerat: ${Number(r.weight_kg).toFixed(3)} KG\n\nData ini akan dihapus permanen.`))return;
  const {error}=await sb.from('delivery_records').delete().eq('id',id);
  if(error){msg('dMsg','Gagal menghapus data: '+error.message,true);return}
