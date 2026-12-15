@@ -68,7 +68,7 @@ async function startApp(){
  await loadWhatsAppSettings();await loadPics();if(isAdmin)await loadRoles();await refresh();
 }
 function showTab(t){if(t==='master'&&appRole!=='admin'){alert('Menu Master Data hanya dapat diakses Admin.');return}document.querySelectorAll('.panel').forEach(x=>x.classList.add('hidden'));$(t).classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===t));if(t==='master')showMasterPage('pic');if(t==='archive')loadArchive();}
-function showMasterPage(t){if(appRole!=='admin')return;document.querySelectorAll('.master-page').forEach(x=>x.classList.add('hidden'));$('master'+t.charAt(0).toUpperCase()+t.slice(1)+'Page').classList.remove('hidden');document.querySelectorAll('[data-master]').forEach(x=>x.classList.toggle('active',x.dataset.master===t));}
+async function showMasterPage(t){if(appRole!=='admin')return;document.querySelectorAll('.master-page').forEach(x=>x.classList.add('hidden'));$('master'+t.charAt(0).toUpperCase()+t.slice(1)+'Page').classList.remove('hidden');document.querySelectorAll('[data-master]').forEach(x=>x.classList.toggle('active',x.dataset.master===t));if(t==='pic')await loadPics();}
 async function loadModels(){const {data,error}=await sb.from('part_models').select('*').eq('is_active',true).order('model_code');if(error){alert('Gagal membaca master model: '+error.message);return}models=data||[];['dModel','sModel'].forEach(id=>$(id).innerHTML=models.map(m=>`<option value="${m.id}">${esc(m.model_code)}</option>`).join(''));$('modelList').innerHTML=models.map(m=>`<div class="record"><span>${esc(m.model_code)} — ${esc(m.model_name||'')}</span><span class="pill">Aktif</span></div>`).join('')}
 
 
@@ -88,11 +88,15 @@ async function setUserRole(){
 }
 
 async function loadPics(){
- const {data,error}=await sb.from('delivery_pics').select('*').eq('is_active',true).order('pic_name');
- if(error){console.error('Master PIC:',error.message);msg('picMsg','Master PIC gagal dibaca dari Supabase: '+error.message,true);return}
+ if(!sb)return;
+ const list=$('picList');if(list)list.innerHTML='<p class="muted">Memuat daftar PIC...</p>';
+ const {data,error}=await sb.from('delivery_pics').select('id,pic_name,is_active').eq('is_active',true).order('pic_name');
+ if(error){console.error('Master PIC:',error);if(list)list.innerHTML='<div class="notice err">Gagal memuat PIC: '+esc(error.message)+'</div>';if($('dPic'))$('dPic').innerHTML='<option value="">PIC gagal dimuat</option>';return}
  pics=data||[];
- $('dPic').innerHTML='<option value="">Pilih PIC</option>'+pics.map(p=>`<option value="${esc(p.pic_name)}">${esc(p.pic_name)}</option>`).join('');
- $('picList').innerHTML=pics.map(p=>`<div class="record"><span>${esc(p.pic_name)}</span><span class="pill">Aktif</span></div>`).join('')||'<p class="muted">Belum ada PIC. Tambahkan nama PIC di atas.</p>';
+ const selected=$('dPic')?.value||'';
+ if($('dPic'))$('dPic').innerHTML='<option value="">Pilih PIC</option>'+pics.map(p=>`<option value="${esc(p.pic_name)}">${esc(p.pic_name)}</option>`).join('');
+ if(selected&&pics.some(p=>p.pic_name===selected))$('dPic').value=selected;
+ if(list)list.innerHTML=pics.map(p=>`<div class="record"><span>${esc(p.pic_name)}</span><span class="pill">Aktif</span></div>`).join('')||'<p class="muted">Belum ada PIC. Tambahkan nama PIC di atas.</p>';
 }
 async function addPic(){
  if(appRole!=='admin'){msg('picMsg','Hanya Admin yang dapat mengelola PIC.',true);return}
@@ -103,7 +107,7 @@ async function addPic(){
  $('newPic').value='';msg('picMsg','PIC berhasil ditambahkan.');await loadPics();$('dPic').value=name;
 }
 
-async function getSession(date,code,pic){let {data,error}=await sb.from('work_sessions').select('id').eq('work_date',date).eq('session_code',code).eq('pic_name',pic).order('id',{ascending:true}).limit(1).maybeSingle();if(error)throw error;if(data)return data.id;let r=await sb.from('work_sessions').insert({work_date:date,session_code:code,pic_name:pic}).select('id').single();if(r.error)throw r.error;return r.data.id}
+async function getSession(date,code,pic=''){let {data,error}=await sb.from('work_sessions').select('id').eq('work_date',date).eq('session_code',code).eq('pic_name',pic).order('id',{ascending:true}).limit(1).maybeSingle();if(error)throw error;if(data)return data.id;let r=await sb.from('work_sessions').insert({work_date:date,session_code:code,pic_name:pic}).select('id').single();if(r.error)throw r.error;return r.data.id}
 async function saveDelivery(){
  const btn=$('saveDeliveryBtn');
  try{
