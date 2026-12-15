@@ -22,7 +22,7 @@
 <section id="app" class="hidden">
 <div class="card"><div class="topline"><div><div><b id="welcome">Dashboard</b><div class="muted" id="today"></div><div class="pill" id="roleBadge">USER</div></div></div><button class="secondary smallbtn" onclick="logout()">Keluar</button></div>
 <div class="grid" style="margin-top:13px"><div class="metric"><span class="muted">Delivery pallet</span><b id="dashPallet">0</b></div><div class="metric"><span class="muted">Stock deviation</span><b id="dashDev">0</b></div></div></div>
-<div class="tabs"><button class="active" data-tab="delivery" onclick="showTab('delivery')">Entry Data</button><button data-tab="stock" onclick="showTab('stock')">Stock Taking</button><button data-tab="master" onclick="showTab('master')">Master Data</button></div>
+<div class="tabs"><button class="active" data-tab="delivery" onclick="showTab('delivery')">Entry Data</button><button data-tab="stock" onclick="showTab('stock')">Stock Taking</button><button data-tab="master" onclick="showTab('master')">Master Data</button><button data-tab="archive" onclick="showTab('archive')">Archive</button></div>
 <div id="delivery" class="panel">
 <div class="card" id="deliveryInputCard"><h2>Input Delivery</h2>
 <p class="muted">Pilih tanggal dan shift sekali. Masukkan data setiap part, lalu tekan SAVE. Ulangi sampai seluruh part pada shift tersebut selesai.</p>
@@ -34,6 +34,7 @@
 <div id="reader" class="hidden"></div><input type="hidden" id="dEditId"><button id="saveDeliveryBtn" style="width:100%;margin-top:14px" onclick="saveDelivery()">SAVE PART DELIVERY</button><button id="cancelEditBtn" class="secondary hidden" style="width:100%;margin-top:8px" onclick="cancelDeliveryEdit()">BATAL EDIT</button><div id="dMsg"></div></div>
 <div class="card"><h2>Progress Batch Delivery</h2><div id="deliveryCurrent"><p class="muted">Pilih tanggal dan shift untuk melihat data.</p></div><div id="waPushPanel" style="margin-top:14px"></div></div>
 <div class="card"><h2>Rekap Delivery per Model</h2><div id="deliverySummary"></div></div></div>
+<div id="archive" class="panel hidden"><div class="card"><h2>Archive Delivery</h2><p class="muted">Daftar batch Delivery yang sudah dikonfirmasi terkirim ke WhatsApp. Data arsip hanya dapat dibuka kembali oleh Admin.</p><div id="archiveList">Memuat arsip...</div></div></div>
 <div id="stock" class="panel hidden">
 <div class="card"><h2>Stock Taking</h2><div class="row"><div><label>Tanggal</label><input id="sDate" type="date"></div><div><label>Session</label><select id="sSession"><option>Session 1</option><option>Session 2</option><option>Session 3</option></select></div></div>
 <label>Model Part</label><select id="sModel"></select><label>Berat aktual (KG)</label><input id="sWeight" type="number" step="0.001" min="0.001" placeholder="Masukkan berat aktual"><label>Unique QR Code</label><div class="row"><input id="sQr" placeholder="Scan / ketik kode QR"><button class="secondary" onclick="scan('sQr')">Scan QR</button></div><button style="width:100%;margin-top:14px" onclick="saveStock()">SAVE STOCK</button><div id="sMsg"></div></div>
@@ -66,7 +67,7 @@ async function startApp(){
  await loadModels();
  await loadWhatsAppSettings();await loadPics();if(isAdmin)await loadRoles();await refresh();
 }
-function showTab(t){if(t==='master'&&appRole!=='admin'){alert('Menu Master Data hanya dapat diakses Admin.');return}document.querySelectorAll('.panel').forEach(x=>x.classList.add('hidden'));$(t).classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===t));if(t==='master')showMasterPage('pic');}
+function showTab(t){if(t==='master'&&appRole!=='admin'){alert('Menu Master Data hanya dapat diakses Admin.');return}document.querySelectorAll('.panel').forEach(x=>x.classList.add('hidden'));$(t).classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===t));if(t==='master')showMasterPage('pic');if(t==='archive')loadArchive();}
 function showMasterPage(t){if(appRole!=='admin')return;document.querySelectorAll('.master-page').forEach(x=>x.classList.add('hidden'));$('master'+t.charAt(0).toUpperCase()+t.slice(1)+'Page').classList.remove('hidden');document.querySelectorAll('[data-master]').forEach(x=>x.classList.toggle('active',x.dataset.master===t));}
 async function loadModels(){const {data,error}=await sb.from('part_models').select('*').eq('is_active',true).order('model_code');if(error){alert('Gagal membaca master model: '+error.message);return}models=data||[];['dModel','sModel'].forEach(id=>$(id).innerHTML=models.map(m=>`<option value="${m.id}">${esc(m.model_code)}</option>`).join(''));$('modelList').innerHTML=models.map(m=>`<div class="record"><span>${esc(m.model_code)} — ${esc(m.model_name||'')}</span><span class="pill">Aktif</span></div>`).join('')}
 
@@ -88,7 +89,7 @@ async function setUserRole(){
 
 async function loadPics(){
  const {data,error}=await sb.from('delivery_pics').select('*').eq('is_active',true).order('pic_name');
- if(error){console.error('Master PIC:',error.message);msg('picMsg','Master PIC belum siap. Jalankan SQL setup yang disediakan.',true);return}
+ if(error){console.error('Master PIC:',error.message);msg('picMsg','Master PIC gagal dibaca dari Supabase: '+error.message,true);return}
  pics=data||[];
  $('dPic').innerHTML='<option value="">Pilih PIC</option>'+pics.map(p=>`<option value="${esc(p.pic_name)}">${esc(p.pic_name)}</option>`).join('');
  $('picList').innerHTML=pics.map(p=>`<div class="record"><span>${esc(p.pic_name)}</span><span class="pill">Aktif</span></div>`).join('')||'<p class="muted">Belum ada PIC. Tambahkan nama PIC di atas.</p>';
@@ -165,6 +166,30 @@ async function unlockDeliveryBatch(){
  const {error}=await sb.rpc('admin_unlock_delivery_report',{p_session_id:currentBatchSessionId});
  if(error){msg('dMsg','Gagal membuka kunci: '+error.message,true);return}
  msg('dMsg','Kunci batch berhasil dibuka.');await refresh();
+}
+async function loadArchive(){
+ const box=$('archiveList');if(!box)return;
+ box.textContent='Memuat arsip...';
+ const {data:locks,error}=await sb.from('delivery_report_locks').select('session_id,locked,confirmed_at,confirmed_by').eq('locked',true).order('confirmed_at',{ascending:false});
+ if(error){box.innerHTML='<p class="muted">Gagal membaca arsip: '+esc(error.message)+'</p>';return}
+ if(!locks?.length){box.innerHTML='<p class="muted">Belum ada laporan yang masuk Archive.</p>';return}
+ const html=[];
+ for(const l of locks){
+  const {data:session}=await sb.from('work_sessions').select('id,work_date,session_code').eq('id',l.session_id).maybeSingle();
+  if(!session)continue;
+  const rows=cachedDelivery.filter(r=>r.session_id===l.session_id);
+  const total=rows.reduce((a,r)=>a+Number(r.weight_kg||0),0);
+  const pics=[...new Set(rows.map(r=>r.pic_name).filter(Boolean))].join(', ');
+  html.push(`<div class="modelbox"><h3>${esc(session.work_date)} • ${esc(session.session_code)}</h3><p>PIC: ${esc(pics||'-')}</p><b>${rows.length} PALLET • ${total.toFixed(3)} KG</b><p class="muted">Dikirim: ${l.confirmed_at?new Date(l.confirmed_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}):'-'}</p><span class="pill">SENT / LOCKED</span>${appRole==='admin'?`<button style="width:100%;margin-top:10px" onclick="adminUnlockFromArchive('${l.session_id}')">BUKA KUNCI</button>`:''}</div>`);
+ }
+ box.innerHTML=html.join('')||'<p class="muted">Belum ada arsip yang dapat ditampilkan.</p>';
+}
+async function adminUnlockFromArchive(sessionId){
+ if(appRole!=='admin')return;
+ if(!confirm('Buka kunci arsip ini? Batch akan kembali dapat diedit sesuai hak akses.'))return;
+ const {error}=await sb.rpc('admin_unlock_delivery_report',{p_session_id:sessionId});
+ if(error){alert('Gagal membuka kunci: '+error.message);return}
+ await loadArchive();await refresh();
 }
 function renderWaPushPanel(rows,date,shift){
  const panel=$('waPushPanel');if(!panel)return;
