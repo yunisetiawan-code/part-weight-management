@@ -18,9 +18,9 @@
 <label>Publishable key / anon public key</label><input id="key" placeholder="sb_publishable_... atau anon public key">
 <button style="width:100%;margin-top:14px" onclick="connect()">Hubungkan</button><div id="configMsg"></div>
 </section>
-<section id="login" class="card hidden"><h2>Login Operator</h2><label>Email</label><input id="email" type="email" autocomplete="username"><label>Password</label><input id="password" type="password" autocomplete="current-password"><button style="width:100%;margin-top:14px" onclick="login()">Login</button><div id="loginMsg"></div></section>
+<section id="login" class="card hidden"><h2>Login Part Weight Management</h2><label>Email</label><input id="email" type="email" autocomplete="username"><label>Password</label><input id="password" type="password" autocomplete="current-password"><button style="width:100%;margin-top:14px" onclick="login()">Login</button><div id="loginMsg"></div></section>
 <section id="app" class="hidden">
-<div class="card"><div class="topline"><div><b id="welcome">Dashboard</b><div class="muted" id="today"></div></div><button class="secondary smallbtn" onclick="logout()">Keluar</button></div>
+<div class="card"><div class="topline"><div><div><b id="welcome">Dashboard</b><div class="muted" id="today"></div><div class="pill" id="roleBadge">USER</div></div></div><button class="secondary smallbtn" onclick="logout()">Keluar</button></div>
 <div class="grid" style="margin-top:13px"><div class="metric"><span class="muted">Delivery pallet</span><b id="dashPallet">0</b></div><div class="metric"><span class="muted">Stock deviation</span><b id="dashDev">0</b></div></div></div>
 <div class="tabs"><button class="active" data-tab="delivery" onclick="showTab('delivery')">Delivery</button><button data-tab="stock" onclick="showTab('stock')">Stock Taking</button><button data-tab="master" onclick="showTab('master')">Master Model</button></div>
 <div id="delivery" class="panel">
@@ -38,12 +38,12 @@
 <div class="card"><h2>Stock Taking</h2><div class="row"><div><label>Tanggal</label><input id="sDate" type="date"></div><div><label>Session</label><select id="sSession"><option>Session 1</option><option>Session 2</option><option>Session 3</option></select></div></div>
 <label>Model Part</label><select id="sModel"></select><label>Berat aktual (KG)</label><input id="sWeight" type="number" step="0.001" min="0.001" placeholder="Masukkan berat aktual"><label>Unique QR Code</label><div class="row"><input id="sQr" placeholder="Scan / ketik kode QR"><button class="secondary" onclick="scan('sQr')">Scan QR</button></div><button style="width:100%;margin-top:14px" onclick="saveStock()">SAVE STOCK</button><div id="sMsg"></div></div>
 <div class="card"><h2>Reconciliation per Model</h2><p class="muted">Masukkan saldo BAAN per model untuk periode/session yang sama.</p><div id="recon"></div></div></div>
-<div id="master" class="panel hidden"><div class="card"><h2>Master Part Model</h2><label>Kode model baru</label><input id="newModel" placeholder="Contoh: AC6XY"><label>Nama model (opsional)</label><input id="newName" placeholder="Nama model"><button style="width:100%;margin-top:12px" onclick="addModel()">Tambah Model</button><div id="mMsg"></div><div id="modelList"></div></div><div class="card"><h2>Master PIC Delivery</h2><p class="muted">Tambahkan nama PIC satu kali. Selanjutnya operator cukup memilih nama PIC saat input delivery.</p><label>Nama PIC</label><input id="newPic" placeholder="Contoh: Budi Santoso"><button style="width:100%;margin-top:12px" onclick="addPic()">Tambah PIC</button><div id="picMsg"></div><div id="picList"></div></div></div>
+<div id="master" class="panel hidden"><div class="card"><h2>Master Part Model</h2><label>Kode model baru</label><input id="newModel" placeholder="Contoh: AC6XY"><label>Nama model (opsional)</label><input id="newName" placeholder="Nama model"><button style="width:100%;margin-top:12px" onclick="addModel()">Tambah Model</button><div id="mMsg"></div><div id="modelList"></div></div><div class="card"><h2>Master PIC Delivery</h2><p class="muted">Tambahkan nama PIC satu kali. Selanjutnya operator cukup memilih nama PIC saat input delivery.</p><label>Nama PIC</label><input id="newPic" placeholder="Contoh: Budi Santoso"><button style="width:100%;margin-top:12px" onclick="addPic()">Tambah PIC</button><div id="picMsg"></div><div id="picList"></div></div><div class="card"><h2>Manajemen Pengguna</h2><p class="muted">Buat akun terlebih dahulu melalui Supabase Authentication → Users. Setelah itu masukkan email pengguna di sini untuk menentukan role.</p><label>Email pengguna</label><input id="roleEmail" type="email" placeholder="operator@perusahaan.com"><label>Role</label><select id="roleValue"><option value="user">USER / OPERATOR</option><option value="admin">ADMIN</option></select><button style="width:100%;margin-top:12px" onclick="setUserRole()">Simpan Role Pengguna</button><div id="roleMsg"></div><div id="roleList"></div></div></div>
 <div class="card"><h2>Riwayat transaksi terbaru</h2><div id="history" class="muted">Belum ada data.</div><button class="secondary" style="width:100%;margin-top:12px" onclick="exportCsv()">Export CSV / Excel</button></div>
 </section>
 </div><div class="bottom"><span>Part Weight Management • Data tersimpan di Supabase</span></div>
 <script>
-let sb=null, user=null, models=[], pics=[], qrScanner=null, cachedDelivery=[], cachedStock=[];
+let sb=null, user=null, appRole="user", models=[], pics=[], qrScanner=null, cachedDelivery=[], cachedStock=[];
 const $=id=>document.getElementById(id);
 const iso=()=>new Date().toISOString().slice(0,10);
 function msg(id,t,err=false){$(id).innerHTML='<div class="notice '+(err?'err':'good')+'">'+esc(t)+'</div>'}
@@ -51,9 +51,37 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 function connect(){const u=$('url').value.trim(),k=$('key').value.trim();if(!u||!k){msg('configMsg','Project URL dan key wajib diisi.',true);return}try{sb=supabase.createClient(u,k);localStorage.setItem('pw_url',u);localStorage.setItem('pw_key',k);$('config').classList.add('hidden');$('login').classList.remove('hidden')}catch(e){msg('configMsg',e.message,true)}}
 async function login(){const {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error){msg('loginMsg',error.message,true);return}user=data.user;await startApp()}
 async function logout(){await sb.auth.signOut();location.reload()}
-async function startApp(){ $('login').classList.add('hidden');$('app').classList.remove('hidden');$('today').textContent=new Date().toLocaleDateString('id-ID',{dateStyle:'full'});$('dDate').value=iso();$('sDate').value=iso();$('welcome').textContent='Selamat datang';await loadModels();await loadPics();await refresh()}
-function showTab(t){document.querySelectorAll('.panel').forEach(x=>x.classList.add('hidden'));$(t).classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===t));}
+async function startApp(){
+ const {data:roleRow,error:roleError}=await sb.from('app_user_roles').select('role').eq('user_id',user.id).maybeSingle();
+ if(roleError||!roleRow){await sb.auth.signOut();msg('loginMsg','Role pengguna belum diatur. Hubungi Admin untuk mengaktifkan akun.',true);$('login').classList.remove('hidden');return}
+ appRole=roleRow.role;
+ $('login').classList.add('hidden');$('app').classList.remove('hidden');
+ $('today').textContent=new Date().toLocaleDateString('id-ID',{dateStyle:'full'});
+ $('dDate').value=iso();$('sDate').value=iso();$('welcome').textContent='Selamat datang';
+ const isAdmin=appRole==='admin';
+ $('roleBadge').textContent=isAdmin?'ADMINISTRATOR':'USER / OPERATOR';
+ document.querySelector('[data-tab="master"]').classList.toggle('hidden',!isAdmin);
+ $('master').classList.toggle('hidden',!isAdmin);
+ await loadModels();await loadPics();if(isAdmin)await loadRoles();await refresh();
+}
+function showTab(t){if(t==='master'&&appRole!=='admin'){alert('Menu Master hanya dapat diakses Admin.');return}document.querySelectorAll('.panel').forEach(x=>x.classList.add('hidden'));$(t).classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===t));}
 async function loadModels(){const {data,error}=await sb.from('part_models').select('*').eq('is_active',true).order('model_code');if(error){alert('Gagal membaca master model: '+error.message);return}models=data||[];['dModel','sModel'].forEach(id=>$(id).innerHTML=models.map(m=>`<option value="${m.id}">${esc(m.model_code)}</option>`).join(''));$('modelList').innerHTML=models.map(m=>`<div class="record"><span>${esc(m.model_code)} — ${esc(m.model_name||'')}</span><span class="pill">Aktif</span></div>`).join('')}
+
+
+async function loadRoles(){
+ if(appRole!=='admin')return;
+ const {data,error}=await sb.from('app_user_roles').select('email,role').order('email');
+ if(error){msg('roleMsg','Gagal membaca daftar pengguna: '+error.message,true);return}
+ $('roleList').innerHTML=(data||[]).map(x=>`<div class="record"><span>${esc(x.email)}</span><b>${esc(x.role.toUpperCase())}</b></div>`).join('')||'<p class="muted">Belum ada pengguna.</p>';
+}
+async function setUserRole(){
+ if(appRole!=='admin'){msg('roleMsg','Hanya Admin yang dapat mengatur role.',true);return}
+ const email=$('roleEmail').value.trim().toLowerCase(),role=$('roleValue').value;
+ if(!email){msg('roleMsg','Masukkan email pengguna.',true);return}
+ const {error}=await sb.rpc('admin_set_user_role',{target_email:email,target_role:role});
+ if(error){msg('roleMsg','Gagal menyimpan role: '+error.message,true);return}
+ $('roleEmail').value='';msg('roleMsg','Role pengguna berhasil diperbarui.');await loadRoles();
+}
 
 async function loadPics(){
  const {data,error}=await sb.from('delivery_pics').select('*').eq('is_active',true).order('pic_name');
@@ -63,6 +91,7 @@ async function loadPics(){
  $('picList').innerHTML=pics.map(p=>`<div class="record"><span>${esc(p.pic_name)}</span><span class="pill">Aktif</span></div>`).join('')||'<p class="muted">Belum ada PIC. Tambahkan nama PIC di atas.</p>';
 }
 async function addPic(){
+ if(appRole!=='admin'){msg('picMsg','Hanya Admin yang dapat mengelola PIC.',true);return}
  const name=$('newPic').value.trim().replace(/\s+/g,' ');
  if(!name){msg('picMsg','Isi nama PIC terlebih dahulu.',true);return}
  const {error}=await sb.from('delivery_pics').insert({pic_name:name,created_by:user.id});
@@ -99,7 +128,7 @@ async function saveDelivery(){
 }
 async function getPeriod(date,code){let sid=await getSession(date,code);let {data,error}=await sb.from('stock_taking_periods').select('id').eq('session_id',sid).maybeSingle();if(error)throw error;if(data)return data.id;let r=await sb.from('stock_taking_periods').insert({session_id:sid}).select('id').single();if(r.error)throw r.error;return r.data.id}
 async function saveStock(){try{let w=Number($('sWeight').value),q=$('sQr').value.trim(),m=$('sModel').value;if(!m||!q||!Number.isFinite(w)||w<=0)throw Error('Pilih model, isi berat valid, dan scan QR.');let pid=await getPeriod($('sDate').value,$('sSession').value);let {error}=await sb.from('stock_taking_records').insert({period_id:pid,model_id:m,qr_code:q,weight_kg:w,created_by:user.id});if(error){if(error.code==='23505')throw Error('QR sudah tercatat pada periode stock ini.');throw error}$('sWeight').value='';$('sQr').value='';msg('sMsg','Stock actual berhasil disimpan.');await refresh()}catch(e){msg('sMsg',e.message,true)}}
-async function addModel(){let code=$('newModel').value.trim().toUpperCase(),name=$('newName').value.trim()||code;if(!code){msg('mMsg','Kode model wajib diisi.',true);return}let {error}=await sb.from('part_models').insert({model_code:code,model_name:name});if(error){msg('mMsg',error.message,true);return}$('newModel').value='';$('newName').value='';msg('mMsg','Model berhasil ditambahkan.');await loadModels()}
+async function addModel(){if(appRole!=='admin'){msg('mMsg','Hanya Admin yang dapat mengelola Master Model.',true);return}let code=$('newModel').value.trim().toUpperCase(),name=$('newName').value.trim()||code;if(!code){msg('mMsg','Kode model wajib diisi.',true);return}let {error}=await sb.from('part_models').insert({model_code:code,model_name:name});if(error){msg('mMsg',error.message,true);return}$('newModel').value='';$('newName').value='';msg('mMsg','Model berhasil ditambahkan.');await loadModels()}
 async function refresh(){let {data:d,error:de}=await sb.from('delivery_records').select('*,part_models(model_code),work_sessions(work_date,session_code)').order('created_at',{ascending:false}).limit(500);if(de){console.error(de);return}let {data:s,error:se}=await sb.from('stock_taking_records').select('*,part_models(model_code),stock_taking_periods(work_sessions(work_date,session_code))').order('created_at',{ascending:false}).limit(500);if(se)console.error(se);cachedDelivery=d||[];cachedStock=s||[];render()}
 function render(){let groups=models.map(m=>({m,rows:cachedDelivery.filter(r=>r.model_id===m.id),total:cachedDelivery.filter(r=>r.model_id===m.id).reduce((a,r)=>a+Number(r.weight_kg),0)}));$('deliverySummary').innerHTML=groups.map(g=>`<div class="modelbox"><h3>${esc(g.m.model_code)}</h3><div class="total">${g.total.toFixed(3)} KG</div><b>${g.rows.length} PALLET</b>${g.rows.map(r=>`<div class="record"><span>${esc(r.qr_code)}</span><b>${Number(r.weight_kg).toFixed(3)} KG</b></div>`).join('')}</div>`).join('');$('dashPallet').textContent=cachedDelivery.length;$('dashDev').textContent='—';$('history').innerHTML=cachedDelivery.slice(0,12).map(r=>`<div class="record"><span>${esc(r.part_models?.model_code)} • ${esc(r.qr_code)}<br><small>${esc(r.work_sessions?.work_date||'')}</small></span><b>${Number(r.weight_kg).toFixed(3)} KG</b></div>`).join('')||'Belum ada data.';renderDeliveryCurrent();renderRecon()}
 function renderDeliveryCurrent(){
@@ -108,10 +137,11 @@ function renderDeliveryCurrent(){
  const total=rows.reduce((sum,r)=>sum+Number(r.weight_kg||0),0);
  const byModel=models.map(m=>({m,rows:rows.filter(r=>r.model_id===m.id)})).filter(x=>x.rows.length);
  box.innerHTML=`<div class="grid"><div class="metric"><span class="muted">Jumlah barcode tersimpan</span><b>${rows.length}</b></div><div class="metric"><span class="muted">Total berat batch</span><b>${total.toFixed(3)} KG</b></div></div>`+
- (rows.length?byModel.map(g=>`<div class="modelbox"><h3>${esc(g.m.model_code)} • ${g.rows.length} data</h3>${g.rows.map((r,i)=>`<div class="record"><div style="flex:1;min-width:0"><div>${i+1}. ${esc(r.qr_code)}</div><div class="muted">PIC: ${esc(r.pic_name||"Belum diisi")}</div><div class="row-actions"><button class="secondary" onclick="editDelivery('${r.id}')">EDIT</button><button class="danger" onclick="deleteDelivery('${r.id}')">DELETE</button></div></div><b>${Number(r.weight_kg).toFixed(3)} KG</b></div>`).join('')}<div class="total">${g.rows.reduce((a,r)=>a+Number(r.weight_kg),0).toFixed(3)} KG</div></div>`).join(''):'<p class="muted">Belum ada part tersimpan untuk tanggal dan shift ini. Mulai input part pertama di atas.</p>')+
+ (rows.length?byModel.map(g=>`<div class="modelbox"><h3>${esc(g.m.model_code)} • ${g.rows.length} data</h3>${g.rows.map((r,i)=>`<div class="record"><div style="flex:1;min-width:0"><div>${i+1}. ${esc(r.qr_code)}</div><div class="muted">PIC: ${esc(r.pic_name||"Belum diisi")}</div>${appRole==='admin'?`<div class="row-actions"><button class="secondary" onclick="editDelivery('${r.id}')">EDIT</button><button class="danger" onclick="deleteDelivery('${r.id}')">DELETE</button></div>`:''}</div><b>${Number(r.weight_kg).toFixed(3)} KG</b></div>`).join('')}<div class="total">${g.rows.reduce((a,r)=>a+Number(r.weight_kg),0).toFixed(3)} KG</div></div>`).join(''):'<p class="muted">Belum ada part tersimpan untuk tanggal dan shift ini. Mulai input part pertama di atas.</p>')+
  (rows.length?`<button class="danger" style="width:100%;margin-top:12px" onclick="deleteDeliveryBatch('${esc(date)}','${esc(shift)}')">HAPUS SELURUH DELIVERY SHIFT INI</button><p class="muted">Gunakan hanya jika seluruh data delivery pada tanggal dan shift ini memang salah.</p>`:'');
 }
 function editDelivery(id){
+ if(appRole!=='admin'){msg('dMsg','Hanya Admin yang dapat mengedit transaksi.',true);return}
  const r=cachedDelivery.find(x=>String(x.id)===String(id));if(!r){msg('dMsg','Data tidak ditemukan. Muat ulang halaman.',true);return}
  $('dEditId').value=r.id;$('dDate').value=r.work_sessions?.work_date||iso();$('dSession').value=r.work_sessions?.session_code||'Session 1';$('dModel').value=r.model_id;$('dPic').value=r.pic_name||'';$('dWeight').value=Number(r.weight_kg);$('dQr').value=r.qr_code;
  $('saveDeliveryBtn').textContent='UPDATE DELIVERY';$('saveDeliveryBtn').classList.add('editmode');$('cancelEditBtn').classList.remove('hidden');
@@ -122,6 +152,7 @@ function cancelDeliveryEdit(){
  $('saveDeliveryBtn').textContent='SAVE PART DELIVERY';$('saveDeliveryBtn').classList.remove('editmode');$('cancelEditBtn').classList.add('hidden');
 }
 async function deleteDelivery(id){
+ if(appRole!=='admin'){msg('dMsg','Hanya Admin yang dapat menghapus transaksi.',true);return}
  const r=cachedDelivery.find(x=>String(x.id)===String(id));if(!r)return;
  if(!confirm(`HAPUS DATA DELIVERY?\n\nBarcode: ${r.qr_code}\nBerat: ${Number(r.weight_kg).toFixed(3)} KG\n\nData ini akan dihapus permanen.`))return;
  const {error}=await sb.from('delivery_records').delete().eq('id',id);
@@ -130,6 +161,7 @@ async function deleteDelivery(id){
  msg('dMsg','Data delivery berhasil dihapus.');await refresh();
 }
 async function deleteDeliveryBatch(date,shift){
+ if(appRole!=='admin'){msg('dMsg','Hanya Admin yang dapat menghapus batch.',true);return}
  const rows=cachedDelivery.filter(r=>r.work_sessions?.work_date===date&&r.work_sessions?.session_code===shift);
  if(!rows.length)return;
  if(!confirm(`HAPUS ${rows.length} DATA DELIVERY?\n\nTanggal: ${date}\nShift: ${shift}\n\nSemua data pada batch ini akan dihapus permanen.\nLanjutkan?`))return;
@@ -139,7 +171,7 @@ async function deleteDeliveryBatch(date,shift){
  cancelDeliveryEdit();msg('dMsg','Seluruh data delivery pada shift ini berhasil dihapus.');await refresh();
 }
 async function renderRecon(){let date=$('sDate').value||iso(),code=$('sSession').value;try{let sid=await getSession(date,code);let {data:p}=await sb.from('stock_taking_periods').select('id').eq('session_id',sid).maybeSingle();if(!p){$('recon').innerHTML='<p class="muted">Belum ada pencatatan stock untuk session ini.</p>';return}let {data:b}=await sb.from('stock_baan_balances').select('*').eq('period_id',p.id);let rows=models.map(m=>{let actual=cachedStock.filter(r=>r.model_id===m.id&&r.period_id===p.id).reduce((a,r)=>a+Number(r.weight_kg),0);let baan=(b||[]).find(x=>x.model_id===m.id);return `<div class="modelbox"><h3>${esc(m.model_code)}</h3><div>Actual: <b>${actual.toFixed(3)} KG</b></div><label>BAAN stock (KG)</label><input type="number" step="0.001" id="baan_${m.id}" value="${baan?baan.baan_weight_kg:''}" placeholder="Input saldo BAAN"><button class="secondary smallbtn" style="margin-top:8px" onclick="saveBaan('${p.id}','${m.id}')">Simpan BAAN</button>${baan?`<p class="${Math.abs(actual-Number(baan.baan_weight_kg))<0.001?'ok':'bad'}"><b>Selisih: ${(actual-Number(baan.baan_weight_kg)).toFixed(3)} KG — ${Math.abs(actual-Number(baan.baan_weight_kg))<0.001?'OK':'DEVIASI'}</b></p>`:''}</div>`}).join('');$('recon').innerHTML=rows}catch(e){$('recon').textContent=e.message}}
-async function saveBaan(pid,mid){let v=Number($('baan_'+mid).value);if(!Number.isFinite(v)||v<0){alert('Isi saldo BAAN yang valid');return}let {error}=await sb.from('stock_baan_balances').upsert({period_id:pid,model_id:mid,baan_weight_kg:v,updated_by:user.id},{onConflict:'period_id,model_id'});if(error){alert(error.message);return}await refresh()}
+async function saveBaan(pid,mid){if(appRole!=='admin'){alert('Hanya Admin yang dapat mengubah saldo BAAN.');return}let v=Number($('baan_'+mid).value);if(!Number.isFinite(v)||v<0){alert('Isi saldo BAAN yang valid');return}let {error}=await sb.from('stock_baan_balances').upsert({period_id:pid,model_id:mid,baan_weight_kg:v,updated_by:user.id},{onConflict:'period_id,model_id'});if(error){alert(error.message);return}await refresh()}
 function exportCsv(){let lines=[['Module','Date','Session','PIC','Model','Unique QR','Weight KG']];cachedDelivery.forEach(r=>lines.push(['Delivery',r.work_sessions?.work_date,r.work_sessions?.session_code,r.pic_name,r.part_models?.model_code,r.qr_code,r.weight_kg]));cachedStock.forEach(r=>lines.push(['Stock Taking',r.stock_taking_periods?.work_sessions?.work_date,r.stock_taking_periods?.work_sessions?.session_code,'',r.part_models?.model_code,r.qr_code,r.weight_kg]));let csv=lines.map(a=>a.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');let blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='part-weight-report.csv';a.click();URL.revokeObjectURL(a.href)}
 async function scan(target){$('reader').classList.remove('hidden');if(qrScanner){try{await qrScanner.stop()}catch(e){}}qrScanner=new Html5Qrcode('reader');try{await qrScanner.start({facingMode:'environment'},{fps:10,qrbox:{width:230,height:230}},async text=>{$(target).value=text;await qrScanner.stop();$('reader').classList.add('hidden')})}catch(e){msg(target==='dQr'?'dMsg':'sMsg','Kamera tidak dapat dibuka. Izinkan akses kamera atau gunakan scanner eksternal.',true)}}
 window.addEventListener('load',async()=>{let u=localStorage.getItem('pw_url'),k=localStorage.getItem('pw_key');if(u&&k){$('url').value=u;$('key').value=k;sb=supabase.createClient(u,k);$('config').classList.add('hidden');const {data}=await sb.auth.getSession();if(data.session){user=data.session.user;await startApp()}else $('login').classList.remove('hidden')}})
