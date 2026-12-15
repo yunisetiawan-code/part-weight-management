@@ -103,7 +103,7 @@ async function addPic(){
  $('newPic').value='';msg('picMsg','PIC berhasil ditambahkan.');await loadPics();$('dPic').value=name;
 }
 
-async function getSession(date,code,pic){let {data,error}=await sb.from('work_sessions').select('id').eq('work_date',date).eq('session_code',code).eq('pic_name',pic).maybeSingle();if(error)throw error;if(data)return data.id;let r=await sb.from('work_sessions').insert({work_date:date,session_code:code,pic_name:pic}).select('id').single();if(r.error)throw r.error;return r.data.id}
+async function getSession(date,code,pic){let {data,error}=await sb.from('work_sessions').select('id').eq('work_date',date).eq('session_code',code).eq('pic_name',pic).order('id',{ascending:true}).limit(1).maybeSingle();if(error)throw error;if(data)return data.id;let r=await sb.from('work_sessions').insert({work_date:date,session_code:code,pic_name:pic}).select('id').single();if(r.error)throw r.error;return r.data.id}
 async function saveDelivery(){
  const btn=$('saveDeliveryBtn');
  try{
