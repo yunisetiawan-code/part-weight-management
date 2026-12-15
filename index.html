@@ -174,30 +174,60 @@ function renderWaPushPanel(rows,date,shift){
  if(!rows.length){panel.innerHTML='';return}
  panel.innerHTML=`<div class="notice"><b>Kirim Rekap ke WhatsApp Customer</b><p class="muted">Laporan dibuat otomatis dari data Delivery pada tanggal dan shift yang dipilih. PIC diambil dari transaksi.</p><div id="waDestinationLabel" class="muted">Memuat tujuan grup...</div><button style="width:100%;margin-top:12px;background:#16834a" onclick="pushDeliveryWhatsApp()">PUSH TO GROUP WA</button><div id="waPushMsg" class="muted" style="margin-top:8px"></div></div>`;
 }
-function pushDeliveryWhatsApp(){
+async function pushDeliveryWhatsApp(){
  const date=$('dDate')?.value,shift=$('dSession')?.value;
  const rows=cachedDelivery.filter(r=>r.work_sessions?.work_date===date&&r.work_sessions?.session_code===shift);
  if(!rows.length){msg('waPushMsg','Tidak ada data Delivery untuk tanggal dan shift ini.',true);return}
  const modelGroups=models.map(m=>({code:m.model_code,rows:rows.filter(r=>r.model_id===m.id)})).filter(g=>g.rows.length>0);
  if(!modelGroups.length){msg('waPushMsg','Tidak ada model dengan data Delivery.',true);return}
  const picNames=[...new Set(rows.map(r=>(r.pic_name||'').trim()).filter(Boolean))];
- const d=new Date(date+'T00:00:00');
- const dateText=d.toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'});
- const now=new Date();
- const timeText=now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Jakarta'})+' WIB';
+ const dateText=new Date(date+'T00:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'});
+ const timeText=new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Jakarta'})+' WIB';
  const shiftText=String(shift).replace('Session ','');
- let lines=['*PT KAYABA INDONESIA*','*DELIVERY REPORT*','',`Date : ${dateText}`,`Shift : ${shiftText}`,`Time : ${timeText}`,`PIC : ${picNames.join(', ')||'-'}`,''];
+ const lines=[
+  'PT KAYABA INDONESIA','DELIVERY REPORT','',
+  'Date  : '+dateText,'Shift : '+shiftText,'Time  : '+timeText,
+  'PIC   : '+(picNames.join(', ')||'-'),'',
+  '--------------------------------'
+ ];
  modelGroups.forEach(g=>{
-   lines.push(`*MODEL : ${g.code}*`,'');
-   g.rows.forEach(r=>lines.push(`${r.qr_code||'-'} : ${Number(r.weight_kg||0).toFixed(3)} KG`));
-   const total=g.rows.reduce((sum,r)=>sum+Number(r.weight_kg||0),0);
-   lines.push(`*TOTAL WEIGHT : ${total.toFixed(3)} KG*`,`*TOTAL PALLET : ${g.rows.length}*`,'');
+  lines.push('MODEL : '+g.code,'');
+  g.rows.forEach(r=>lines.push((r.qr_code||'-')+'   '+Number(r.weight_kg||0).toFixed(3)+' KG'));
+  const total=g.rows.reduce((sum,r)=>sum+Number(r.weight_kg||0),0);
+  lines.push('--------------------------------','TOTAL WEIGHT : '+total.toFixed(3)+' KG','TOTAL PALLET : '+g.rows.length,'');
  });
- lines.push('Thank you.','','*LOGISTIC CKD – RM KYB*');
- const textMessage=lines.join('\n');
- const url='https://wa.me/?text='+encodeURIComponent(textMessage);
- window.open(url,'_blank');
- msg('waPushMsg','Pilih grup customer yang sudah ditetapkan di WhatsApp, lalu tekan Send.');
+ lines.push('Thank you.','','LOGISTIC CKD – RM KYB');
+ const width=480, pad=28, lineHeight=31, height=pad*2+lines.length*lineHeight+24;
+ const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+ const ctx=canvas.getContext('2d');
+ ctx.fillStyle='#ffffff';ctx.fillRect(0,0,width,height);
+ ctx.fillStyle='#111111';ctx.textAlign='center';
+ let y=pad+12;
+ lines.forEach((line,i)=>{
+   if(i===0){ctx.font='bold 23px monospace';}
+   else if(i===1){ctx.font='bold 25px monospace';}
+   else if(line.startsWith('MODEL')||line.startsWith('TOTAL')){ctx.font='bold 19px monospace';}
+   else{ctx.font='18px monospace';}
+   if(line.startsWith('--------------------------------')){ctx.font='17px monospace';}
+   ctx.fillText(line,width/2,y);
+   y+=lineHeight;
+ });
+ const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+ if(!blob){msg('waPushMsg','Gagal membuat gambar struk. Silakan coba lagi.',true);return}
+ const file=new File([blob],'Delivery-Report-'+date+'-Shift-'+shift+'.png',{type:'image/png'});
+ try{
+   if(navigator.canShare && navigator.canShare({files:[file]}) && navigator.share){
+     await navigator.share({files:[file],title:'Delivery Report',text:'Delivery Report - '+dateText+' / Shift '+shiftText});
+     msg('waPushMsg','Pilih WhatsApp lalu pilih grup customer dan tekan Send untuk mengirim gambar struk.');
+   }else{
+     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;a.click();
+     const textMessage='DELIVERY REPORT | '+dateText+' | Shift '+shiftText+' | PIC: '+picNames.join(', ')+'\\nLOGISTIC CKD – RM KYB';
+     window.open('https://wa.me/?text='+encodeURIComponent(textMessage),'_blank');
+     msg('waPushMsg','Gambar struk sudah diunduh. Lampirkan gambar tersebut di grup WhatsApp yang dituju.');
+   }
+ }catch(err){
+   if(err.name!=='AbortError')msg('waPushMsg','Tidak dapat membuka menu berbagi. Silakan coba lagi.',true);
+ }
 }
 function editDelivery(id){
  const r=cachedDelivery.find(x=>String(x.id)===String(id));if(!r){msg('dMsg','Data tidak ditemukan. Muat ulang halaman.',true);return}
