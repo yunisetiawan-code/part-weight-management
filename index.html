@@ -241,19 +241,53 @@ async function previewDeliveryCleanup(){
  summaries.map(x=>`<div class="record" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div style="flex:1;min-width:0"><b>${esc(x.session.work_date)} • ${esc(x.session.session_code)} • ${esc(x.session.pic_name||'-')} • Batch #${x.session.batch_no||1}</b><div class="muted">${x.count} transaksi • ${x.total.toFixed(3)} KG • ${x.locked?'ARCHIVE':'OPEN'}</div></div><button class="danger" style="width:auto;white-space:nowrap;padding:10px 14px" onclick="executeDeliveryCleanup(['${x.session.id}'])">DELETE</button></div>`).join('')+
  `<button class="danger" style="width:100%;margin-top:12px" onclick="executeDeliveryCleanup(${JSON.stringify(summaries.map(x=>x.session.id))})">HAPUS ${totalCount} TRANSAKSI SECARA PERMANEN</button><p class="muted">Penghapusan permanen tidak dapat dibatalkan.</p>`;
 }
+let pendingCleanupSessionIds=[];
+function showCleanupConfirm(sessionIds){
+ pendingCleanupSessionIds=sessionIds;
+ let modal=$('cleanupConfirmModal');
+ if(!modal){
+  modal=document.createElement('div');modal.id='cleanupConfirmModal';
+  modal.style.cssText='position:fixed;inset:0;background:rgba(10,22,38,.68);display:none;align-items:center;justify-content:center;padding:20px;z-index:99999;';
+  modal.innerHTML=`<div style="background:#fff;color:#172b43;width:100%;max-width:420px;border-radius:22px;padding:24px;box-shadow:0 18px 55px rgba(0,0,0,.28)">
+   <div style="width:54px;height:54px;border-radius:16px;background:#fff0f0;color:#c43b45;display:flex;align-items:center;justify-content:center;font-size:28px;margin-bottom:16px">!</div>
+   <h2 style="margin:0 0 8px;font-size:22px">Konfirmasi Hapus Riwayat</h2>
+   <p id="cleanupConfirmText" style="color:#617083;line-height:1.55;margin:0 0 18px"></p>
+   <div style="background:#fff7e8;border:1px solid #f4d9a6;border-radius:12px;padding:12px;color:#805c1c;font-size:14px;margin-bottom:20px">Data yang dihapus tidak dapat dipulihkan. Pastikan batch yang dipilih sudah benar.</div>
+   <div style="display:flex;gap:10px">
+    <button id="cleanupNoBtn" type="button" style="flex:1;background:#edf2f7;color:#24364b;border:0;border-radius:12px;padding:14px;font-weight:700">NO, BATAL</button>
+    <button id="cleanupYesBtn" type="button" style="flex:1;background:#c83d46;color:white;border:0;border-radius:12px;padding:14px;font-weight:700">YES, HAPUS</button>
+   </div></div>`;
+  document.body.appendChild(modal);
+  modal.addEventListener('click',e=>{if(e.target===modal)closeCleanupConfirm()});
+  $('cleanupNoBtn').onclick=closeCleanupConfirm;
+  $('cleanupYesBtn').onclick=confirmCleanupDelete;
+ }
+ $('cleanupConfirmText').textContent=`Anda akan menghapus Delivery pada ${sessionIds.length} batch, termasuk batch yang sudah masuk Archive. Apakah Anda ingin melanjutkan?`;
+ modal.style.display='flex';
+}
+function closeCleanupConfirm(){
+ const modal=$('cleanupConfirmModal');if(modal)modal.style.display='none';
+ pendingCleanupSessionIds=[];
+}
+async function confirmCleanupDelete(){
+ if(appRole!=='admin')return;
+ const ids=[...pendingCleanupSessionIds];if(!ids.length)return;
+ const yes=$('cleanupYesBtn'),no=$('cleanupNoBtn');
+ yes.disabled=true;yes.textContent='MENGHAPUS...';no.disabled=true;
+ for(const sid of ids){
+  const {error:de}=await sb.from('delivery_records').delete().eq('session_id',sid);
+  if(de){alert('Gagal menghapus transaksi: '+de.message);yes.disabled=false;yes.textContent='YES, HAPUS';no.disabled=false;return}
+  const {error:le}=await sb.from('delivery_report_locks').delete().eq('session_id',sid);
+  if(le){alert('Transaksi sudah dihapus, tetapi status Archive gagal dibersihkan: '+le.message);yes.disabled=false;yes.textContent='YES, HAPUS';no.disabled=false;return}
+ }
+ closeCleanupConfirm();
+ $('cleanPreview').innerHTML='<div class="notice good">Cleansing berhasil. Transaksi dan status Archive terpilih sudah dihapus.</div>';
+ await refresh();await loadArchive();
+}
 async function executeDeliveryCleanup(sessionIds){
  if(appRole!=='admin')return;
  if(!Array.isArray(sessionIds)||!sessionIds.length)return;
- const confirmText=`KONFIRMASI CLEANSING\n\nAnda akan menghapus seluruh Delivery pada ${sessionIds.length} batch, termasuk batch Archive.\nData tidak dapat dipulihkan.\n\nKetik HAPUS untuk melanjutkan:`;
- const answer=prompt(confirmText);if(answer!=='HAPUS')return;
- for(const sid of sessionIds){
-  const {error:de}=await sb.from('delivery_records').delete().eq('session_id',sid);
-  if(de){alert('Gagal menghapus transaksi: '+de.message);return}
-  const {error:le}=await sb.from('delivery_report_locks').delete().eq('session_id',sid);
-  if(le){alert('Transaksi sudah dihapus, tetapi status Archive gagal dibersihkan: '+le.message);return}
- }
- $('cleanPreview').innerHTML='<div class="notice good">Cleansing berhasil. Transaksi dan status Archive terpilih sudah dihapus.</div>';
- await refresh();await loadArchive();
+ showCleanupConfirm(sessionIds);
 }
 async function loadArchive(){
  const box=$('archiveList');if(!box)return;
