@@ -73,7 +73,7 @@ header .pill{display:none!important}
 <section id="login" class="card hidden"><h2>Login Part Weight Management</h2><label>Email</label><input id="email" type="email" autocomplete="username"><label>Password</label><input id="password" type="password" autocomplete="current-password"><button style="width:100%;margin-top:14px" onclick="login()">Login</button><div id="loginMsg"></div></section>
 <section id="app" class="hidden">
 <div class="card dashboard-compact"><div class="topline"><div><div class="tabs"><button class="active" data-tab="delivery" onclick="showTab('delivery')">Entry Data</button><button data-tab="stock" onclick="showTab('stock')">Stock Taking</button><button data-tab="master" onclick="showTab('master')">Master Data</button><button data-tab="archive" onclick="showTab('archive')">Archive</button></div><b id="welcome" class="hidden">Dashboard</b></div></div><span id="dashPallet" class="hidden">0</span><span id="dashDev" class="hidden">0</span></div>
-<div class="card today-batches-card"><div class="topline"><div><h2 style="margin:0">Monitoring Batch Hari Ini</h2><p class="muted" style="margin:4px 0 0">Semua batch yang dibuat hari ini, termasuk yang belum dikirim.</p></div><button class="secondary smallbtn" onclick="loadTodayBatchOverview()">REFRESH</button></div><div id="todayBatchOverview"><p class="muted">Memuat batch hari ini...</p></div></div>
+<div class="card today-batches-card"><div class="topline"><div><h2 style="margin:0">Monitoring Batch Hari Ini</h2><p class="muted" style="margin:4px 0 0">Semua batch yang dibuat hari ini, termasuk yang belum dikirim.</p></div><button class="secondary smallbtn" onclick="loadTodayBatchOverview()">REFRESH</button></div><div id="todayBatchOverview"><p class="muted">Memuat batch hari ini...</p></div><button class="secondary" style="width:100%;margin-top:12px" onclick="showTab('delivery')">INPUT DELIVERY / CEK PIC</button></div>
 
 <div id="delivery" class="panel">
 <div class="card" id="deliveryInputCard"><h2>Input Delivery</h2>
@@ -83,7 +83,7 @@ header .pill{display:none!important}
 <div class="row model-weight-row"><div><label>Model</label><select id="dModel"></select></div><div><label>Berat (KG)</label><input id="dWeight" type="number" inputmode="decimal" step="0.001" min="0.001" placeholder="25.500"></div></div>
 <label>Barcode / Unique QR Code</label><div class="row"><input id="dQr" placeholder="Scan atau ketik barcode"><button class="secondary" onclick="scan('dQr')">Scan</button></div>
 <div id="reader" class="hidden"></div><input type="hidden" id="dEditId"><button id="saveDeliveryBtn" style="width:100%;margin-top:14px" onclick="saveDelivery()">SAVE PART DELIVERY</button><button id="cancelEditBtn" class="secondary hidden" style="width:100%;margin-top:8px" onclick="cancelDeliveryEdit()">BATAL EDIT</button></div>
-<div class="card"><h2>Progress Batch Delivery</h2><div id="deliveryCurrent"><p class="muted">Pilih tanggal dan shift untuk melihat data.</p></div><div id="waPushPanel" style="margin-top:14px"></div></div>
+<div id="deliveryCurrent" class="hidden"></div><div class="card"><div id="waPushPanel"></div></div>
 <div class="card"><h2>Rekap Delivery per Model</h2><div id="deliverySummary"></div></div></div>
 <div id="archive" class="panel hidden">
 <div class="card"><h2>Archive Delivery</h2><p class="muted">Daftar batch Delivery yang sudah dikonfirmasi terkirim ke WhatsApp.</p><div id="archiveList">Memuat arsip...</div></div>
@@ -304,7 +304,7 @@ async function loadTodayBatchOverview(){
  box.innerHTML='<p class="muted">Memuat batch hari ini...</p>';
  const {data:sessions,error}=await sb.from('work_sessions').select('id,work_date,session_code,pic_name,batch_no').eq('work_date',today).order('session_code').order('pic_name').order('batch_no');
  if(error){box.innerHTML='<p class="bad">Gagal memuat batch: '+esc(error.message)+'</p>';return}
- if(!sessions?.length){box.innerHTML='<p class="muted">Belum ada batch dibuat hari ini ('+today+').</p>';return}
+ if(!sessions?.length){box.innerHTML='<p class="muted">BELUM ADA BATCH HARI INI. Pilih INPUT DELIVERY, tentukan tanggal, shift, dan PIC untuk memulai NEW BATCH.</p>';return}
  const cards=[];
  for(const session of sessions){
   const rows=cachedDelivery.filter(r=>String(r.session_id)===String(session.id));
@@ -323,7 +323,7 @@ async function loadTodayBatchOverview(){
   const sentAt=lock?.confirmed_at?'<br>Dikirim: '+new Date(lock.confirmed_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'}):'';
   cards.push(`<div class="today-batch-row"><div class="today-batch-head"><b>${esc(session.session_code)} • Batch #${session.batch_no||1}</b><span class="pill" style="background:${badge}">${status}</span></div><div class="today-batch-meta">PIC: <b>${esc(pic)}</b><br>${detail}${sentAt}</div><div class="today-batch-actions">${addButton}${deleteButton}</div></div>`);
  }
- box.innerHTML=`<div class="today-batch-meta"><b>${sessions.length} batch dibuat hari ini</b></div>`+cards.join('');
+ box.innerHTML=`<div class="today-batch-meta"><b>${sessions.length} batch tercatat hari ini</b><br>Batch OPEN memiliki tombol + TAMBAH ITEM. Jika belum ada batch OPEN untuk PIC yang dipilih, proses input akan membuat NEW BATCH saat item pertama disimpan.</div>`+(cards.join('')||'<p class="muted">Belum ada item Delivery pada batch hari ini.</p>');
 }
 async function refresh(){let {data:d,error:de}=await sb.from('delivery_records').select('*,part_models(model_code),work_sessions(id,work_date,session_code,pic_name,batch_no)').order('created_at',{ascending:false}).limit(500);if(de){console.error(de);return}let {data:s,error:se}=await sb.from('stock_taking_records').select('*,part_models(model_code),stock_taking_periods(work_sessions(work_date,session_code))').order('created_at',{ascending:false}).limit(500);if(se)console.error(se);cachedDelivery=d||[];cachedStock=s||[];render();loadTodayBatchOverview()}
 function fmtKg(value){const n=Number(value||0);return n.toFixed(3).replace(/\.?0+$/,'');}
