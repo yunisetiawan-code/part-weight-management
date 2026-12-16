@@ -637,16 +637,22 @@ async function pushDeliveryWhatsApp(sessionId,workDate,shiftCode,picName){
  if(!modelGroups.length){msg('waPushMsg','Tidak ada model dengan data Delivery.',true);return}
  const picNames=[...new Set(rows.map(r=>(r.pic_name||'').trim()).filter(Boolean))];
  const dateText=new Date(date+'T00:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'});
- const timeText=new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Jakarta'})+' WIB';
+ const printTime=new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Jakarta'})+' WIB';
+ const firstInput=rows.map(r=>r.created_at).filter(Boolean).sort((a,b)=>new Date(a)-new Date(b))[0];
+ const inputTime=firstInput?new Date(firstInput).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Jakarta'})+' WIB':'-';
  const shiftText=String(shift).replace(/^Session\s*/i,'').replace(/^Shift\s*/i,'');
  const lines=[
   {text:'PT KAYABA INDONESIA',type:'company'},
   {text:'DELIVERY REPORT',type:'title'},
+  {text:'SUMMARY PREPARE CKD INGOT',type:'tagline'},
   {text:'',type:'normal'},
-  {text:'Date  : '+dateText,type:'normal'},
-  {text:'Shift : Shift '+shiftText,type:'normal'},
-  {text:'Time  : '+timeText,type:'normal'},
-  {text:'PIC   : '+(picNames.join(', ')||'-'),type:'normal'},
+  {text:'DATE       : '+dateText,type:'info'},
+  {text:'SHIFT      : Shift '+shiftText,type:'info'},
+  {text:'PIC        : '+(picNames.join(', ')||'-'),type:'info'},
+  {text:'JAM INPUT  : '+inputTime,type:'inputtime'},
+  {text:'JAM PRINT  : '+printTime,type:'printtime'},
+  {text:'',type:'normal'},
+  {text:'APPROVE DIGITAL  ✓',type:'approve'},
   {text:'',type:'normal'}
  ];
  modelGroups.forEach(g=>{
@@ -657,47 +663,66 @@ async function pushDeliveryWhatsApp(sessionId,workDate,shiftCode,picName){
   g.rows.forEach((r,i)=>{
    lines.push({type:'row',no:String(i+1),barcode:String(r.qr_code||'-'),qty:fmtKg(r.weight_kg)});
   });
-  const total=g.rows.reduce((sum,r)=>sum+Number(r.weight_kg||0),0);
   lines.push({text:'-----+----------------------+------------',type:'rule'});
-  lines.push({text:'TOTAL PALLET : '+g.rows.length,type:'total'});
-  lines.push({text:'TOTAL WEIGHT : '+fmtKg(total)+' KG',type:'total'});
-  lines.push({text:'',type:'normal'});
  });
- lines.push({text:'Thank you.',type:'normal'},{text:'',type:'normal'},{text:'LOGISTIC CKD – RM KYB',type:'normal'});
- const width=1100, pad=42, lineHeight=68, height=pad*2+lines.length*lineHeight+52;
+ const overallWeight=rows.reduce((sum,r)=>sum+Number(r.weight_kg||0),0);
+ lines.push({text:'',type:'normal'});
+ lines.push({text:'TOTAL PALLET : '+rows.length,type:'totalPallet'});
+ lines.push({text:'TOTAL WEIGHT : '+fmtKg(overallWeight)+' KG',type:'totalWeight'});
+ lines.push({text:'',type:'normal'},{text:'Thank you.',type:'normal'},{text:'',type:'normal'},{text:'LOGISTIC CKD – RM KYB',type:'footer'});
+ const width=1200, pad=42, lineHeight=72, height=pad*2+lines.length*lineHeight+90;
  const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
  const ctx=canvas.getContext('2d');
  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,width,height);
- ctx.fillStyle='#111111';ctx.textAlign='left';
- let y=pad+16;
+ ctx.textAlign='left';
+ let y=pad+20;
  lines.forEach(line=>{
    if(line.type==='row'){
-     ctx.font='bold 43px monospace';ctx.textAlign='center';ctx.fillStyle='#101010';
-     ctx.fillText(line.no,72,y);
-     ctx.textAlign='left';ctx.fillText(line.barcode,150,y);
-     ctx.font='bold 52px monospace';ctx.textAlign='right';
-     ctx.fillText(line.qty,width-pad-8,y);
+     ctx.font='bold 45px monospace';ctx.textAlign='center';ctx.fillStyle='#101010';
+     ctx.fillText(line.no,75,y);
+     ctx.textAlign='left';ctx.fillText(line.barcode,160,y);
+     ctx.font='bold 58px monospace';ctx.textAlign='right';
+     ctx.fillText(line.qty,width-pad-12,y);
      ctx.textAlign='left';
-     ctx.strokeStyle='#183d78';ctx.lineWidth=2;
-     ctx.beginPath();ctx.moveTo(pad,y+17);ctx.lineTo(width-pad,y+17);ctx.stroke();
+     ctx.strokeStyle='#12366f';ctx.lineWidth=2;
+     ctx.beginPath();ctx.moveTo(pad,y+20);ctx.lineTo(width-pad,y+20);ctx.stroke();
    }else if(line.type==='company'){
-     ctx.fillStyle='#dcecff';ctx.fillRect(pad-10,y-45,width-(pad*2)+20,58);
-     ctx.fillStyle='#0b2d61';ctx.font='bold 42px monospace';ctx.fillText(line.text,pad,y);
+     ctx.fillStyle='#dcecff';ctx.fillRect(pad-10,y-48,width-(pad*2)+20,62);
+     ctx.fillStyle='#0b2d61';ctx.font='bold 43px monospace';ctx.fillText(line.text,pad,y);
    }else if(line.type==='title'){
-     ctx.fillStyle='#082e68';ctx.fillRect(pad-10,y-48,width-(pad*2)+20,64);
-     ctx.fillStyle='#ffffff';ctx.font='bold 48px monospace';ctx.fillText(line.text,pad,y);
+     ctx.fillStyle='#082e68';ctx.fillRect(pad-10,y-52,width-(pad*2)+20,70);
+     ctx.fillStyle='#ffffff';ctx.font='bold 53px monospace';ctx.fillText(line.text,pad,y);
+   }else if(line.type==='tagline'){
+     ctx.fillStyle='#e8f3ff';ctx.fillRect(pad-10,y-48,width-(pad*2)+20,62);
+     ctx.fillStyle='#082e68';ctx.font='bold 38px sans-serif';ctx.textAlign='center';
+     ctx.fillText(line.text,width/2,y);ctx.textAlign='left';
+   }else if(line.type==='info'||line.type==='inputtime'||line.type==='printtime'){
+     const bg=line.type==='printtime'?'#fff0b8':'#e4f1ff';
+     ctx.fillStyle=bg;ctx.fillRect(pad-8,y-47,width-(pad*2)+16,62);
+     ctx.fillStyle='#102f61';ctx.font='bold 35px monospace';ctx.fillText(line.text,pad+12,y);
+   }else if(line.type==='approve'){
+     ctx.fillStyle='#e9f8ec';ctx.strokeStyle='#16803a';ctx.lineWidth=4;
+     ctx.beginPath();ctx.roundRect(pad-8,y-50,width-(pad*2)+16,66,16);ctx.fill();ctx.stroke();
+     ctx.fillStyle='#126b2e';ctx.font='bold 42px sans-serif';ctx.textAlign='center';
+     ctx.fillText(line.text,width/2,y);ctx.textAlign='left';
    }else if(line.type==='model'){
      ctx.fillStyle='#d9eaff';ctx.fillRect(pad-8,y-44,width-(pad*2)+16,58);
      ctx.fillStyle='#082e68';ctx.font='bold 42px monospace';ctx.fillText(line.text,pad,y);
    }else if(line.type==='header'){
-     ctx.fillStyle='#082e68';ctx.fillRect(pad-8,y-47,width-(pad*2)+16,62);
-     ctx.fillStyle='#ffffff';ctx.font='bold 39px monospace';
-     ctx.fillText('NO',pad,y);
-     ctx.fillText('BARCODE',150,y);
-     ctx.textAlign='right';ctx.fillText('QTY (KG)',width-pad-8,y);ctx.textAlign='left';
-   }else if(line.type==='total'){
-     ctx.fillStyle='#fff0b8';ctx.fillRect(pad-8,y-48,width-(pad*2)+16,62);
-     ctx.fillStyle='#082e68';ctx.font='bold 42px monospace';ctx.fillText(line.text,pad,y);
+     ctx.fillStyle='#082e68';ctx.fillRect(pad-8,y-48,width-(pad*2)+16,64);
+     ctx.fillStyle='#ffffff';ctx.font='bold 41px monospace';
+     ctx.fillText('NO',pad,y);ctx.fillText('BARCODE',160,y);
+     ctx.textAlign='right';ctx.fillText('QTY (KG)',width-pad-12,y);ctx.textAlign='left';
+   }else if(line.type==='totalPallet'){
+     ctx.fillStyle='#dceeff';ctx.fillRect(pad-8,y-50,width-(pad*2)+16,68);
+     ctx.fillStyle='#082e68';ctx.font='bold 46px sans-serif';ctx.fillText(line.text,pad+18,y);
+   }else if(line.type==='totalWeight'){
+     ctx.fillStyle='#fff0b8';ctx.fillRect(pad-8,y-54,width-(pad*2)+16,76);
+     ctx.fillStyle='#061f4b';ctx.font='bold 58px sans-serif';ctx.fillText(line.text,pad+18,y);
+   }else if(line.type==='footer'){
+     ctx.fillStyle='#082e68';ctx.fillRect(pad-10,y-48,width-(pad*2)+20,64);
+     ctx.fillStyle='#ffffff';ctx.font='bold 37px sans-serif';ctx.textAlign='center';
+     ctx.fillText(line.text,width/2,y);ctx.textAlign='left';
    }else if(line.type==='rule'){
      ctx.strokeStyle='#082e68';ctx.lineWidth=3;
      ctx.beginPath();ctx.moveTo(pad,y-10);ctx.lineTo(width-pad,y-10);ctx.stroke();
@@ -705,7 +730,7 @@ async function pushDeliveryWhatsApp(sessionId,workDate,shiftCode,picName){
      ctx.fillStyle='#101010';ctx.font='32px monospace';ctx.fillText(line.text,pad,y);
    }
    y+=lineHeight;
- });;
+ });
  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
  if(!blob){msg('waPushMsg','Gagal membuat gambar struk. Silakan coba lagi.',true);return}
  const file=new File([blob],'Delivery-Report-'+date+'-Shift-'+shift+'.png',{type:'image/png'});
