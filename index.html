@@ -278,15 +278,25 @@ function localDateKey(){
  const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 }
 async function openTodayBatchForAdd(workDate,sessionCode,picName){
+ // Open Entry Data first so its PIC options are populated before assigning the batch PIC.
+ await showTab('delivery');
  $('dDate').value=workDate;
  $('dSession').value=sessionCode;
  await loadPics();
- $('dPic').value=picName||'';
- await showTab('delivery');
- if(!$('dPic').value){msg('dMsg','PIC batch ini tidak tercatat. Pilih PIC yang benar sebelum menambah item.',true);return}
+ const picSelect=$('dPic');
+ const wanted=String(picName||'').trim();
+ const found=[...picSelect.options].some(o=>o.value===wanted);
+ if(found){
+  picSelect.value=wanted;
+  picSelect.dataset.lastSelected=wanted;
+  await renderDeliveryCurrent();
+ }else{
+  msg('dMsg','PIC "'+wanted+'" belum ditemukan di Master PIC. Periksa Master PIC terlebih dahulu.',true);
+  return;
+ }
  $('dWeight').focus({preventScroll:true});
  $('deliveryInputCard').scrollIntoView({behavior:'smooth',block:'start'});
- msg('dMsg','Melanjutkan input ke batch OPEN: '+workDate+' • '+sessionCode+' • '+picName);
+ msg('dMsg','Melanjutkan input ke batch OPEN: '+workDate+' • '+sessionCode+' • '+wanted);
 }
 async function loadTodayBatchOverview(){
  const box=$('todayBatchOverview');if(!box)return;
