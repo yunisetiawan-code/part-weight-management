@@ -301,38 +301,61 @@ async function openTodayBatchForAdd(workDate,sessionCode,picName){
 async function loadTodayBatchOverview(){
  const box=$('todayBatchOverview');if(!box)return;
  const today=localDateKey();
- box.innerHTML='<p class="muted">Memuat...</p>';
- const {data:sessions,error}=await sb.from('work_sessions').select('id,work_date,session_code,pic_name,batch_no').eq('work_date',today).order('session_code').order('pic_name').order('batch_no');
- if(error){box.innerHTML='<p class="bad">Gagal memuat batch: '+esc(error.message)+'</p>';return}
- const todaySessions=sessions||[];
- const rowsToday=cachedDelivery.filter(r=>r.work_sessions?.work_date===today || todaySessions.some(x=>String(x.id)===String(r.session_id)));
- const activeSessions=todaySessions.filter(session=>cachedDelivery.some(r=>String(r.session_id)===String(session.id)));
- const totalPallet=rowsToday.length;
- const totalWeight=rowsToday.reduce((sum,r)=>sum+Number(r.weight_kg||0),0);
- if(!activeSessions.length){
-  box.innerHTML=`<div class="today-batch-meta"><b>0 BATCH</b> &nbsp; | &nbsp; <b>0 PALLET</b> &nbsp; | &nbsp; <b>0 KG</b></div>`;
-  return;
+ box.innerHTML='<p class="muted">Memuat batch hari ini...</p>';
+ try{
+  // Read today's batches and their delivery rows directly from Supabase on dashboard load.
+  const {data:sessions,error:sessionError}=await sb.from('work_sessions')
+   .select('id,work_date,session_code,pic_name,batch_no')
+   .eq('work_date',today).order('session_code').order('pic_name').order('batch_no');
+  if(sessionError)throw sessionError;
+  const list=sessions||[];
+  if(!list.length){
+   box.innerHTML='<div class="today-batch-meta"><b>0 BATCH</b> &nbsp; | &nbsp; <b>0 PALLET</b> &nbsp; | &nbsp; <b>0 KG</b></div>';
+   return;
+  }
+  const ids=list.map(x=>x.id);
+  const {data:todayRows,error:rowsError}=await sb.from('delivery_records')
+   .select('id,session_id,model_id,qr_code,weight_kg,pic_name,created_by')
+   .in('session_id',ids).order('created_at',{ascending:true});
+  if(rowsError)throw rowsError;
+  const records=todayRows||[];
+  // Keep the local cache current so the selected batch's WhatsApp report uses the same data.
+  const oldIds=new Set(ids.map(String));
+  cachedDelivery=(cachedDelivery||[]).filter(r=>!oldIds.has(String(r.session_id))).concat(records);
+  const activeSessions=list.filter(session=>records.some(r=>String(r.session_id)===String(session.id)));
+  const totalPallet=records.length;
+  const totalWeight=records.reduce((sum,r)=>sum+Number(r.weight_kg||0),0);
+  if(!activeSessions.length){
+   box.innerHTML='<div class="today-batch-meta"><b>0 BATCH</b> &nbsp; | &nbsp; <b>0 PALLET</b> &nbsp; | &nbsp; <b>0 KG</b></div>';
+   return;
+  }
+  const {data:locks,error:lockError}=await sb.from('delivery_report_locks')
+   .select('session_id,locked,confirmed_at').in('session_id',ids);
+  if(lockError)throw lockError;
+  const lockMap=new Map((locks||[]).map(x=>[String(x.session_id),x]));
+  const cards=[];
+  for(const session of activeSessions){
+   const rows=records.filter(r=>String(r.session_id)===String(session.id));
+   const lock=lockMap.get(String(session.id));
+   const locked=!!lock?.locked;
+   const total=rows.reduce((sum,r)=>sum+Number(r.weight_kg||0),0);
+   const picNames=[...new Set(rows.map(r=>(r.pic_name||'').trim()).filter(Boolean))];
+   const pic=picNames.join(', ')||session.pic_name||'-';
+   const status=locked?'SENT / LOCKED':'OPEN';
+   const badge=locked?'#e8f6ee;color:#187443':'#fff4df;color:#8a5b08';
+   const addButton=!locked&&session.pic_name?`<button class="secondary" onclick="openTodayBatchForAdd('${session.work_date}','${session.session_code}','${String(session.pic_name).replace(/'/g,"\\'")}')">+ TAMBAH ITEM</button>`:'';
+   const pushButton=!locked?`<button style="background:#16834a" onclick="pushDeliveryWhatsApp('${session.id}','${session.work_date}','${session.session_code}','${String(session.pic_name||'').replace(/'/g,"\\'")}')">PUSH TO GROUP WA</button>`:'';
+   const deleteButton=!locked&&appRole==='admin'?`<button class="danger" onclick="executeDeliveryCleanup(['${session.id}'])">DELETE BATCH</button>`:'';
+   const sentAt=lock?.confirmed_at?'<br>'+new Date(lock.confirmed_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'}):'';
+   cards.push(`<div class="today-batch-row"><div class="today-batch-head"><b>${esc(session.session_code)} • Batch #${session.batch_no||1}</b><span class="pill" style="background:${badge}">${status}</span></div><div class="today-batch-meta">PIC: <b>${esc(pic)}</b><br>${rows.length} PALLET • ${fmtKg(total)} KG${sentAt}</div><div class="today-batch-actions">${addButton}${pushButton}${deleteButton}</div></div>`);
+  }
+  box.innerHTML=`<div class="today-batch-meta"><b>${activeSessions.length} BATCH</b> &nbsp; | &nbsp; <b>${totalPallet} PALLET</b> &nbsp; | &nbsp; <b>${fmtKg(totalWeight)} KG</b></div>`+cards.join('');
+ }catch(err){
+  console.error('loadTodayBatchOverview:',err);
+  box.innerHTML='<p class="bad">Gagal memuat monitoring: '+esc(err?.message||String(err))+'</p><button class="secondary" onclick="loadTodayBatchOverview()">COBA LAGI</button>';
  }
- const cards=[];
- for(const session of activeSessions){
-  const rows=cachedDelivery.filter(r=>String(r.session_id)===String(session.id));
-  const {data:lock,error:le}=await sb.from('delivery_report_locks').select('locked,confirmed_at').eq('session_id',session.id).maybeSingle();
-  if(le){box.innerHTML='<p class="bad">Gagal membaca status: '+esc(le.message)+'</p>';return}
-  const locked=!!lock?.locked;
-  const total=rows.reduce((sum,r)=>sum+Number(r.weight_kg||0),0);
-  const picNames=[...new Set(rows.map(r=>(r.pic_name||'').trim()).filter(Boolean))];
-  const pic=picNames.join(', ')||session.pic_name||'-';
-  const status=locked?'SENT / LOCKED':'OPEN';
-  const badge=locked?'#e8f6ee;color:#187443':'#fff4df;color:#8a5b08';
-  const addButton=!locked&&session.pic_name?`<button class="secondary" onclick="openTodayBatchForAdd('${session.work_date}','${session.session_code}','${String(session.pic_name).replace(/'/g,"\\'")}')">+ TAMBAH ITEM</button>`:'';
-  const pushButton=!locked?`<button style="background:#16834a" onclick="pushDeliveryWhatsApp('${session.id}','${session.work_date}','${session.session_code}','${String(session.pic_name||'').replace(/'/g,"\\'")}')">PUSH TO GROUP WA</button>`:'';
-  const deleteButton=!locked&&appRole==='admin'?`<button class="danger" onclick="executeDeliveryCleanup(['${session.id}'])">DELETE BATCH</button>`:'';
-  const sentAt=lock?.confirmed_at?'<br>'+new Date(lock.confirmed_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'}):'';
-  cards.push(`<div class="today-batch-row"><div class="today-batch-head"><b>${esc(session.session_code)} • Batch #${session.batch_no||1}</b><span class="pill" style="background:${badge}">${status}</span></div><div class="today-batch-meta">PIC: <b>${esc(pic)}</b><br>${rows.length} PALLET • ${fmtKg(total)} KG${sentAt}</div><div class="today-batch-actions">${addButton}${pushButton}${deleteButton}</div></div>`);
- }
- box.innerHTML=`<div class="today-batch-meta"><b>${activeSessions.length} BATCH</b> &nbsp; | &nbsp; <b>${totalPallet} PALLET</b> &nbsp; | &nbsp; <b>${fmtKg(totalWeight)} KG</b></div>`+cards.join('');
 }
-async function refresh(){let {data:d,error:de}=await sb.from('delivery_records').select('*,part_models(model_code),work_sessions(id,work_date,session_code,pic_name,batch_no)').order('created_at',{ascending:false}).limit(500);if(de){console.error(de);return}let {data:s,error:se}=await sb.from('stock_taking_records').select('*,part_models(model_code),stock_taking_periods(work_sessions(work_date,session_code))').order('created_at',{ascending:false}).limit(500);if(se)console.error(se);cachedDelivery=d||[];cachedStock=s||[];render();loadTodayBatchOverview()}
+async function refresh(){let {data:d,error:de}=await sb.from('delivery_records').select('*,part_models(model_code),work_sessions(id,work_date,session_code,pic_name,batch_no)').order('created_at',{ascending:false}).limit(500);if(de){console.error(de);return}let {data:s,error:se}=await sb.from('stock_taking_records').select('*,part_models(model_code),stock_taking_periods(work_sessions(work_date,session_code))').order('created_at',{ascending:false}).limit(500);if(se)console.error(se);cachedDelivery=d||[];cachedStock=s||[];render();await loadTodayBatchOverview()}
 function fmtKg(value){const n=Number(value||0);return n.toFixed(3).replace(/\.?0+$/,'');}
 function render(){let groups=models.map(m=>({m,rows:cachedDelivery.filter(r=>r.model_id===m.id),total:cachedDelivery.filter(r=>r.model_id===m.id).reduce((a,r)=>a+Number(r.weight_kg),0)}));$('deliverySummary').innerHTML=groups.map(g=>`<div class="modelbox"><h3>${esc(g.m.model_code)}</h3><div class="total">${fmtKg(g.total)} KG</div><b>${g.rows.length} PALLET</b>${g.rows.map((r,i)=>`<div class="record"><span>${i+1}. ${esc(r.qr_code)}</span><b>${fmtKg(r.weight_kg)} KG</b></div>`).join('')}</div>`).join('');const todayKey=new Date().toLocaleDateString('en-CA');const todayRows=cachedDelivery.filter(r=>r.work_sessions?.work_date===todayKey);$('dashPallet').textContent=todayRows.length;$('dashDev').textContent='—';$('history').innerHTML=cachedDelivery.slice(0,12).map(r=>`<div class="record"><span>${esc(r.part_models?.model_code)} • ${esc(r.qr_code)}<br><small>${esc(r.work_sessions?.work_date||'')}</small></span><b>${fmtKg(r.weight_kg)} KG</b></div>`).join('')||'Belum ada data.';renderDeliveryCurrent();renderRecon()}
 async function renderDeliveryCurrent(){
