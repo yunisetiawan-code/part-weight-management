@@ -75,7 +75,7 @@
 </div><div class="bottom"><span>Part Weight Management • Data tersimpan di Supabase</span></div>
 <script>
 let sb=null, user=null, appRole="user", models=[], pics=[], qrScanner=null, cachedDelivery=[], cachedStock=[];
-let currentBatchLocked=false,currentBatchSessionId=null;
+let currentBatchLocked=false,currentBatchSessionId=null,pendingNewBatchNo=null;
 const $=id=>document.getElementById(id);
 const iso=()=>new Date().toISOString().slice(0,10);
 function msg(id,t,err=false){$(id).innerHTML='<div class="notice '+(err?'err':'good')+'">'+esc(t)+'</div>'}
@@ -154,7 +154,13 @@ async function getSession(date,code,pic=''){
   const latest=list[0];
   const {data:lock,error:le}=await sb.from('delivery_report_locks').select('locked').eq('session_id',latest.id).maybeSingle();
   if(le)throw le;
-  if(lock?.locked)throw Error('Batch terakhir sudah masuk Archive. Tekan BUAT BATCH BARU untuk pengiriman berikutnya.');
+  if(lock?.locked){
+   if(!pendingNewBatchNo)throw Error('Batch terakhir sudah masuk Archive. Tekan BUAT BATCH BARU untuk pengiriman berikutnya.');
+   const {data,error:ie}=await sb.from('work_sessions').insert({work_date:date,session_code:code,pic_name:pic,batch_no:pendingNewBatchNo}).select('id').single();
+   if(ie)throw ie;
+   pendingNewBatchNo=null;
+   return data.id;
+  }
   return latest.id;
  }
  const {data,error:ie}=await sb.from('work_sessions').insert({work_date:date,session_code:code,pic_name:pic,batch_no:1}).select('id').single();
@@ -167,12 +173,13 @@ async function startNewDeliveryBatch(){
  if(error){msg('dMsg',error.message,true);return}
  if(list?.length){
   const {data:lock}=await sb.from('delivery_report_locks').select('locked').eq('session_id',list[0].id).maybeSingle();
-  if(!lock?.locked){msg('dMsg','Batch sebelumnya masih OPEN. Selesaikan atau kirim batch tersebut terlebih dahulu.',true);return}
+  if(!lock?.locked){msg('dMsg','Batch sebelumnya masih OPEN. Lanjutkan batch tersebut atau kirim terlebih dahulu.',true);return}
  }
- const nextNo=(list?.[0]?.batch_no||0)+1;
- const {data,error:ie}=await sb.from('work_sessions').insert({work_date:date,session_code:shift,pic_name:pic,batch_no:nextNo}).select('id').single();
- if(ie){msg('dMsg','Gagal membuat batch baru: '+ie.message,true);return}
- msg('dMsg','Batch '+nextNo+' berhasil dibuat untuk '+pic+'.');await refresh();
+ pendingNewBatchNo=(list?.[0]?.batch_no||0)+1;
+ msg('dMsg','Batch baru disiapkan. Batch akan benar-benar dibuat setelah item pertama berhasil disimpan.');
+ await showTab('delivery');
+ $('dDate').value=date;$('dSession').value=shift;$('dPic').value=pic;
+ $('deliveryInputCard').scrollIntoView({behavior:'smooth',block:'start'});
 }
 async function saveDelivery(){
  const btn=$('saveDeliveryBtn');
@@ -197,7 +204,7 @@ async function saveDelivery(){
    result=await sb.from('delivery_records').insert({session_id:sid,model_id:m,qr_code:q,weight_kg:w,pic_name:pic,created_by:user.id});
   }
   if(result.error){if(result.error.code==='23505')throw Error('Barcode ini sudah pernah digunakan. Periksa barcode sebelum melanjutkan.');throw result.error;}
-  const wasEdit=!!editId;cancelDeliveryEdit();
+  const wasEdit=!!editId;if(!wasEdit)pendingNewBatchNo=null;cancelDeliveryEdit();
   if(!wasEdit){$('dWeight').value='';$('dQr').value='';}
   msg('dMsg',wasEdit?'Perubahan delivery berhasil disimpan.':'✓ DATA BERHASIL TERSIMPAN • '+q+' • '+w.toFixed(3)+' KG');
   $('dMsg').className='input-live-status';
@@ -234,6 +241,7 @@ async function loadTodayBatchOverview(){
  const cards=[];
  for(const session of sessions){
   const rows=cachedDelivery.filter(r=>String(r.session_id)===String(session.id));
+  if(!rows.length)continue;
   const {data:lock,error:le}=await sb.from('delivery_report_locks').select('locked,confirmed_at').eq('session_id',session.id).maybeSingle();
   if(le){box.innerHTML='<p class="bad">Gagal membaca status: '+esc(le.message)+'</p>';return}
   const locked=!!lock?.locked;
