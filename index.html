@@ -363,11 +363,19 @@ function showCleanupConfirm(sessionIds){
   $('cleanupNoBtn').onclick=closeCleanupConfirm;
   $('cleanupYesBtn').onclick=confirmCleanupDelete;
  }
+ // Reset button state every time the dialog is opened. Otherwise a previous
+ // successful deletion leaves the buttons disabled with the "MEMPROSES..." label.
+ $('cleanupYesBtn').disabled=false;
+ $('cleanupYesBtn').textContent='YES, HAPUS';
+ $('cleanupNoBtn').disabled=false;
+ $('cleanupNoBtn').textContent='NO, BATAL';
  $('cleanupConfirmText').textContent=`Anda akan menghapus Delivery pada ${sessionIds.length} batch, termasuk batch yang sudah masuk Archive. Apakah Anda ingin melanjutkan?`;
  modal.style.display='flex';
 }
 function closeCleanupConfirm(){
  const modal=$('cleanupConfirmModal');if(modal)modal.style.display='none';
+ if($('cleanupYesBtn')){$('cleanupYesBtn').disabled=false;$('cleanupYesBtn').textContent='YES, HAPUS';}
+ if($('cleanupNoBtn')){$('cleanupNoBtn').disabled=false;$('cleanupNoBtn').textContent='NO, BATAL';}
  pendingCleanupSessionIds=[];
 }
 async function confirmCleanupDelete(){
