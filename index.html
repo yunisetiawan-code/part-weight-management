@@ -51,8 +51,13 @@ header .pill{display:none!important}
 .model-weight-row select,.model-weight-row input{min-width:0;padding:11px 9px;font-size:15px}
 #saveDeliveryBtn{position:static!important;display:block;width:100%!important;min-width:0;max-width:none;padding:13px 16px!important;font-size:15px!important;border-radius:12px;margin-top:14px!important;box-shadow:none;z-index:auto}
 #cancelEditBtn{margin-bottom:64px}
-#dMsg .save-ok-notice{display:flex;align-items:center;justify-content:space-between;gap:10px;border-radius:12px;padding:12px;background:#eaf8ef;color:#176b3b;font-weight:700;font-size:13px}
-#dMsg .save-ok-notice button{padding:8px 18px;min-width:66px;background:#176b3b;color:#fff;border:0;border-radius:9px;font-weight:700}
+#deliverySavedPopup.saved-popup-backdrop{position:fixed;inset:0;z-index:3000;background:rgba(12,25,42,.58);display:flex;align-items:center;justify-content:center;padding:22px}
+.saved-popup{width:min(100%,360px);background:#fff;border-radius:22px;padding:26px 22px 22px;text-align:center;box-shadow:0 18px 55px rgba(0,0,0,.28);animation:savedPopupIn .18s ease-out}
+.saved-popup-icon{width:58px;height:58px;border-radius:50%;margin:0 auto 14px;background:#e7f7ed;color:#16834a;display:grid;place-items:center;font-size:34px;font-weight:800}
+.saved-popup h3{margin:0 0 8px;color:#172b43;font-size:21px}
+.saved-popup p{margin:0 0 22px;color:#687586;font-size:15px;line-height:1.45}
+.saved-popup button{width:100%;padding:13px 18px;background:#176b3b;color:#fff;border:0;border-radius:12px;font-size:16px;font-weight:800}
+@keyframes savedPopupIn{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:360px){.model-weight-row{gap:6px}.model-weight-row select,.model-weight-row input{font-size:14px;padding:10px 7px}#saveDeliveryBtn{right:10px;min-width:130px;padding:11px 12px!important}}
 </style></head>
 <body>
@@ -104,10 +109,17 @@ const $=id=>document.getElementById(id);
 const iso=()=>new Date().toISOString().slice(0,10);
 function msg(id,t,err=false){$(id).innerHTML='<div class="notice '+(err?'err':'good')+'">'+esc(t)+'</div>'}
 function showDeliverySavedOk(){
- $('dMsg').innerHTML='<div class="save-ok-notice"><span>Data berhasil disimpan.</span><button type="button" onclick="ackDeliverySaved()">OK</button></div>';
- $('dMsg').scrollIntoView({behavior:'smooth',block:'center'});
+ const old=$('deliverySavedPopup');
+ if(old)old.remove();
+ const popup=document.createElement('div');
+ popup.id='deliverySavedPopup';
+ popup.className='saved-popup-backdrop';
+ popup.innerHTML='<div class="saved-popup" role="alertdialog" aria-modal="true"><div class="saved-popup-icon">✓</div><h3>Berhasil Disimpan</h3><p>Data Delivery berhasil disimpan.</p><button type="button" onclick="ackDeliverySaved()">OK</button></div>';
+ document.body.appendChild(popup);
 }
 function ackDeliverySaved(){
+ const popup=$('deliverySavedPopup');
+ if(popup)popup.remove();
  $('dMsg').innerHTML='';
  $('deliveryInputCard').scrollIntoView({behavior:'smooth',block:'start'});
  setTimeout(()=>$('dWeight').focus({preventScroll:true}),250);
