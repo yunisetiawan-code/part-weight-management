@@ -317,7 +317,7 @@ body.scanner-active #reader{
 <div class="card dashboard-compact"><div class="topline"><div><div class="tabs"><button class="active" data-tab="delivery" onclick="showTab('delivery')">Entry Data</button><button data-tab="stock" onclick="showTab('stock')">Stock Taking</button><button data-tab="master" onclick="showTab('master')">Master Data</button><button data-tab="archive" onclick="showTab('archive')">Archive</button></div><b id="welcome" class="hidden">Dashboard</b></div></div><span id="dashPallet" class="hidden">0</span><span id="dashDev" class="hidden">0</span></div>
 <div class="dashboard-mode-card" id="dashboardModeCard"><div class="dashboard-mode-title"><span id="dashboardModeIcon">🚚</span><div><strong id="dashboardModeTitle">DASHBOARD DELIVERY</strong><small id="dashboardModeSubtitle">MONITORING BATCH DELIVERY HARI INI</small></div><span class="dashboard-mode-badge" id="dashboardModeBadge">MODE: DELIVERY</span></div></div>
 <div class="card today-batches-card" id="deliveryMonitoringCard"><div class="topline"><div><h2 style="margin:0" id="monitoringHeading">Monitoring Batch Delivery Hari Ini</h2><p class="muted" style="margin:4px 0 0" id="monitoringDescription">Semua batch Delivery (penerimaan barang) yang dibuat hari ini, termasuk yang belum dikirim.</p></div><button class="secondary smallbtn" onclick="loadTodayBatchOverview()">REFRESH</button></div><div id="todayBatchOverview"><p class="muted">Memuat...</p></div></div>
-<div class="card today-batches-card hidden" id="stockMonitoringCard"><div class="topline"><div><h2 style="margin:0">Monitoring Stock Taking Hari Ini</h2><p class="muted" style="margin:4px 0 0">Ringkasan hasil scan Stock Taking berdasarkan tanggal hari ini.</p></div><button class="secondary smallbtn" onclick="refresh()">REFRESH</button></div><div id="todayStockOverview"></div></div>
+<div class="card today-batches-card hidden" id="stockMonitoringCard"><div class="topline"><div><h2 style="margin:0">Monitoring Stock Taking Hari Ini</h2><p class="muted" style="margin:4px 0 0">Ringkasan hasil scan Stock Taking berdasarkan tanggal hari ini.</p></div><button class="secondary smallbtn" onclick="refreshStockDisplay()">REFRESH</button></div><div id="todayStockOverview"></div></div>
 
 
 <div id="delivery" class="panel">
@@ -454,8 +454,11 @@ async function showTab(t){
  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===t));
  updateDashboardMode(t);
  const onMaster=t==='master';
- document.querySelector('.today-batches-card')?.classList.toggle('hidden',onMaster);
- $('recentHistoryCard')?.classList.toggle('hidden',onMaster);
+ // Dashboard monitoring harus mengikuti mode yang dipilih.
+ // Jangan membuka kembali kartu Delivery saat tab Stock Taking aktif.
+ $('deliveryMonitoringCard')?.classList.toggle('hidden', onMaster || t!=='delivery');
+ $('stockMonitoringCard')?.classList.toggle('hidden', onMaster || t!=='stock');
+ $('recentHistoryCard')?.classList.toggle('hidden',onMaster || t==='stock');
  if(t==='delivery'){
   $('deliveryInputCard')?.classList.remove('hidden');
   target.scrollIntoView({behavior:'smooth',block:'start'});
@@ -465,6 +468,7 @@ async function showTab(t){
  if(t==='stock'){
   target.scrollIntoView({behavior:'smooth',block:'start'});
   await refreshStockDisplay();
+  renderStockDashboard();
  }
  if(t==='master')await showMasterPage('pic');
  if(t==='archive'){
