@@ -382,6 +382,18 @@ body.scanner-active #reader{
 }
 </style>
 
+
+<style>
+/* Total berat ditampilkan pada setiap header model, bukan total gabungan */
+#stockHistoryCard .stock-model-heading{row-gap:8px}
+#stockHistoryCard .stock-model-total{
+ display:inline-flex;align-items:center;justify-content:center;
+ background:#fff1b8;color:#17365f;border:1px solid #f0d66d;
+ border-radius:20px;padding:7px 11px;font-size:13px;font-weight:950;
+ white-space:nowrap;flex-basis:100%;margin-top:2px
+}
+</style>
+
 </head>
 <body>
 <div id="appTopBar" class="app-topbar hidden"><div id="todayTop"></div><div class="topbar-right"><span class="pill" id="roleBadge">USER</span><button class="secondary smallbtn" onclick="logout()">Keluar</button></div></div>
@@ -494,7 +506,7 @@ function showStockSavedPopup(model,weight,qr){
  const old=$('stockSavedPopup');if(old)old.remove();
  const popup=document.createElement('div');
  popup.id='stockSavedPopup';popup.className='saved-popup-backdrop';
- popup.innerHTML='<div class="saved-popup" role="alertdialog" aria-modal="true"><div class="saved-popup-icon">✓</div><h3>Stock Taking Berhasil Disimpan</h3><p><b>Model:</b> '+esc(model)+'<br><b>Berat:</b> '+esc(fmtKg(weight))+' KG<br><b>QR Code:</b> '+esc(qr)+'</p><button type="button" onclick="ackStockSaved()">OK</button></div>';
+ popup.innerHTML='<div class="saved-popup" role="alertdialog" aria-modal="true"><div class="saved-popup-icon">✓</div><h3>Stock Taking Berhasil Disimpan</h3><p><b>Model:</b> '+esc(model)+'<br><b>Berat:</b> '+esc(fmtKg(weight))+' KG<br><b>Kode:</b> '+esc(qr)+'</p><button type="button" onclick="ackStockSaved()">OK</button></div>';
  document.body.appendChild(popup);
 }
 function ackStockSaved(){
@@ -929,7 +941,7 @@ function renderStockHistory(){
     <div class="stock-model-row-no">${i+1}</div>
     <div class="stock-model-row-info">
      <div class="stock-model-row-time">Waktu: <b>${time}</b></div>
-     <div class="stock-model-row-qr">QR Code: <b>${esc(r.qr_code||'-')}</b></div>
+     <div class="stock-model-row-qr"><b>${esc(r.qr_code||'-')}</b></div>
     </div>
     <div class="stock-model-row-weight">${fmtKg(r.weight_kg)} KG</div>
     <div class="stock-model-row-action">${canDelete?`<button class="danger smallbtn" aria-label="Hapus baris" onclick="deleteStockRow('${r.id}')">HAPUS</button>`:''}</div>
@@ -940,9 +952,10 @@ function renderStockHistory(){
     <span class="stock-model-icon">▣</span>
     <strong>MODEL: ${safeModel}</strong>
     <span class="stock-model-count">${modelRows.length} DATA</span>
+    <span class="stock-model-total">TOTAL: ${fmtKg(modelRows.reduce((sum,r)=>sum+(Number(r.weight_kg)||0),0))} KG</span>
    </div>
    <div class="stock-model-table-head">
-    <span></span><span>NO</span><span>WAKTU / QR CODE</span><span>BERAT</span><span>AKSI</span>
+    <span></span><span>NO</span><span>WAKTU / KODE</span><span>BERAT</span><span>AKSI</span>
    </div>
    <div class="stock-model-rows">${detailRows}</div>
   </section>`;
@@ -998,7 +1011,7 @@ async function shareStockTakingWhatsApp(){
  const date=$('sDate')?.value||localDateKey(),shift=$('sSession')?.value||'';
  const total=rows.reduce((a,r)=>a+Number(r.weight_kg||0),0);
  const dateLabel=new Date(date+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'});
- const lines=['PT KAYABA INDONESIA','SUMMARY STOCK TAKING','Tanggal : '+dateLabel,'Shift : '+shift,'','No | Model | QR Code | Berat (KG)'];
+ const lines=['PT KAYABA INDONESIA','SUMMARY STOCK TAKING','Tanggal : '+dateLabel,'Shift : '+shift,'','No | Model | Kode | Berat (KG)'];
  rows.forEach((r,i)=>lines.push((i+1)+' | '+(r.part_models?.model_code||models.find(m=>String(m.id)===String(r.model_id))?.model_code||'-')+' | '+(r.qr_code||'-')+' | '+fmtKg(r.weight_kg)));
  lines.push('','TOTAL SCAN : '+rows.length,'TOTAL WEIGHT : '+fmtKg(total)+' KG','APPROVE DIGITAL');
  const message=lines.join('\n');
