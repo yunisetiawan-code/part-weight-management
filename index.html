@@ -59,6 +59,46 @@ header .pill{display:none!important}
 .saved-popup button{width:100%;padding:13px 18px;background:#176b3b;color:#fff;border:0;border-radius:12px;font-size:16px;font-weight:800}
 @keyframes savedPopupIn{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:360px){.model-weight-row{gap:6px}.model-weight-row select,.model-weight-row input{font-size:14px;padding:10px 7px}#saveDeliveryBtn{right:10px;min-width:130px;padding:11px 12px!important}}
+
+/* Approved Monitoring Batch visual */
+.today-batches-card{padding:14px;background:#f4f8fc}
+.today-batches-card .topline h2{font-size:20px;color:#102b4e}
+.today-batch-row{border:1px solid #cbd7e5;border-radius:18px;padding:14px;margin-top:14px;background:#fff;box-shadow:0 5px 18px #12345612}
+.today-batch-head{align-items:center}
+.today-batch-title{font-size:20px;font-weight:900;color:#09264b;line-height:1.2}
+.today-batch-meta{font-size:14px;color:#26384d;line-height:1.5;margin-top:12px}
+.batch-date-line{display:flex;align-items:center;gap:9px;background:#edf4fb;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:800;color:#142f50;margin-top:12px}
+.batch-pic-line{display:flex;align-items:center;gap:8px;background:#edf4fb;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:700;color:#142f50;margin-top:8px}
+.batch-kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:13px}
+.batch-kpi{border-radius:15px;padding:13px 9px;text-align:center;min-width:0}
+.batch-kpi.weight{background:#e5f2ff;border:1px solid #c5e0ff}
+.batch-kpi.pallet{background:#e8f8eb;border:1px solid #c9edcf}
+.batch-kpi-label{font-size:13px;font-weight:900;color:#172b45;letter-spacing:.3px}
+.batch-kpi-value{font-size:clamp(25px,7vw,36px);font-weight:950;line-height:1.15;color:#084b91;margin-top:5px;overflow-wrap:anywhere}
+.batch-kpi.pallet .batch-kpi-value{color:#126b2e}
+.today-batch-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:13px}
+.today-batch-actions button{padding:11px 3px;font-size:12px;border-radius:11px;min-width:0}
+.today-batch-actions .batch-add{background:#27a849;color:white}
+.today-batch-actions .batch-wa{background:#13853c;color:white}
+.today-batch-actions .batch-detail{background:#dceeff;color:#123f70}
+.today-batch-actions .batch-delete{background:#ffe5e5;color:#c12636}
+.batch-detail-panel{margin-top:14px;border-top:1px solid #d8e1eb;padding-top:12px}
+.batch-detail-heading{background:#123f68;color:#fff;border-radius:10px;padding:10px 12px;font-size:16px;font-weight:900;margin-bottom:8px}
+.batch-detail-table{width:100%;border-collapse:collapse;font-size:13px}
+.batch-detail-table th{background:#dcecf9;color:#132d4b;font-size:12px;font-weight:900}
+.batch-detail-table th,.batch-detail-table td{border:1px solid #cbd5e1;padding:9px 7px}
+.batch-detail-table td:last-child,.batch-detail-table th:last-child{text-align:right;white-space:nowrap}
+.batch-detail-table td:first-child,.batch-detail-table th:first-child{text-align:center;width:38px}
+.batch-detail-barcode{font-weight:900;color:#101d30;font-size:14px}
+.batch-detail-model{font-size:11px;color:#64748b;font-weight:700}
+.batch-overall-summary{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#eaf1f8;border-radius:12px;padding:11px 12px;font-size:13px;font-weight:900;color:#173653;margin-bottom:10px}
+@media(max-width:390px){
+ .today-batch-row{padding:11px}
+ .batch-kpi-value{font-size:25px}
+ .today-batch-actions button{font-size:10px;padding:10px 2px}
+ .batch-date-line,.batch-pic-line{font-size:12px}
+}
+
 </style></head>
 <body>
 <div id="appTopBar" class="app-topbar hidden"><div id="todayTop"></div><div class="topbar-right"><span class="pill" id="roleBadge">USER</span><button class="secondary smallbtn" onclick="logout()">Keluar</button></div></div>
@@ -352,11 +392,12 @@ async function loadTodayBatchOverview(){
    const pushButton=!locked?`<button style="background:#16834a" onclick="pushDeliveryWhatsApp('${session.id}','${session.work_date}','${session.session_code}','${String(session.pic_name||'').replace(/'/g,"\\'")}')">WA</button>`:'';
    const deleteButton=!locked&&appRole==='admin'?`<button class="danger" onclick="executeDeliveryCleanup(['${session.id}'])">DELETE</button>`:'';
    const detailButton=`<button class="secondary" onclick="toggleBatchDetail('${session.id}')">DETAIL</button>`;
-   const detailRows=rows.map((r,i)=>`<div class="record"><span>${i+1}. ${esc(r.qr_code||'-')}<br><small>${esc(models.find(m=>String(m.id)===String(r.model_id))?.model_code||'')}</small></span><b>${fmtKg(r.weight_kg)} KG</b></div>`).join('');
-   const sentAt=lock?.confirmed_at?'<br>'+new Date(lock.confirmed_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'}):'';
-   cards.push(`<div class="today-batch-row"><div class="today-batch-head"><b>${esc(session.session_code)} • Batch #${session.batch_no||1}</b><span class="pill" style="background:${badge}">${status}</span></div><div class="today-batch-meta">PIC: <b>${esc(pic)}</b><br>${rows.length} PALLET • ${fmtKg(total)} KG${sentAt}</div><div class="today-batch-actions">${addButton}${pushButton}${detailButton}${deleteButton}</div><div id="batch-detail-${session.id}" class="hidden" style="margin-top:12px;border-top:1px solid var(--line);padding-top:8px"><b>DETAIL ITEM</b>${detailRows}</div></div>`);
+   const detailRows=rows.map((r,i)=>`<tr><td>${i+1}</td><td><div class="batch-detail-barcode">${esc(r.qr_code||'-')}</div><div class="batch-detail-model">${esc(models.find(m=>String(m.id)===String(r.model_id))?.model_code||'')}</div></td><td><b>${fmtKg(r.weight_kg)} KG</b></td></tr>`).join('');
+   const transactionDate=session.work_date?new Date(session.work_date+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'}):'-';
+   const sentAt=lock?.confirmed_at?'<br>Waktu kirim: '+new Date(lock.confirmed_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'}):'';
+   cards.push(`<div class="today-batch-row"><div class="today-batch-head"><b class="today-batch-title">${esc(session.session_code)} • Batch #${session.batch_no||1}</b><span class="pill" style="background:${badge}">${status}</span></div><div class="batch-date-line">▦ &nbsp; DATE TRANSACTION: ${esc(transactionDate)}</div><div class="batch-pic-line">● &nbsp; PIC: <b>${esc(pic)}</b></div><div class="batch-kpis"><div class="batch-kpi weight"><div class="batch-kpi-label">TOTAL BERAT</div><div class="batch-kpi-value">${fmtKg(total)} KG</div></div><div class="batch-kpi pallet"><div class="batch-kpi-label">TOTAL PALLET</div><div class="batch-kpi-value">${rows.length} PALLET</div></div></div><div class="today-batch-actions">${addButton.replace('<button class="secondary"','<button class="batch-add"').replace('>ADD</button>','>＋ ADD</button>')}${pushButton.replace('style="background:#16834a"','class="batch-wa"').replace('>WA</button>','>WA</button>')}${detailButton.replace('class="secondary"','class="batch-detail"')}${deleteButton.replace('class="danger"','class="batch-delete"')}</div><div id="batch-detail-${session.id}" class="batch-detail-panel hidden"><div class="batch-detail-heading">DETAIL ITEM</div><table class="batch-detail-table"><thead><tr><th>NO</th><th>BARCODE</th><th>BERAT</th></tr></thead><tbody>${detailRows}</tbody></table></div><div class="muted" style="margin-top:7px">${esc(status)}${sentAt}</div></div>`);
   }
-  box.innerHTML=`<div class="today-batch-meta"><b>${activeSessions.length} BATCH</b> &nbsp; | &nbsp; <b>${totalPallet} PALLET</b> &nbsp; | &nbsp; <b>${fmtKg(totalWeight)} KG</b></div>`+cards.join('');
+  box.innerHTML=`<div class="batch-overall-summary"><span>${activeSessions.length} BATCH</span><span>${totalPallet} PALLET</span><span>${fmtKg(totalWeight)} KG</span></div>`+cards.join('');
  }catch(err){
   console.error('loadTodayBatchOverview:',err);
   box.innerHTML='<p class="bad">Gagal memuat monitoring: '+esc(err?.message||String(err))+'</p><button class="secondary" onclick="loadTodayBatchOverview()">COBA LAGI</button>';
