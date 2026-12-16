@@ -481,6 +481,27 @@ body.scanner-active #reader{
 }
 </style>
 
+
+<style>
+#stoBodReport .bod-filter{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#stoBodReport .bod-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+#stoBodReport .bod-kpi{background:#edf4fb;border-radius:12px;padding:12px}
+#stoBodReport .bod-kpi small{display:block;color:#60748a;font-size:11px;font-weight:800}
+#stoBodReport .bod-kpi b{display:block;color:#123e70;font-size:21px;margin-top:4px;overflow-wrap:anywhere}
+#stoBodReport .bod-model{border:1px solid #d5e0eb;border-radius:12px;padding:12px;margin:10px 0}
+#stoBodReport .bod-model h3{margin:0 0 8px;color:#123e70}
+#stoBodReport .bod-table-wrap{overflow-x:auto}
+#stoBodReport table{min-width:560px;font-size:12px}
+#stoBodReport th{background:#edf4fb;color:#244768;white-space:nowrap}
+#stoBodReport td{white-space:nowrap}
+#stoBodReport .bod-ok{color:#16834a;font-weight:800}
+#stoBodReport .bod-ng{color:#c43b3b;font-weight:800}
+#stoBodReport .bod-pending{color:#a66b00;font-weight:800}
+#stoBodReport .bod-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+#stoBodReport .bod-actions button{flex:1;min-width:110px}
+@media(max-width:390px){#stoBodReport .bod-filter{grid-template-columns:1fr 1fr}}
+</style>
+
 </head>
 <body>
 <div id="appTopBar" class="app-topbar hidden"><div id="todayTop"></div><div class="topbar-right"><span class="pill" id="roleBadge">USER</span><button class="secondary smallbtn" onclick="logout()">Keluar</button></div></div>
@@ -528,6 +549,22 @@ body.scanner-active #reader{
  <button class="batch-wa" onclick="shareStockTakingWhatsApp()">WHATSAPP</button>
 </div>
 <div id="stockHistoryDisplay"></div></div>
+
+<div class="card" id="stoBodReport">
+ <div class="topline"><div><h2 style="margin:0">BOD REPORT – DAILY STOCK TAKING vs BAAN</h2><p class="muted" style="margin:4px 0 0">Perbandingan Actual dan BAAN per model berdasarkan periode tanggal.</p></div><button class="secondary smallbtn" onclick="loadStoBodReport()">REFRESH</button></div>
+ <div class="bod-filter">
+  <div><label>Dari tanggal</label><input type="date" id="bodStoFrom"></div>
+  <div><label>Sampai tanggal</label><input type="date" id="bodStoTo"></div>
+ </div>
+ <div class="bod-actions">
+  <button class="secondary smallbtn" onclick="setStoBodRange(0)">HARI INI</button>
+  <button class="secondary smallbtn" onclick="setStoBodRange(6)">7 HARI</button>
+  <button class="secondary smallbtn" onclick="setStoBodRange(29)">30 HARI</button>
+  <button class="smallbtn" onclick="loadStoBodReport()">TAMPILKAN</button>
+ </div>
+ <div id="stoBodReportResult"><p class="muted">Pilih periode lalu tekan TAMPILKAN.</p></div>
+</div>
+
 <div class="card" id="stockReconCard">
  <div class="topline">
   <div><h2 style="margin:0">Reconciliation Stock Taking</h2>
@@ -1132,6 +1169,7 @@ async function refreshStockDisplay(){
  cachedStock=data||[];
  renderStockHistory();
  renderStockDashboard();
+ if($('bodStoFrom')&&!$('bodStoFrom').value){setStoBodRange(6);}
  if($('recon'))await renderRecon();
  if($('dashboardModeTitle')?.textContent==='DASHBOARD STOCK TAKING')renderStockDashboard();
 }
@@ -1513,6 +1551,141 @@ async function deleteDeliveryBatch(date,shift){
  if(error){msg('dMsg','Gagal menghapus batch: '+error.message,true);return}
  cancelDeliveryEdit();msg('dMsg','Seluruh data delivery pada shift ini berhasil dihapus.');await refresh();
 }
+
+function setStoBodRange(days){
+ const end=new Date(),start=new Date();
+ start.setDate(end.getDate()-Number(days||0));
+ const key=d=>{const z=new Date(d.getTime()-d.getTimezoneOffset()*60000);return z.toISOString().slice(0,10)};
+ $('bodStoFrom').value=key(start);$('bodStoTo').value=key(end);
+ loadStoBodReport();
+}
+function stoDateLabel(v){
+ if(!v)return '-';
+ return new Date(v+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'});
+}
+async function loadStoBodReport(){
+ const out=$('stoBodReportResult');
+ if(!out)return;
+ const from=$('bodStoFrom')?.value,to=$('bodStoTo')?.value;
+ if(!from||!to){out.innerHTML='<p class="bad">Pilih tanggal awal dan akhir laporan.</p>';return}
+ if(from>to){out.innerHTML='<p class="bad">Tanggal awal tidak boleh melewati tanggal akhir.</p>';return}
+ out.innerHTML='<p class="muted">Memuat laporan Stock Taking...</p>';
+ try{
+  const {data:records,error:re}=await sb.from('stock_taking_records')
+   .select('id,period_id,model_id,weight_kg,qr_code,created_at,part_models(model_code),stock_taking_periods(id,session_id,work_sessions(work_date,session_code))')
+   .order('created_at',{ascending:true}).limit(5000);
+  if(re)throw re;
+  const {data:balances,error:be}=await sb.from('stock_baan_balances')
+   .select('period_id,model_id,baan_weight_kg,updated_at').limit(5000);
+  if(be)throw be;
+  const inRange=(records||[]).filter(r=>{
+   const d=r.stock_taking_periods?.work_sessions?.work_date;
+   return d&&d>=from&&d<=to;
+  });
+  if(!inRange.length){
+   out.innerHTML='<div class="notice">Tidak ada data Stock Taking pada periode '+stoDateLabel(from)+' s.d. '+stoDateLabel(to)+'.</div>';
+   return;
+  }
+  const groups=new Map();
+  inRange.forEach(r=>{
+   const p=r.stock_taking_periods||{},ws=p.work_sessions||{};
+   const modelId=String(r.model_id),modelCode=r.part_models?.model_code||models.find(m=>String(m.id)===modelId)?.model_code||'Model';
+   const key=[ws.work_date,ws.session_code||'-',p.id,modelId].join('|');
+   if(!groups.has(key))groups.set(key,{date:ws.work_date,shift:ws.session_code||'-',periodId:String(p.id),modelId,modelCode,actual:0,count:0,rows:[]});
+   const g=groups.get(key);g.actual+=Number(r.weight_kg||0);g.count++;g.rows.push(r);
+  });
+  const entries=[...groups.values()].sort((a,b)=>a.date.localeCompare(b.date)||a.shift.localeCompare(b.shift)||a.modelCode.localeCompare(b.modelCode));
+  entries.forEach(g=>{
+   const b=(balances||[]).find(x=>String(x.period_id)===g.periodId&&String(x.model_id)===g.modelId);
+   g.baan=b?Number(b.baan_weight_kg):null;
+   g.variance=g.baan===null?null:g.actual-g.baan;
+   g.status=g.baan===null?'BELUM INPUT':(Math.abs(g.variance)<0.001?'OK':'NG');
+  });
+  const modelIds=[...new Set(entries.map(x=>x.modelId))];
+  const modelSummary=modelIds.map(id=>{
+   const list=entries.filter(x=>x.modelId===id);
+   const latest=[...list].reverse().find(x=>x.baan!==null)||list[list.length-1];
+   return {code:latest.modelCode,days:new Set(list.map(x=>x.date)).size,latest};
+  });
+  const dateCount=new Set(entries.map(x=>x.date)).size;
+  const sessionCount=new Set(entries.map(x=>x.periodId)).size;
+  const okCount=entries.filter(x=>x.status==='OK').length;
+  const ngCount=entries.filter(x=>x.status==='NG').length;
+  const pendingCount=entries.filter(x=>x.status==='BELUM INPUT').length;
+  const fmt=n=>fmtKg(n)+' KG';
+  const summaryHtml=modelSummary.map(m=>{
+   const g=m.latest;
+   const v=g.variance===null?'-':(g.variance>0?'+':'')+fmt(g.variance);
+   const cls=g.status==='OK'?'bod-ok':g.status==='NG'?'bod-ng':'bod-pending';
+   return `<div class="bod-model"><h3>${esc(m.code)}</h3>
+    <div class="bod-summary">
+     <div class="bod-kpi"><small>ACTUAL TERAKHIR</small><b>${fmt(g.actual)}</b></div>
+     <div class="bod-kpi"><small>BAAN TERAKHIR</small><b>${g.baan===null?'BELUM INPUT':fmt(g.baan)}</b></div>
+     <div class="bod-kpi"><small>SELISIH TERAKHIR</small><b>${v}</b></div>
+     <div class="bod-kpi"><small>TANGGAL STO</small><b style="font-size:15px">${stoDateLabel(g.date)} • ${esc(g.shift)}</b></div>
+    </div>
+    <div class="${cls}">STATUS TERAKHIR: ${g.status}</div>
+    <small class="muted">${m.days} hari Stock Taking tercatat pada periode laporan.</small>
+   </div>`;
+  }).join('');
+  const tableRows=entries.map(g=>{
+   const cls=g.status==='OK'?'bod-ok':g.status==='NG'?'bod-ng':'bod-pending';
+   return `<tr><td>${stoDateLabel(g.date)}</td><td>${esc(g.shift)}</td><td><b>${esc(g.modelCode)}</b></td><td>${fmt(g.actual)}</td><td>${g.baan===null?'-':fmt(g.baan)}</td><td class="${cls}">${g.variance===null?'-':(g.variance>0?'+':'')+fmt(g.variance)}</td><td class="${cls}">${g.status}</td></tr>`;
+  }).join('');
+  out.innerHTML=`
+   <div class="bod-summary">
+    <div class="bod-kpi"><small>HARI STO</small><b>${dateCount}</b></div>
+    <div class="bod-kpi"><small>SESI / SHIFT</small><b>${sessionCount}</b></div>
+    <div class="bod-kpi"><small>STATUS OK</small><b class="ok">${okCount}</b></div>
+    <div class="bod-kpi"><small>NG / BAAN BELUM INPUT</small><b class="bad">${ngCount} / ${pendingCount}</b></div>
+   </div>
+   <h3 style="margin:16px 0 8px">SUMMARY PER MODEL – POSISI TERAKHIR</h3>
+   ${summaryHtml}
+   <h3 style="margin:18px 0 8px">DETAIL HARIAN ACTUAL vs BAAN</h3>
+   <p class="muted">Setiap baris adalah satu tanggal, shift, dan model. Saldo BAAN tidak dijumlahkan antarhari karena merupakan saldo pembanding pada sesi tersebut.</p>
+   <div class="bod-table-wrap"><table><thead><tr><th>Tanggal</th><th>Shift</th><th>Model</th><th>Actual</th><th>BAAN</th><th>Selisih</th><th>Status</th></tr></thead><tbody>${tableRows}</tbody></table></div>
+   <div class="bod-actions"><button class="secondary" onclick="exportStoBodCsv()">EXPORT EXCEL / CSV</button><button onclick="shareStoBodReport()">REPORT WHATSAPP</button></div>`;
+  window._stoBodReport={from,to,entries};
+ }catch(e){
+  out.innerHTML='<div class="notice err">Gagal memuat laporan: '+esc(e.message||String(e))+'</div>';
+ }
+}
+
+async function shareStoBodReport(){
+ const report=window._stoBodReport;
+ if(!report?.entries?.length){showMessagePopup('Tampilkan laporan terlebih dahulu.',true);return}
+ const lines=['PT KAYABA INDONESIA','BOD REPORT – DAILY STOCK TAKING vs BAAN',
+  'Periode: '+stoDateLabel(report.from)+' s.d. '+stoDateLabel(report.to),''];
+ const ids=[...new Set(report.entries.map(x=>x.modelId))];
+ ids.forEach(id=>{
+  const list=report.entries.filter(x=>x.modelId===id);
+  const g=[...list].reverse().find(x=>x.baan!==null)||list[list.length-1];
+  lines.push('MODEL: '+g.modelCode);
+  lines.push('Tanggal terakhir: '+stoDateLabel(g.date)+' | '+g.shift);
+  lines.push('Actual: '+fmtKg(g.actual)+' KG');
+  lines.push('BAAN: '+(g.baan===null?'Belum input':fmtKg(g.baan)+' KG'));
+  lines.push('Selisih: '+(g.variance===null?'-':(g.variance>0?'+':'')+fmtKg(g.variance)+' KG'));
+  lines.push('Status: '+g.status,'');
+ });
+ lines.push('DETAIL HARIAN');
+ report.entries.forEach(g=>lines.push(stoDateLabel(g.date)+' | '+g.shift+' | '+g.modelCode+' | Actual '+fmtKg(g.actual)+' KG | BAAN '+(g.baan===null?'-':fmtKg(g.baan)+' KG')+' | Selisih '+(g.variance===null?'-':(g.variance>0?'+':'')+fmtKg(g.variance)+' KG')+' | '+g.status));
+ lines.push('','Part Weight Management CKD-RM 2026');
+ const text=lines.join('\n');
+ try{
+  if(navigator.share)await navigator.share({title:'BOD Stock Taking Report',text});
+  else window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank');
+ }catch(e){if(e?.name!=='AbortError')showMessagePopup('Gagal membuka menu berbagi: '+(e.message||e),true)}
+}
+function exportStoBodCsv(){
+ const report=window._stoBodReport;
+ if(!report?.entries?.length){showMessagePopup('Tampilkan laporan terlebih dahulu.',true);return}
+ const lines=[['Tanggal','Shift','Model','Actual KG','BAAN KG','Selisih KG','Status']];
+ report.entries.forEach(g=>lines.push([g.date,g.shift,g.modelCode,g.actual,g.baan??'',g.variance??'',g.status]));
+ const csv=lines.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
+ const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='BOD-Stock-Taking-'+report.from+'-to-'+report.to+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+
 async function renderRecon(){
  let date=$('sDate').value||iso(),code=$('sSession').value;
  try{
