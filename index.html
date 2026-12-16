@@ -348,6 +348,40 @@ body.scanner-active #reader{
 }
 </style>
 
+
+<style>
+/* Success popups: always centered in the visible screen */
+#stockSavedPopup.saved-popup-backdrop,
+#deliverySavedPopup.saved-popup-backdrop{
+ position:fixed!important;
+ inset:0!important;
+ width:100vw!important;
+ height:100dvh!important;
+ min-height:100vh!important;
+ display:flex!important;
+ flex-direction:column!important;
+ align-items:center!important;
+ justify-content:center!important;
+ box-sizing:border-box!important;
+ padding:16px!important;
+ margin:0!important;
+ z-index:2147483000!important;
+ background:rgba(12,25,42,.62)!important;
+}
+#stockSavedPopup .saved-popup,
+#deliverySavedPopup .saved-popup{
+ position:relative!important;
+ inset:auto!important;
+ transform:none!important;
+ margin:0 auto!important;
+ width:min(100%,380px)!important;
+ max-height:calc(100dvh - 32px)!important;
+ overflow-y:auto!important;
+ flex:0 1 auto!important;
+ box-sizing:border-box!important;
+}
+</style>
+
 </head>
 <body>
 <div id="appTopBar" class="app-topbar hidden"><div id="todayTop"></div><div class="topbar-right"><span class="pill" id="roleBadge">USER</span><button class="secondary smallbtn" onclick="logout()">Keluar</button></div></div>
