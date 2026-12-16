@@ -164,8 +164,18 @@ body.scanner-active #reader{
 
 
 /* Consistent modal popup for important validation and error messages */
-.message-popup-backdrop{z-index:5000!important;background:rgba(12,27,48,.42)!important;backdrop-filter:blur(2px)}
-.message-popup{width:min(100%,430px)!important;padding:0!important;overflow:hidden;border:2px solid #fff}
+.message-popup-backdrop{
+ position:fixed!important;inset:0!important;z-index:99999!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ padding:calc(18px + env(safe-area-inset-top)) 16px calc(105px + env(safe-area-inset-bottom))!important;
+ overflow-y:auto!important;overscroll-behavior:contain;
+ background:rgba(12,27,48,.68)!important;backdrop-filter:blur(3px)
+}
+.message-popup{
+ width:min(100%,430px)!important;max-height:calc(100dvh - 150px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;
+ margin:auto!important;padding:0!important;overflow-y:auto!important;flex:0 0 auto;
+ border:2px solid #fff;position:relative
+}
 .message-popup-head{display:flex;align-items:center;gap:13px;padding:18px 20px;background:linear-gradient(110deg,#d71920,#b5121b);color:#fff;text-align:left}
 .message-popup-symbol{width:48px;height:48px;flex:0 0 48px;border:4px solid #fff;border-radius:50%;display:grid;place-items:center;font-size:32px;font-weight:950}
 .message-popup-head>b{font-size:22px;line-height:1.15;flex:1}
@@ -178,6 +188,16 @@ body.scanner-active #reader{
 .message-popup-ok{width:100%!important;background:#0867b2!important;color:#fff!important;border:0!important;border-radius:12px!important;padding:14px 18px!important;font-size:18px!important;font-weight:900!important}
 .message-info .message-popup-head{background:linear-gradient(110deg,#176db2,#0c477f)}
 .message-info .message-popup-symbol{font-style:normal}
+
+
+.message-popup-head{padding:14px 16px!important}
+.message-popup-symbol{width:42px!important;height:42px!important;flex-basis:42px!important;font-size:27px!important}
+.message-popup-head>b{font-size:19px!important}
+.message-popup-body{padding:17px 16px 16px!important}
+.message-popup-body h3{font-size:18px!important}
+.message-popup-body p{font-size:14px!important;margin-bottom:10px!important}
+.message-popup-code{padding:11px 9px!important;margin:10px 0 13px!important;font-size:15px!important}
+.message-popup-ok{padding:12px 16px!important;font-size:17px!important}
 
 </style></head>
 <body>
