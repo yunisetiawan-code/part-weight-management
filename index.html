@@ -601,10 +601,7 @@ async function pushDeliveryWhatsApp(sessionId,workDate,shiftCode,picName){
   lines.push({text:'NO   | BARCODE              | QTY (KG)',type:'header'});
   lines.push({text:'-----+----------------------+------------',type:'rule'});
   g.rows.forEach((r,i)=>{
-   const no=String(i+1).padStart(2,' ');
-   const barcode=String(r.qr_code||'-').slice(0,20).padEnd(20,' ');
-   const qty=fmtKg(r.weight_kg).padStart(10,' ');
-   lines.push({text:`${no}   | ${barcode} | ${qty}`,type:'row'});
+   lines.push({type:'row',no:String(i+1),barcode:String(r.qr_code||'-'),qty:fmtKg(r.weight_kg)});
   });
   const total=g.rows.reduce((sum,r)=>sum+Number(r.weight_kg||0),0);
   lines.push({text:'-----+----------------------+------------',type:'rule'});
@@ -613,19 +610,34 @@ async function pushDeliveryWhatsApp(sessionId,workDate,shiftCode,picName){
   lines.push({text:'',type:'normal'});
  });
  lines.push({text:'Thank you.',type:'normal'},{text:'',type:'normal'},{text:'LOGISTIC CKD – RM KYB',type:'normal'});
- const width=620, pad=24, lineHeight=29, height=pad*2+lines.length*lineHeight+20;
+ const width=760, pad=30, lineHeight=44, height=pad*2+lines.length*lineHeight+34;
  const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
  const ctx=canvas.getContext('2d');
  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,width,height);
  ctx.fillStyle='#111111';ctx.textAlign='left';
- let y=pad+12;
+ let y=pad+16;
  lines.forEach(line=>{
-   if(line.type==='company'){ctx.font='bold 23px monospace';}
-   else if(line.type==='title'){ctx.font='bold 25px monospace';}
-   else if(line.type==='model'||line.type==='header'||line.type==='total'){ctx.font='bold 18px monospace';}
-   else if(line.type==='rule'){ctx.font='17px monospace';}
-   else{ctx.font='18px monospace';}
-   ctx.fillText(line.text,pad,y);
+   if(line.type==='row'){
+     ctx.font='bold 27px monospace';ctx.textAlign='center';
+     ctx.fillText(line.no,64,y);
+     ctx.textAlign='left';ctx.fillText(line.barcode,128,y);
+     ctx.font='bold 34px monospace';ctx.textAlign='right';
+     ctx.fillText(line.qty, width-pad-4,y);
+     ctx.textAlign='left';
+     ctx.strokeStyle='#333333';ctx.lineWidth=1.5;
+     ctx.beginPath();ctx.moveTo(pad,y+13);ctx.lineTo(width-pad,y+13);ctx.stroke();
+   }else if(line.type==='company'){ctx.font='bold 27px monospace';ctx.fillText(line.text,pad,y);}
+   else if(line.type==='title'){ctx.font='bold 31px monospace';ctx.fillText(line.text,pad,y);}
+   else if(line.type==='model'){ctx.font='bold 26px monospace';ctx.fillText(line.text,pad,y);}
+   else if(line.type==='header'){
+     ctx.font='bold 25px monospace';ctx.fillText('NO',pad,y);
+     ctx.fillText('BARCODE',128,y);
+     ctx.textAlign='right';ctx.fillText('QTY (KG)',width-pad-4,y);ctx.textAlign='left';
+   }else if(line.type==='total'){ctx.font='bold 25px monospace';ctx.fillText(line.text,pad,y);}
+   else if(line.type==='rule'){
+     ctx.strokeStyle='#222222';ctx.lineWidth=2;
+     ctx.beginPath();ctx.moveTo(pad,y-10);ctx.lineTo(width-pad,y-10);ctx.stroke();
+   }else{ctx.font='22px monospace';ctx.fillText(line.text,pad,y);}
    y+=lineHeight;
  });
  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
