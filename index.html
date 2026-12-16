@@ -222,6 +222,39 @@ body.scanner-active #reader{
 .batch-detail-actions{display:flex;gap:6px;margin-top:8px}
 .batch-detail-delete{padding:7px 13px!important;min-height:34px;font-size:12px!important;font-weight:900!important;border-radius:9px!important}
 
+
+/* Reconciliation per model with expandable transaction details */
+.recon-model{border:1px solid #cfe0f1;border-radius:16px;overflow:hidden;margin:14px 0;background:#fff}
+.recon-model>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:14px 16px;background:#dceeff;color:#102f54;font-size:20px;font-weight:900}
+.recon-model>summary::-webkit-details-marker{display:none}
+.recon-chevron{font-size:24px;transition:transform .2s}
+.recon-model[open] .recon-chevron{transform:rotate(180deg)}
+.recon-model-body{padding:10px}
+.recon-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.recon-kpi{min-width:0;border-radius:13px;padding:12px 7px;text-align:center;background:#e5f2ff}
+.recon-kpi small{display:block;font-size:13px;font-weight:800;margin-bottom:6px}
+.recon-kpi b{display:block;font-size:clamp(14px,3.8vw,20px);font-weight:950;overflow-wrap:anywhere}
+.recon-kpi.baan{background:#e6faeb;color:#12652c}
+.recon-kpi.variance{background:#fff3d5;color:#9a6200}
+.recon-kpi.variance.recon-diff{color:#c51f28}
+.recon-kpi.variance.recon-ok{color:#14753a}
+.recon-kpi.variance.recon-pending{color:#667085}
+.recon-detail-title{padding:11px 12px;background:#e4f1ff;color:#12365d;font-size:15px;font-weight:900;border-radius:10px 10px 0 0}
+.recon-table-wrap{width:100%;overflow-x:auto;border:1px solid #d6e3ef;border-radius:0 0 10px 10px}
+.recon-table{width:100%;min-width:490px;border-collapse:collapse;font-size:13px}
+.recon-table th{background:#edf5fc;color:#193653;font-weight:900;text-align:left;padding:9px 7px;white-space:nowrap}
+.recon-table td{padding:9px 7px;border-top:1px solid #e3e9ef;white-space:nowrap}
+.recon-table tfoot td{background:#dceeff;color:#12365d;font-weight:950;border-top:2px solid #aac9e8}
+.recon-table tfoot td:first-child{text-align:right}
+.recon-table .recon-qty{text-align:right;font-weight:900}
+.recon-empty{text-align:center;color:#778394;padding:16px!important}
+.recon-baan-entry{margin-top:15px}
+.recon-baan-entry>label{font-weight:850}
+.recon-baan-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.recon-baan-row input{min-width:0}
+.recon-baan-row button{background:#176eaf;color:#fff;border:0;border-radius:11px;padding:12px 14px;font-weight:900;white-space:nowrap}
+@media(max-width:380px){.recon-kpis{gap:5px}.recon-kpi{padding:10px 4px}.recon-kpi small{font-size:11px}.recon-baan-row{grid-template-columns:1fr}.recon-baan-row button{width:100%}}
+
 </style></head>
 <body>
 <div id="appTopBar" class="app-topbar hidden"><div id="todayTop"></div><div class="topbar-right"><span class="pill" id="roleBadge">USER</span><button class="secondary smallbtn" onclick="logout()">Keluar</button></div></div>
@@ -986,7 +1019,51 @@ async function deleteDeliveryBatch(date,shift){
  if(error){msg('dMsg','Gagal menghapus batch: '+error.message,true);return}
  cancelDeliveryEdit();msg('dMsg','Seluruh data delivery pada shift ini berhasil dihapus.');await refresh();
 }
-async function renderRecon(){let date=$('sDate').value||iso(),code=$('sSession').value;try{let sid=await getSession(date,code);let {data:p}=await sb.from('stock_taking_periods').select('id').eq('session_id',sid).maybeSingle();if(!p){$('recon').innerHTML='<p class="muted">Belum ada pencatatan stock untuk session ini.</p>';return}let {data:b}=await sb.from('stock_baan_balances').select('*').eq('period_id',p.id);let rows=models.map(m=>{let actual=cachedStock.filter(r=>r.model_id===m.id&&r.period_id===p.id).reduce((a,r)=>a+Number(r.weight_kg),0);let baan=(b||[]).find(x=>x.model_id===m.id);return `<div class="modelbox"><h3>${esc(m.model_code)}</h3><div>Actual: <b>${fmtKg(actual)} KG</b></div><label>BAAN stock (KG)</label><input type="number" step="0.001" id="baan_${m.id}" value="${baan?baan.baan_weight_kg:''}" placeholder="Input saldo BAAN"><button class="secondary smallbtn" style="margin-top:8px" onclick="saveBaan('${p.id}','${m.id}')">Simpan BAAN</button>${baan?`<p class="${Math.abs(actual-Number(baan.baan_weight_kg))<0.001?'ok':'bad'}"><b>Selisih: ${fmtKg(actual-Number(baan.baan_weight_kg))} KG — ${Math.abs(actual-Number(baan.baan_weight_kg))<0.001?'OK':'DEVIASI'}</b></p>`:''}</div>`}).join('');$('recon').innerHTML=rows}catch(e){$('recon').textContent=e.message}}
+async function renderRecon(){
+ let date=$('sDate').value||iso(),code=$('sSession').value;
+ try{
+  let sid=await getSession(date,code);
+  let {data:p,error:pe}=await sb.from('stock_taking_periods').select('id').eq('session_id',sid).maybeSingle();
+  if(pe)throw pe;
+  if(!p){$('recon').innerHTML='<p class="muted">Belum ada pencatatan stock untuk session ini.</p>';return}
+  let {data:b,error:be}=await sb.from('stock_baan_balances').select('*').eq('period_id',p.id);
+  if(be)throw be;
+  let rows=models.map((m,idx)=>{
+   const items=cachedStock.filter(r=>String(r.model_id)===String(m.id)&&String(r.period_id)===String(p.id))
+    .sort((a,b)=>new Date(a.created_at||0)-new Date(b.created_at||0));
+   const actual=items.reduce((a,r)=>a+Number(r.weight_kg||0),0);
+   const baan=(b||[]).find(x=>String(x.model_id)===String(m.id));
+   const baanValue=baan?Number(baan.baan_weight_kg):null;
+   const variance=baan?actual-baanValue:null;
+   const detailRows=items.map((r,i)=>{
+    const session=r.stock_taking_periods?.work_sessions||{};
+    const transactionDate=session.work_date
+      ?new Date(session.work_date+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'})
+      :new Date(r.created_at||Date.now()).toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'});
+    const shift=(session.session_code||code).replace(/^Shift\s*/i,'');
+    const pic=String(r.created_by)===String(user?.id)?(user?.email||'Akun saya'):'Operator';
+    return `<tr><td>${i+1}</td><td>${esc(transactionDate)}</td><td>${esc(shift)}</td><td>${esc(pic)}</td><td class="recon-qty">${fmtKg(r.weight_kg)} </td></tr>`;
+   }).join('');
+   const varianceClass=baan?(Math.abs(variance)<0.001?'recon-ok':'recon-diff'):'recon-pending';
+   return `<details class="recon-model" ${idx===0?'open':''}>
+    <summary><span>${esc(m.model_code)}</span><span class="recon-chevron">⌄</span></summary>
+    <div class="recon-model-body">
+     <div class="recon-kpis">
+      <div class="recon-kpi actual"><small>Actual</small><b>${fmtKg(actual)} KG</b></div>
+      <div class="recon-kpi baan"><small>BAAN</small><b>${baan?fmtKg(baanValue)+' KG':'BELUM DIISI'}</b></div>
+      <div class="recon-kpi variance ${varianceClass}"><small>Selisih</small><b>${baan?(variance>0?'+':'')+fmtKg(variance)+' KG':'-'}</b></div>
+     </div>
+     <div class="recon-detail-title">▤ &nbsp; Detail Input Actual (${esc(m.model_code)})</div>
+     <div class="recon-table-wrap"><table class="recon-table"><thead><tr><th>No</th><th>Tanggal</th><th>Shift</th><th>PIC</th><th>Berat (KG)</th></tr></thead>
+      <tbody>${detailRows||'<tr><td colspan="5" class="recon-empty">Belum ada detail input.</td></tr>'}</tbody>
+      <tfoot><tr><td colspan="4">Total Actual</td><td class="recon-qty">${fmtKg(actual)} KG</td></tr></tfoot></table></div>
+     <div class="recon-baan-entry"><label>Input saldo BAAN (KG)</label><div class="recon-baan-row"><input type="number" step="0.001" id="baan_${m.id}" value="${baan?baan.baan_weight_kg:''}" placeholder="Input saldo BAAN"><button onclick="saveBaan('${p.id}','${m.id}')">Simpan BAAN</button></div></div>
+    </div>
+   </details>`;
+  }).join('');
+  $('recon').innerHTML=rows||'<p class="muted">Belum ada Master Model.</p>';
+ }catch(e){$('recon').textContent=e.message||'Gagal memuat reconciliation.'}
+}
 async function saveBaan(pid,mid){if(appRole!=='admin'){alert('Hanya Admin yang dapat mengubah saldo BAAN.');return}let v=Number($('baan_'+mid).value);if(!Number.isFinite(v)||v<0){alert('Isi saldo BAAN yang valid');return}let {error}=await sb.from('stock_baan_balances').upsert({period_id:pid,model_id:mid,baan_weight_kg:v,updated_by:user.id},{onConflict:'period_id,model_id'});if(error){alert(error.message);return}await refresh()}
 function exportCsv(){let lines=[['Module','Date','Shift','PIC','Model','Unique QR','Weight KG']];cachedDelivery.forEach(r=>lines.push(['Delivery',r.work_sessions?.work_date,r.work_sessions?.session_code,r.pic_name,r.part_models?.model_code,r.qr_code,r.weight_kg]));cachedStock.forEach(r=>lines.push(['Stock Taking',r.stock_taking_periods?.work_sessions?.work_date,r.stock_taking_periods?.work_sessions?.session_code,'',r.part_models?.model_code,r.qr_code,r.weight_kg]));let csv=lines.map(a=>a.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');let blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='part-weight-report.csv';a.click();URL.revokeObjectURL(a.href)}
 async function scan(target){
