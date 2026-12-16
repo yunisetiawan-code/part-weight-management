@@ -22,6 +22,14 @@
 .tabs{gap:6px;margin:8px 0 10px}
 .tabs button{padding:9px 6px;font-size:12px;border-radius:9px;min-height:40px}
 .smallbtn{padding:8px 12px;font-size:12px}
+
+.today-batches-card{padding:14px;margin:8px 0 12px}
+.today-batches-card h2{font-size:18px}
+.today-batch-row{border:1px solid #dce4eb;border-radius:12px;padding:12px;margin-top:9px;background:#fff}
+.today-batch-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.today-batch-meta{font-size:13px;color:#64748b;margin-top:6px;line-height:1.45}
+.today-batch-actions{display:flex;gap:8px;margin-top:9px}
+.today-batch-actions button{padding:8px 11px;font-size:12px}
 </style></head>
 <body>
 <header><div class="topline"><div><h1>PART WEIGHT MANAGEMENT</h1><small>LOGISTICS & WAREHOUSE</small></div><span class="pill">PORTRAIT</span></div></header>
@@ -35,6 +43,7 @@
 <section id="login" class="card hidden"><h2>Login Part Weight Management</h2><label>Email</label><input id="email" type="email" autocomplete="username"><label>Password</label><input id="password" type="password" autocomplete="current-password"><button style="width:100%;margin-top:14px" onclick="login()">Login</button><div id="loginMsg"></div></section>
 <section id="app" class="hidden">
 <div class="card dashboard-compact"><div class="topline"><div><div class="muted date-top" id="today"></div><div class="pill" id="roleBadge">USER</div><b id="welcome" class="hidden">Dashboard</b></div><button class="secondary smallbtn" onclick="logout()">Keluar</button></div><span id="dashPallet" class="hidden">0</span><span id="dashDev" class="hidden">0</span></div>
+<div class="card today-batches-card"><div class="topline"><div><h2 style="margin:0">Monitoring Batch Hari Ini</h2><p class="muted" style="margin:4px 0 0">Semua batch yang dibuat hari ini, termasuk yang belum dikirim.</p></div><button class="secondary smallbtn" onclick="loadTodayBatchOverview()">REFRESH</button></div><div id="todayBatchOverview"><p class="muted">Memuat batch hari ini...</p></div></div>
 <div class="tabs"><button class="active" data-tab="delivery" onclick="showTab('delivery')">Entry Data</button><button data-tab="stock" onclick="showTab('stock')">Stock Taking</button><button data-tab="master" onclick="showTab('master')">Master Data</button><button data-tab="archive" onclick="showTab('archive')">Archive</button></div>
 <div id="delivery" class="panel">
 <div class="card" id="deliveryInputCard"><h2>Input Delivery</h2>
@@ -191,7 +200,33 @@ async function saveDelivery(){
 async function getPeriod(date,code){let sid=await getSession(date,code);let {data,error}=await sb.from('stock_taking_periods').select('id').eq('session_id',sid).maybeSingle();if(error)throw error;if(data)return data.id;let r=await sb.from('stock_taking_periods').insert({session_id:sid}).select('id').single();if(r.error)throw r.error;return r.data.id}
 async function saveStock(){try{let w=Number($('sWeight').value),q=$('sQr').value.trim(),m=$('sModel').value;if(!m||!q||!Number.isFinite(w)||w<=0)throw Error('Pilih model, isi berat valid, dan scan QR.');let pid=await getPeriod($('sDate').value,$('sSession').value);let {error}=await sb.from('stock_taking_records').insert({period_id:pid,model_id:m,qr_code:q,weight_kg:w,created_by:user.id});if(error){if(error.code==='23505')throw Error('QR sudah tercatat pada periode stock ini.');throw error}$('sWeight').value='';$('sQr').value='';msg('sMsg','Stock actual berhasil disimpan.');await refresh()}catch(e){msg('sMsg',e.message,true)}}
 async function addModel(){if(appRole!=='admin'){msg('mMsg','Hanya Admin yang dapat mengelola Master Model.',true);return}let code=$('newModel').value.trim().toUpperCase(),name=$('newName').value.trim()||code;if(!code){msg('mMsg','Kode model wajib diisi.',true);return}let {error}=await sb.from('part_models').insert({model_code:code,model_name:name});if(error){msg('mMsg',error.message,true);return}$('newModel').value='';$('newName').value='';msg('mMsg','Model berhasil ditambahkan.');await loadModels()}
-async function refresh(){let {data:d,error:de}=await sb.from('delivery_records').select('*,part_models(model_code),work_sessions(id,work_date,session_code,pic_name,batch_no)').order('created_at',{ascending:false}).limit(500);if(de){console.error(de);return}let {data:s,error:se}=await sb.from('stock_taking_records').select('*,part_models(model_code),stock_taking_periods(work_sessions(work_date,session_code))').order('created_at',{ascending:false}).limit(500);if(se)console.error(se);cachedDelivery=d||[];cachedStock=s||[];render()}
+function localDateKey(){
+ const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+async function loadTodayBatchOverview(){
+ const box=$('todayBatchOverview');if(!box)return;
+ const today=localDateKey();
+ box.innerHTML='<p class="muted">Memuat batch hari ini...</p>';
+ const {data:sessions,error}=await sb.from('work_sessions').select('id,work_date,session_code,pic_name,batch_no').eq('work_date',today).order('session_code').order('pic_name').order('batch_no');
+ if(error){box.innerHTML='<p class="bad">Gagal memuat batch: '+esc(error.message)+'</p>';return}
+ if(!sessions?.length){box.innerHTML='<p class="muted">Belum ada batch dibuat hari ini ('+today+').</p>';return}
+ const cards=[];
+ for(const session of sessions){
+  const rows=cachedDelivery.filter(r=>String(r.session_id)===String(session.id));
+  const {data:lock,error:le}=await sb.from('delivery_report_locks').select('locked,confirmed_at').eq('session_id',session.id).maybeSingle();
+  if(le){box.innerHTML='<p class="bad">Gagal membaca status: '+esc(le.message)+'</p>';return}
+  const locked=!!lock?.locked;
+  const total=rows.reduce((sum,r)=>sum+Number(r.weight_kg||0),0);
+  const picNames=[...new Set(rows.map(r=>(r.pic_name||'').trim()).filter(Boolean))];
+  const pic=picNames.join(', ')||session.pic_name||'PIC belum dipilih';
+  const status=locked?'SENT / LOCKED':'OPEN / BELUM DIKIRIM';
+  const badge=locked?'#e8f6ee;color:#187443':'#fff4df;color:#8a5b08';
+  const dateText=session.work_date;
+  cards.push(`<div class="today-batch-row"><div class="today-batch-head"><b>${esc(session.session_code)} • Batch #${session.batch_no||1}</b><span class="pill" style="background:${badge}">${status}</span></div><div class="today-batch-meta">PIC: <b>${esc(pic)}</b><br>${rows.length} pallet • ${total.toFixed(3)} KG${lock?.confirmed_at?'<br>Dikirim: '+new Date(lock.confirmed_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'}):''}</div>${!locked&&appRole==='admin'?`<div class="today-batch-actions"><button class="danger" onclick="executeDeliveryCleanup(['${session.id}'])">DELETE BATCH OPEN</button></div>`:''}</div>`);
+ }
+ box.innerHTML=`<div class="today-batch-meta"><b>${sessions.length} batch dibuat hari ini</b></div>`+cards.join('');
+}
+async function refresh(){let {data:d,error:de}=await sb.from('delivery_records').select('*,part_models(model_code),work_sessions(id,work_date,session_code,pic_name,batch_no)').order('created_at',{ascending:false}).limit(500);if(de){console.error(de);return}let {data:s,error:se}=await sb.from('stock_taking_records').select('*,part_models(model_code),stock_taking_periods(work_sessions(work_date,session_code))').order('created_at',{ascending:false}).limit(500);if(se)console.error(se);cachedDelivery=d||[];cachedStock=s||[];render();loadTodayBatchOverview()}
 function render(){let groups=models.map(m=>({m,rows:cachedDelivery.filter(r=>r.model_id===m.id),total:cachedDelivery.filter(r=>r.model_id===m.id).reduce((a,r)=>a+Number(r.weight_kg),0)}));$('deliverySummary').innerHTML=groups.map(g=>`<div class="modelbox"><h3>${esc(g.m.model_code)}</h3><div class="total">${g.total.toFixed(3)} KG</div><b>${g.rows.length} PALLET</b>${g.rows.map(r=>`<div class="record"><span>${esc(r.qr_code)}</span><b>${Number(r.weight_kg).toFixed(3)} KG</b></div>`).join('')}</div>`).join('');const todayKey=new Date().toLocaleDateString('en-CA');const todayRows=cachedDelivery.filter(r=>r.work_sessions?.work_date===todayKey);$('dashPallet').textContent=todayRows.length;$('dashDev').textContent='—';$('history').innerHTML=cachedDelivery.slice(0,12).map(r=>`<div class="record"><span>${esc(r.part_models?.model_code)} • ${esc(r.qr_code)}<br><small>${esc(r.work_sessions?.work_date||'')}</small></span><b>${Number(r.weight_kg).toFixed(3)} KG</b></div>`).join('')||'Belum ada data.';renderDeliveryCurrent();renderRecon()}
 async function renderDeliveryCurrent(){
  const date=$('dDate')?.value,shift=$('dSession')?.value,pic=$('dPic')?.value,box=$('deliveryCurrent');
