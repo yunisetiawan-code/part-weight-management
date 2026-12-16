@@ -256,6 +256,21 @@ body.scanner-active #reader{
 @media(max-width:380px){.recon-kpis{gap:5px}.recon-kpi{padding:10px 4px}.recon-kpi small{font-size:11px}.recon-baan-row{grid-template-columns:1fr}.recon-baan-row button{width:100%}}
 
 
+
+/* Dashboard mode + selected navigation */
+.dashboard-compact .tabs button.active{background:#ffd84d!important;color:#102b4e!important;border:1px solid #efc52e!important;box-shadow:0 3px 9px #b78a1b30;font-weight:900}
+.dashboard-mode-card{padding:0;overflow:hidden;border:1px solid #cbd8e7}
+.dashboard-mode-title{display:flex;align-items:center;gap:12px;background:linear-gradient(110deg,#06477f,#092b55);color:#fff;padding:16px;border-radius:14px;min-height:78px}
+.dashboard-mode-title>span:first-child{font-size:34px;line-height:1}
+.dashboard-mode-title strong{display:block;font-size:19px;line-height:1.15;font-weight:950}
+.dashboard-mode-title small{display:block;font-size:11px;color:#d6e8fa;margin-top:5px;font-weight:700;letter-spacing:.3px}
+.dashboard-mode-badge{margin-left:auto;background:#ffe58a;color:#172b45;border-radius:10px;padding:9px 11px;font-size:11px;font-weight:950;white-space:nowrap}
+.stock-kpi-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.stock-kpi{background:#eaf3fc;border-radius:12px;padding:13px 8px;text-align:center;color:#12395f}
+.stock-kpi strong{display:block;font-size:22px;font-weight:950;margin-top:4px}
+.stock-kpi small{font-size:11px;font-weight:800}
+@media(max-width:390px){.dashboard-mode-title{gap:8px;padding:13px}.dashboard-mode-title strong{font-size:16px}.dashboard-mode-badge{font-size:9px;padding:8px 7px}.dashboard-mode-title>span:first-child{font-size:28px}}
+
 </style></head>
 <body>
 <div id="appTopBar" class="app-topbar hidden"><div id="todayTop"></div><div class="topbar-right"><span class="pill" id="roleBadge">USER</span><button class="secondary smallbtn" onclick="logout()">Keluar</button></div></div>
@@ -270,7 +285,9 @@ body.scanner-active #reader{
 <section id="login" class="card hidden"><h2>Login Part Weight Management</h2><label>Email</label><input id="email" type="email" autocomplete="username"><label>Password</label><input id="password" type="password" autocomplete="current-password"><button style="width:100%;margin-top:14px" onclick="login()">Login</button><div id="loginMsg"></div></section>
 <section id="app" class="hidden">
 <div class="card dashboard-compact"><div class="topline"><div><div class="tabs"><button class="active" data-tab="delivery" onclick="showTab('delivery')">Entry Data</button><button data-tab="stock" onclick="showTab('stock')">Stock Taking</button><button data-tab="master" onclick="showTab('master')">Master Data</button><button data-tab="archive" onclick="showTab('archive')">Archive</button></div><b id="welcome" class="hidden">Dashboard</b></div></div><span id="dashPallet" class="hidden">0</span><span id="dashDev" class="hidden">0</span></div>
-<div class="card today-batches-card"><div class="topline"><div><h2 style="margin:0">Monitoring Batch Hari Ini</h2><p class="muted" style="margin:4px 0 0">Semua batch yang dibuat hari ini, termasuk yang belum dikirim.</p></div><button class="secondary smallbtn" onclick="loadTodayBatchOverview()">REFRESH</button></div><div id="todayBatchOverview"><p class="muted">Memuat...</p></div></div>
+<div class="card dashboard-mode-card" id="dashboardModeCard"><div class="dashboard-mode-title"><span id="dashboardModeIcon">🚚</span><div><strong id="dashboardModeTitle">DASHBOARD DELIVERY</strong><small id="dashboardModeSubtitle">MONITORING BATCH DELIVERY HARI INI</small></div><span class="dashboard-mode-badge" id="dashboardModeBadge">MODE: DELIVERY</span></div></div>
+<div class="card today-batches-card" id="deliveryMonitoringCard"><div class="topline"><div><h2 style="margin:0" id="monitoringHeading">Monitoring Batch Delivery Hari Ini</h2><p class="muted" style="margin:4px 0 0" id="monitoringDescription">Semua batch Delivery (penerimaan barang) yang dibuat hari ini, termasuk yang belum dikirim.</p></div><button class="secondary smallbtn" onclick="loadTodayBatchOverview()">REFRESH</button></div><div id="todayBatchOverview"><p class="muted">Memuat...</p></div></div>
+<div class="card today-batches-card hidden" id="stockMonitoringCard"><div class="topline"><div><h2 style="margin:0">Monitoring Stock Taking Hari Ini</h2><p class="muted" style="margin:4px 0 0">Ringkasan hasil scan Stock Taking berdasarkan tanggal hari ini.</p></div><button class="secondary smallbtn" onclick="refresh()">REFRESH</button></div><div id="todayStockOverview"></div></div>
 
 
 <div id="delivery" class="panel">
@@ -364,6 +381,7 @@ async function startApp(){
  $('login').classList.add('hidden');$('app').classList.remove('hidden');
  $('todayTop').textContent=new Date().toLocaleDateString('id-ID',{dateStyle:'full'});$('appTopBar').classList.remove('hidden');
  $('dDate').value=iso();$('sDate').value=iso();$('welcome').textContent='Selamat datang';
+ updateDashboardMode('delivery');
  const isAdmin=appRole==='admin';
  $('roleBadge').textContent=isAdmin?'ADMIN':'USER';
  document.querySelector('[data-tab="master"]').classList.toggle('hidden',!isAdmin);
@@ -371,6 +389,22 @@ async function startApp(){
  await loadModels();
  await loadWhatsAppSettings();await loadPics();if(isAdmin)await loadRoles();await refresh();await loadPics();
 }
+function updateDashboardMode(t){
+ const isStock=t==='stock';
+ const title=$('dashboardModeTitle'),subtitle=$('dashboardModeSubtitle'),badge=$('dashboardModeBadge'),icon=$('dashboardModeIcon');
+ if(title){title.textContent=isStock?'DASHBOARD STOCK TAKING':'DASHBOARD DELIVERY';subtitle.textContent=isStock?'MONITORING HASIL STOCK TAKING HARI INI':'MONITORING BATCH DELIVERY HARI INI';badge.textContent=isStock?'MODE: STOCK TAKING':'MODE: DELIVERY';icon.textContent=isStock?'📋':'🚚';}
+ $('deliveryMonitoringCard')?.classList.toggle('hidden',isStock);
+ $('stockMonitoringCard')?.classList.toggle('hidden',!isStock);
+ if(isStock){
+  const today=localDateKey();
+  const rows=(cachedStock||[]).filter(r=>r.stock_taking_periods?.work_sessions?.work_date===today);
+  const total=rows.reduce((a,r)=>a+(Number(r.weight_kg)||0),0);
+  const modelsCount=new Set(rows.map(r=>r.model_id)).size;
+  const box=$('todayStockOverview');
+  if(box)box.innerHTML=`<div class="stock-kpi-row"><div class="stock-kpi"><small>TOTAL SCAN</small><strong>${rows.length}</strong></div><div class="stock-kpi"><small>MODEL</small><strong>${modelsCount}</strong></div><div class="stock-kpi"><small>TOTAL BERAT</small><strong>${fmtKg(total)} KG</strong></div></div>`;
+ }
+}
+
 async function showTab(t){
  if(t==='master'&&appRole!=='admin'){alert('Menu Master Data hanya dapat diakses Admin.');return}
  document.querySelectorAll('.panel').forEach(x=>x.classList.add('hidden'));
@@ -378,6 +412,7 @@ async function showTab(t){
  if(!target){console.error('Panel tidak ditemukan:',t);return}
  target.classList.remove('hidden');
  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===t));
+ updateDashboardMode(t);
  const onMaster=t==='master';
  document.querySelector('.today-batches-card')?.classList.toggle('hidden',onMaster);
  $('recentHistoryCard')?.classList.toggle('hidden',onMaster);
