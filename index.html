@@ -317,7 +317,7 @@ async function loadTodayBatchOverview(){
   const pic=picNames.join(', ')||session.pic_name||'PIC belum dipilih';
   const status=locked?'SENT / LOCKED':'OPEN / BELUM DIKIRIM';
   const badge=locked?'#e8f6ee;color:#187443':'#fff4df;color:#8a5b08';
-  const detail=rows.length?`${rows.length} pallet • ${total.toFixed(3)} KG`:'0 pallet • 0.000 KG — batch kosong';
+  const detail=rows.length?`${rows.length} pallet • ${fmtKg(total)} KG`:'0 pallet • 0 KG — batch kosong';
   const addButton=!locked&&session.pic_name?`<button class="secondary" onclick="openTodayBatchForAdd('${session.work_date}','${session.session_code}','${String(session.pic_name).replace(/'/g,"\\'")}')">+ TAMBAH ITEM</button>`:'';
   const deleteButton=!locked&&appRole==='admin'?`<button class="danger" onclick="executeDeliveryCleanup(['${session.id}'])">DELETE BATCH</button>`:'';
   const sentAt=lock?.confirmed_at?'<br>Dikirim: '+new Date(lock.confirmed_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'}):'';
@@ -326,7 +326,8 @@ async function loadTodayBatchOverview(){
  box.innerHTML=`<div class="today-batch-meta"><b>${sessions.length} batch dibuat hari ini</b></div>`+cards.join('');
 }
 async function refresh(){let {data:d,error:de}=await sb.from('delivery_records').select('*,part_models(model_code),work_sessions(id,work_date,session_code,pic_name,batch_no)').order('created_at',{ascending:false}).limit(500);if(de){console.error(de);return}let {data:s,error:se}=await sb.from('stock_taking_records').select('*,part_models(model_code),stock_taking_periods(work_sessions(work_date,session_code))').order('created_at',{ascending:false}).limit(500);if(se)console.error(se);cachedDelivery=d||[];cachedStock=s||[];render();loadTodayBatchOverview()}
-function render(){let groups=models.map(m=>({m,rows:cachedDelivery.filter(r=>r.model_id===m.id),total:cachedDelivery.filter(r=>r.model_id===m.id).reduce((a,r)=>a+Number(r.weight_kg),0)}));$('deliverySummary').innerHTML=groups.map(g=>`<div class="modelbox"><h3>${esc(g.m.model_code)}</h3><div class="total">${g.total.toFixed(3)} KG</div><b>${g.rows.length} PALLET</b>${g.rows.map(r=>`<div class="record"><span>${esc(r.qr_code)}</span><b>${Number(r.weight_kg).toFixed(3)} KG</b></div>`).join('')}</div>`).join('');const todayKey=new Date().toLocaleDateString('en-CA');const todayRows=cachedDelivery.filter(r=>r.work_sessions?.work_date===todayKey);$('dashPallet').textContent=todayRows.length;$('dashDev').textContent='—';$('history').innerHTML=cachedDelivery.slice(0,12).map(r=>`<div class="record"><span>${esc(r.part_models?.model_code)} • ${esc(r.qr_code)}<br><small>${esc(r.work_sessions?.work_date||'')}</small></span><b>${Number(r.weight_kg).toFixed(3)} KG</b></div>`).join('')||'Belum ada data.';renderDeliveryCurrent();renderRecon()}
+function fmtKg(value){const n=Number(value||0);return n.toFixed(3).replace(/\.?0+$/,'');}
+function render(){let groups=models.map(m=>({m,rows:cachedDelivery.filter(r=>r.model_id===m.id),total:cachedDelivery.filter(r=>r.model_id===m.id).reduce((a,r)=>a+Number(r.weight_kg),0)}));$('deliverySummary').innerHTML=groups.map(g=>`<div class="modelbox"><h3>${esc(g.m.model_code)}</h3><div class="total">${g.fmtKg(total)} KG</div><b>${g.rows.length} PALLET</b>${g.rows.map((r,i)=>`<div class="record"><span>${i+1}. ${esc(r.qr_code)}</span><b>${fmtKg(r.weight_kg)} KG</b></div>`).join('')}</div>`).join('');const todayKey=new Date().toLocaleDateString('en-CA');const todayRows=cachedDelivery.filter(r=>r.work_sessions?.work_date===todayKey);$('dashPallet').textContent=todayRows.length;$('dashDev').textContent='—';$('history').innerHTML=cachedDelivery.slice(0,12).map(r=>`<div class="record"><span>${esc(r.part_models?.model_code)} • ${esc(r.qr_code)}<br><small>${esc(r.work_sessions?.work_date||'')}</small></span><b>${fmtKg(r.weight_kg)} KG</b></div>`).join('')||'Belum ada data.';renderDeliveryCurrent();renderRecon()}
 async function renderDeliveryCurrent(){
  const date=$('dDate')?.value,shift=$('dSession')?.value,pic=$('dPic')?.value,box=$('deliveryCurrent');
  if(!box||!date||!shift)return;
@@ -341,9 +342,9 @@ async function renderDeliveryCurrent(){
  const byModel=models.map(m=>({m,rows:rows.filter(r=>r.model_id===m.id)})).filter(x=>x.rows.length);
  const inputCard=$('deliveryInputCard');if(inputCard)inputCard.classList.toggle('hidden',currentBatchLocked);
  box.innerHTML=(currentBatchLocked?`<button style="width:100%;margin:0 0 14px;background:#176fa8" onclick="startNewDeliveryBatch()">+ BUAT BATCH BARU</button>`:'')+
- `<div class="grid"><div class="metric"><span class="muted">Data input batch ini</span><b>${rows.length} pallet</b></div><div class="metric"><span class="muted">Berat input batch ini</span><b>${total.toFixed(3)} KG</b></div></div><p class="muted">Batch ${activeSession?'#'+(activeSession.batch_no||1):'#1'} • ${esc(pic)}</p>`+
+ `<div class="grid"><div class="metric"><span class="muted">Data input batch ini</span><b>${rows.length} pallet</b></div><div class="metric"><span class="muted">Berat input batch ini</span><b>${fmtKg(total)} KG</b></div></div><p class="muted">Batch ${activeSession?'#'+(activeSession.batch_no||1):'#1'} • ${esc(pic)}</p>`+
  (currentBatchLocked?`<div class="notice" style="border-color:#16834a"><b>ARCHIVE / SENT / LOCKED</b><p class="muted">Batch #${activeSession.batch_no||1} milik ${esc(pic)} sudah dikirim dan dikunci.</p></div>`:'')+
- (rows.length?byModel.map(g=>`<div class="modelbox"><h3>${esc(g.m.model_code)} • ${g.rows.length} data</h3>${g.rows.map((r,i)=>`<div class="record"><div style="flex:1;min-width:0"><div>${i+1}. ${esc(r.qr_code)}</div><div class="muted">PIC: ${esc(r.pic_name||pic)}</div>${(appRole==='admin'||(r.created_by===user.id&&!currentBatchLocked))?`<div class="row-actions"><button class="secondary" onclick="editDelivery('${r.id}')">EDIT</button><button class="danger" onclick="deleteDelivery('${r.id}')">DELETE</button></div>`:''}</div><b>${Number(r.weight_kg).toFixed(3)} KG</b></div>`).join('')}<div class="total">${g.rows.reduce((a,r)=>a+Number(r.weight_kg),0).toFixed(3)} KG</div></div>`).join(''):'<p class="muted">Belum ada data pada batch ini.</p>')+
+ (rows.length?byModel.map(g=>`<div class="modelbox"><h3>${esc(g.m.model_code)} • ${g.rows.length} data</h3>${g.rows.map((r,i)=>`<div class="record"><div style="flex:1;min-width:0"><div>${i+1}. ${esc(r.qr_code)}</div><div class="muted">PIC: ${esc(r.pic_name||pic)}</div>${(appRole==='admin'||(r.created_by===user.id&&!currentBatchLocked))?`<div class="row-actions"><button class="secondary" onclick="editDelivery('${r.id}')">EDIT</button><button class="danger" onclick="deleteDelivery('${r.id}')">DELETE</button></div>`:''}</div><b>${fmtKg(r.weight_kg)} KG</b></div>`).join('')}<div class="total">${fmtKg(g.rows.reduce((a,r)=>a+Number(r.weight_kg),0))} KG</div></div>`).join(''):'<p class="muted">Belum ada data pada batch ini.</p>')+
  (currentBatchLocked?`${appRole==='admin'?`<button class="secondary" style="width:100%;margin-top:12px" onclick="unlockDeliveryBatch()">BUKA KUNCI BATCH (ADMIN)</button>`:''}`:'')+
  '';
  if(currentBatchLocked){const panel=$('waPushPanel');if(panel)panel.innerHTML='<div class="notice"><b>ARCHIVE</b><p class="muted">Batch ini sudah dikirim dan diarsipkan.</p></div>';}
@@ -389,8 +390,8 @@ async function previewDeliveryCleanup(){
  }
  if(!summaries.length){$('cleanPreview').innerHTML='<p class="muted">Tidak ada riwayat Delivery sesuai filter.</p>';return}
  const totalCount=summaries.reduce((a,x)=>a+x.count,0),totalWeight=summaries.reduce((a,x)=>a+x.total,0);
- $('cleanPreview').innerHTML=`<div class="notice err"><b>PERIKSA SEBELUM HAPUS</b><p>${summaries.length} batch • ${totalCount} transaksi • ${totalWeight.toFixed(3)} KG</p></div>`+
- summaries.map(x=>`<div class="record" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div style="flex:1;min-width:0"><b>${esc(x.session.work_date)} • ${esc(x.session.session_code)} • ${esc(x.session.pic_name||'-')} • Batch #${x.session.batch_no||1}</b><div class="muted">${x.count} transaksi • ${x.total.toFixed(3)} KG • ${x.locked?'ARCHIVE':'OPEN'}</div></div><button class="danger" style="width:auto;white-space:nowrap;padding:10px 14px" onclick="executeDeliveryCleanup(['${x.session.id}'])">DELETE</button></div>`).join('')+
+ $('cleanPreview').innerHTML=`<div class="notice err"><b>PERIKSA SEBELUM HAPUS</b><p>${summaries.length} batch • ${totalCount} transaksi • ${fmtKg(totalWeight)} KG</p></div>`+
+ summaries.map(x=>`<div class="record" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div style="flex:1;min-width:0"><b>${esc(x.session.work_date)} • ${esc(x.session.session_code)} • ${esc(x.session.pic_name||'-')} • Batch #${x.session.batch_no||1}</b><div class="muted">${x.count} transaksi • ${x.fmtKg(total)} KG • ${x.locked?'ARCHIVE':'OPEN'}</div></div><button class="danger" style="width:auto;white-space:nowrap;padding:10px 14px" onclick="executeDeliveryCleanup(['${x.session.id}'])">DELETE</button></div>`).join('')+
  `<button class="danger" style="width:100%;margin-top:12px" onclick="executeDeliveryCleanup(${JSON.stringify(summaries.map(x=>x.session.id))})">HAPUS ${totalCount} TRANSAKSI SECARA PERMANEN</button><p class="muted">Penghapusan permanen tidak dapat dibatalkan.</p>`;
 }
 let pendingCleanupSessionIds=[];
@@ -469,8 +470,8 @@ async function loadArchive(){
   const picNames=[...new Set(rows.map(r=>(r.pic_name||'').trim()).filter(Boolean))];
   const picLabel=picNames.join(', ')||session.pic_name||'PIC belum tercatat (data lama)';
   const status=lock?.locked?'SENT / LOCKED':'OPEN / BELUM DIKIRIM';
-  const recordHtml=rows.length?`<div style="margin-top:12px">${rows.map((r,i)=>`<div class="record"><span>${i+1}. ${esc(r.part_models?.model_code||'Model')} • ${esc(r.qr_code)}<br><small>PIC: ${esc(r.pic_name||session.pic_name||'-')}</small></span><b>${Number(r.weight_kg||0).toFixed(3)} KG</b></div>`).join('')}</div>`:'<p class="bad">Tidak ada transaksi tersimpan pada batch ini. Kemungkinan data pernah terhapus, tetapi status Archive masih tertinggal.</p>';
-  html.push(`<div class="modelbox"><h3>${esc(session.work_date)} • ${esc(session.session_code)} • Batch #${session.batch_no||1}</h3><p>PIC: ${esc(picLabel)}</p><b>${rows.length} PALLET • ${total.toFixed(3)} KG</b>${recordHtml}<p class="muted">${lock?.locked?'Dikirim: '+(lock.confirmed_at?new Date(lock.confirmed_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}):'-'):'Belum dikirim ke WhatsApp'}</p><div class="archive-status-actions"><span class="pill">${status}</span>${!lock?.locked&&appRole==='admin'?`<button class="danger" onclick="executeDeliveryCleanup(['${session.id}'])">DELETE BATCH</button>`:''}</div>${lock?.locked&&appRole==='admin'?`<button style="width:100%;margin-top:10px" onclick="adminUnlockFromArchive('${session.id}')">BUKA KUNCI</button>`:''}</div>`);
+  const recordHtml=rows.length?`<div style="margin-top:12px">${rows.map((r,i)=>`<div class="record"><span>${i+1}. ${esc(r.part_models?.model_code||'Model')} • ${esc(r.qr_code)}<br><small>PIC: ${esc(r.pic_name||session.pic_name||'-')}</small></span><b>${fmtKg(r.weight_kg)} KG</b></div>`).join('')}</div>`:'<p class="bad">Tidak ada transaksi tersimpan pada batch ini. Kemungkinan data pernah terhapus, tetapi status Archive masih tertinggal.</p>';
+  html.push(`<div class="modelbox"><h3>${esc(session.work_date)} • ${esc(session.session_code)} • Batch #${session.batch_no||1}</h3><p>PIC: ${esc(picLabel)}</p><b>${rows.length} PALLET • ${fmtKg(total)} KG</b>${recordHtml}<p class="muted">${lock?.locked?'Dikirim: '+(lock.confirmed_at?new Date(lock.confirmed_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}):'-'):'Belum dikirim ke WhatsApp'}</p><div class="archive-status-actions"><span class="pill">${status}</span>${!lock?.locked&&appRole==='admin'?`<button class="danger" onclick="executeDeliveryCleanup(['${session.id}'])">DELETE BATCH</button>`:''}</div>${lock?.locked&&appRole==='admin'?`<button style="width:100%;margin-top:10px" onclick="adminUnlockFromArchive('${session.id}')">BUKA KUNCI</button>`:''}</div>`);
  }
  box.innerHTML=html.join('')||'<p class="muted">Belum ada riwayat Delivery yang memiliki transaksi.</p>';
 }
@@ -497,31 +498,46 @@ async function pushDeliveryWhatsApp(){
  const timeText=new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Jakarta'})+' WIB';
  const shiftText=String(shift).replace('Session ','');
  const lines=[
-  'PT KAYABA INDONESIA','DELIVERY REPORT','',
-  'Date  : '+dateText,'Shift : '+shiftText,'Time  : '+timeText,
-  'PIC   : '+(picNames.join(', ')||'-'),'',
-  '--------------------------------'
+  {text:'PT KAYABA INDONESIA',type:'company'},
+  {text:'DELIVERY REPORT',type:'title'},
+  {text:'',type:'normal'},
+  {text:'Date  : '+dateText,type:'normal'},
+  {text:'Shift : '+shiftText,type:'normal'},
+  {text:'Time  : '+timeText,type:'normal'},
+  {text:'PIC   : '+(picNames.join(', ')||'-'),type:'normal'},
+  {text:'',type:'normal'}
  ];
  modelGroups.forEach(g=>{
-  lines.push('MODEL : '+g.code,'');
-  g.rows.forEach(r=>lines.push((r.qr_code||'-')+'   '+Number(r.weight_kg||0).toFixed(3)+' KG'));
+  lines.push({text:'MODEL : '+g.code,type:'model'});
+  lines.push({text:'',type:'normal'});
+  lines.push({text:'NO   | BARCODE              | QTY (KG)',type:'header'});
+  lines.push({text:'-----+----------------------+------------',type:'rule'});
+  g.rows.forEach((r,i)=>{
+   const no=String(i+1).padStart(2,' ');
+   const barcode=String(r.qr_code||'-').slice(0,20).padEnd(20,' ');
+   const qty=fmtKg(r.weight_kg).padStart(10,' ');
+   lines.push({text:`${no}   | ${barcode} | ${qty}`,type:'row'});
+  });
   const total=g.rows.reduce((sum,r)=>sum+Number(r.weight_kg||0),0);
-  lines.push('--------------------------------','TOTAL WEIGHT : '+total.toFixed(3)+' KG','TOTAL PALLET : '+g.rows.length,'');
+  lines.push({text:'-----+----------------------+------------',type:'rule'});
+  lines.push({text:'TOTAL PALLET : '+g.rows.length,type:'total'});
+  lines.push({text:'TOTAL WEIGHT : '+fmtKg(total)+' KG',type:'total'});
+  lines.push({text:'',type:'normal'});
  });
- lines.push('Thank you.','','LOGISTIC CKD – RM KYB');
- const width=480, pad=28, lineHeight=31, height=pad*2+lines.length*lineHeight+24;
+ lines.push({text:'Thank you.',type:'normal'},{text:'',type:'normal'},{text:'LOGISTIC CKD – RM KYB',type:'normal'});
+ const width=620, pad=24, lineHeight=29, height=pad*2+lines.length*lineHeight+20;
  const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
  const ctx=canvas.getContext('2d');
  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,width,height);
- ctx.fillStyle='#111111';ctx.textAlign='center';
+ ctx.fillStyle='#111111';ctx.textAlign='left';
  let y=pad+12;
- lines.forEach((line,i)=>{
-   if(i===0){ctx.font='bold 23px monospace';}
-   else if(i===1){ctx.font='bold 25px monospace';}
-   else if(line.startsWith('MODEL')||line.startsWith('TOTAL')){ctx.font='bold 19px monospace';}
+ lines.forEach(line=>{
+   if(line.type==='company'){ctx.font='bold 23px monospace';}
+   else if(line.type==='title'){ctx.font='bold 25px monospace';}
+   else if(line.type==='model'||line.type==='header'||line.type==='total'){ctx.font='bold 18px monospace';}
+   else if(line.type==='rule'){ctx.font='17px monospace';}
    else{ctx.font='18px monospace';}
-   if(line.startsWith('--------------------------------')){ctx.font='17px monospace';}
-   ctx.fillText(line,width/2,y);
+   ctx.fillText(line.text,pad,y);
    y+=lineHeight;
  });
  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
@@ -561,7 +577,7 @@ async function deleteDelivery(id){
  const r=cachedDelivery.find(x=>String(x.id)===String(id));if(!r)return;
  if(appRole!=='admin' && r.created_by!==user.id){msg('dMsg','Akses ditolak. Anda hanya boleh menghapus Delivery milik sendiri.',true);return}
  if(currentBatchLocked && appRole!=='admin'){msg('dMsg','Batch sudah terkunci karena laporan telah dikirim.',true);return}
- if(!confirm(`HAPUS DATA DELIVERY?\n\nBarcode: ${r.qr_code}\nBerat: ${Number(r.weight_kg).toFixed(3)} KG\n\nData ini akan dihapus permanen.`))return;
+ if(!confirm(`HAPUS DATA DELIVERY?\n\nBarcode: ${r.qr_code}\nBerat: ${fmtKg(r.weight_kg)} KG\n\nData ini akan dihapus permanen.`))return;
  const {error}=await sb.from('delivery_records').delete().eq('id',id);
  if(error){msg('dMsg','Gagal menghapus data: '+error.message,true);return}
  if($('dEditId').value===String(id))cancelDeliveryEdit();
@@ -577,7 +593,7 @@ async function deleteDeliveryBatch(date,shift){
  if(error){msg('dMsg','Gagal menghapus batch: '+error.message,true);return}
  cancelDeliveryEdit();msg('dMsg','Seluruh data delivery pada shift ini berhasil dihapus.');await refresh();
 }
-async function renderRecon(){let date=$('sDate').value||iso(),code=$('sSession').value;try{let sid=await getSession(date,code);let {data:p}=await sb.from('stock_taking_periods').select('id').eq('session_id',sid).maybeSingle();if(!p){$('recon').innerHTML='<p class="muted">Belum ada pencatatan stock untuk session ini.</p>';return}let {data:b}=await sb.from('stock_baan_balances').select('*').eq('period_id',p.id);let rows=models.map(m=>{let actual=cachedStock.filter(r=>r.model_id===m.id&&r.period_id===p.id).reduce((a,r)=>a+Number(r.weight_kg),0);let baan=(b||[]).find(x=>x.model_id===m.id);return `<div class="modelbox"><h3>${esc(m.model_code)}</h3><div>Actual: <b>${actual.toFixed(3)} KG</b></div><label>BAAN stock (KG)</label><input type="number" step="0.001" id="baan_${m.id}" value="${baan?baan.baan_weight_kg:''}" placeholder="Input saldo BAAN"><button class="secondary smallbtn" style="margin-top:8px" onclick="saveBaan('${p.id}','${m.id}')">Simpan BAAN</button>${baan?`<p class="${Math.abs(actual-Number(baan.baan_weight_kg))<0.001?'ok':'bad'}"><b>Selisih: ${(actual-Number(baan.baan_weight_kg)).toFixed(3)} KG — ${Math.abs(actual-Number(baan.baan_weight_kg))<0.001?'OK':'DEVIASI'}</b></p>`:''}</div>`}).join('');$('recon').innerHTML=rows}catch(e){$('recon').textContent=e.message}}
+async function renderRecon(){let date=$('sDate').value||iso(),code=$('sSession').value;try{let sid=await getSession(date,code);let {data:p}=await sb.from('stock_taking_periods').select('id').eq('session_id',sid).maybeSingle();if(!p){$('recon').innerHTML='<p class="muted">Belum ada pencatatan stock untuk session ini.</p>';return}let {data:b}=await sb.from('stock_baan_balances').select('*').eq('period_id',p.id);let rows=models.map(m=>{let actual=cachedStock.filter(r=>r.model_id===m.id&&r.period_id===p.id).reduce((a,r)=>a+Number(r.weight_kg),0);let baan=(b||[]).find(x=>x.model_id===m.id);return `<div class="modelbox"><h3>${esc(m.model_code)}</h3><div>Actual: <b>${fmtKg(actual)} KG</b></div><label>BAAN stock (KG)</label><input type="number" step="0.001" id="baan_${m.id}" value="${baan?baan.baan_weight_kg:''}" placeholder="Input saldo BAAN"><button class="secondary smallbtn" style="margin-top:8px" onclick="saveBaan('${p.id}','${m.id}')">Simpan BAAN</button>${baan?`<p class="${Math.abs(actual-Number(baan.baan_weight_kg))<0.001?'ok':'bad'}"><b>Selisih: ${fmtKg(actual-Number(baan.baan_weight_kg))} KG — ${Math.abs(actual-Number(baan.baan_weight_kg))<0.001?'OK':'DEVIASI'}</b></p>`:''}</div>`}).join('');$('recon').innerHTML=rows}catch(e){$('recon').textContent=e.message}}
 async function saveBaan(pid,mid){if(appRole!=='admin'){alert('Hanya Admin yang dapat mengubah saldo BAAN.');return}let v=Number($('baan_'+mid).value);if(!Number.isFinite(v)||v<0){alert('Isi saldo BAAN yang valid');return}let {error}=await sb.from('stock_baan_balances').upsert({period_id:pid,model_id:mid,baan_weight_kg:v,updated_by:user.id},{onConflict:'period_id,model_id'});if(error){alert(error.message);return}await refresh()}
 function exportCsv(){let lines=[['Module','Date','Session','PIC','Model','Unique QR','Weight KG']];cachedDelivery.forEach(r=>lines.push(['Delivery',r.work_sessions?.work_date,r.work_sessions?.session_code,r.pic_name,r.part_models?.model_code,r.qr_code,r.weight_kg]));cachedStock.forEach(r=>lines.push(['Stock Taking',r.stock_taking_periods?.work_sessions?.work_date,r.stock_taking_periods?.work_sessions?.session_code,'',r.part_models?.model_code,r.qr_code,r.weight_kg]));let csv=lines.map(a=>a.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');let blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='part-weight-report.csv';a.click();URL.revokeObjectURL(a.href)}
 async function scan(target){$('reader').classList.remove('hidden');if(qrScanner){try{await qrScanner.stop()}catch(e){}}qrScanner=new Html5Qrcode('reader');try{await qrScanner.start({facingMode:'environment'},{fps:10,qrbox:{width:230,height:230}},async text=>{$(target).value=text;await qrScanner.stop();$('reader').classList.add('hidden')})}catch(e){msg(target==='dQr'?'dMsg':'sMsg','Kamera tidak dapat dibuka. Izinkan akses kamera atau gunakan scanner eksternal.',true)}}
