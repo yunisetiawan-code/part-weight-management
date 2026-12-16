@@ -74,7 +74,7 @@ header .pill{display:none!important}
 <div class="card" id="deliveryInputCard"><h2>Input Delivery</h2>
 <p class="muted">Pilih tanggal, shift, dan PIC. Setelah SAVE, hasil input terbaru akan ditampilkan.</p><div id="dMsg" aria-live="polite"></div>
 <label>Tanggal Delivery</label><input id="dDate" type="date" onchange="renderDeliveryCurrent()">
-<div class="row compact-pic-shift"><div><label>Shift</label><select id="dSession" onchange="renderDeliveryCurrent()"><option value="Session 1">Shift 1</option><option value="Session 2">Shift 2</option><option value="Session 3">Shift 3</option></select></div><div><label>PIC Delivery</label><select id="dPic" onchange="this.dataset.lastSelected=this.value;renderDeliveryCurrent()"><option value="">Pilih PIC</option></select></div></div>
+<div class="row compact-pic-shift"><div><label>Shift</label><select id="dSession" onchange="renderDeliveryCurrent()"><option value="Session 1">Shift 1</option><option value="Session 2">Shift 2</option><option value="Session 3">Shift 3</option></select></div><div><label>PIC Delivery</label><select id="dPic" onfocus="ensurePicsLoaded()" onclick="ensurePicsLoaded()" onchange="this.dataset.lastSelected=this.value;renderDeliveryCurrent()"><option value="">Pilih PIC</option></select></div></div>
 <div class="row model-weight-row"><div><label>Model</label><select id="dModel"></select></div><div><label>Berat (KG)</label><input id="dWeight" type="number" inputmode="decimal" step="0.001" min="0.001" placeholder="25.500"></div></div>
 <label>Barcode / Unique QR Code</label><div class="row"><input id="dQr" placeholder="Scan atau ketik barcode"><button class="secondary" onclick="scan('dQr')">Scan</button></div>
 <div id="reader" class="hidden"></div><input type="hidden" id="dEditId"><button id="saveDeliveryBtn" style="width:100%;margin-top:14px" onclick="saveDelivery()">SAVE PART DELIVERY</button><button id="cancelEditBtn" class="secondary hidden" style="width:100%;margin-top:8px" onclick="cancelDeliveryEdit()">BATAL EDIT</button></div>
@@ -129,7 +129,7 @@ async function startApp(){
  document.querySelector('[data-tab="master"]').classList.toggle('hidden',!isAdmin);
  $('master').classList.toggle('hidden',!isAdmin);
  await loadModels();
- await loadWhatsAppSettings();await loadPics();if(isAdmin)await loadRoles();await refresh();
+ await loadWhatsAppSettings();await loadPics();if(isAdmin)await loadRoles();await refresh();await loadPics();
 }
 async function showTab(t){if(t==='master'&&appRole!=='admin'){alert('Menu Master Data hanya dapat diakses Admin.');return}document.querySelectorAll('.panel').forEach(x=>x.classList.add('hidden'));$(t).classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===t));const onMaster=t==='master';document.querySelector('.today-batches-card')?.classList.toggle('hidden',onMaster);$('recentHistoryCard')?.classList.toggle('hidden',onMaster);if(t==='delivery'){await loadPics();await renderDeliveryCurrent();}if(t==='master')await showMasterPage('pic');if(t==='archive'){await refresh();await loadArchive();if($('archiveCleanCard'))$('archiveCleanCard').classList.toggle('hidden',appRole!=='admin');if(appRole==='admin'){await loadCleanupFilters();$('cleanDate').value=localDateKey();$('cleanShift').value='';$('cleanPic').value='';$('cleanBatch').value='';await previewDeliveryCleanup();}}}
 async function showMasterPage(t){if(appRole!=='admin')return;document.querySelectorAll('.master-page').forEach(x=>x.classList.add('hidden'));$('master'+t.charAt(0).toUpperCase()+t.slice(1)+'Page').classList.remove('hidden');document.querySelectorAll('[data-master]').forEach(x=>x.classList.toggle('active',x.dataset.master===t));if(t==='pic')await loadPics();}
@@ -175,6 +175,12 @@ async function loadPics(){
   if(list)list.innerHTML='<div class="notice err">Gagal memuat PIC: '+esc(error.message||error)+'</div>';
   if(select)select.innerHTML='<option value="">Gagal memuat PIC — coba refresh</option>';
  }
+}
+async function ensurePicsLoaded(){
+ const select=$('dPic');
+ if(!select)return;
+ // Always re-fetch on focus: this avoids a stale/empty dropdown after a page reload.
+ await loadPics();
 }
 async function addPic(){
  if(appRole!=='admin'){msg('picMsg','Hanya Admin yang dapat mengelola PIC.',true);return}
