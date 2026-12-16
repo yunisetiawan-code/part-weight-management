@@ -486,12 +486,7 @@ body.scanner-active #reader{
 <div id="appTopBar" class="app-topbar hidden"><div id="todayTop"></div><div class="topbar-right"><span class="pill" id="roleBadge">USER</span><button class="secondary smallbtn" onclick="logout()">Keluar</button></div></div>
 <header><div class="topline"><div><h1>PART WEIGHT MANAGEMENT</h1><small>LOGISTICS & WAREHOUSE</small></div></div></header>
 <div class="wrap">
-<section id="config" class="card">
-<h2>Hubungkan ke Supabase</h2><p class="muted">Masukkan Project URL dan Publishable (anon) key dari Supabase Project Settings → API Keys. Jangan gunakan service_role/secret key.</p>
-<label>Project URL</label><input id="url" placeholder="https://xxxx.supabase.co">
-<label>Publishable key / anon public key</label><input id="key" placeholder="sb_publishable_... atau anon public key">
-<button style="width:100%;margin-top:14px" onclick="connect()">Hubungkan</button><div id="configMsg"></div>
-</section>
+<section id="config" class="card hidden" aria-hidden="true"></section>
 <section id="login" class="card hidden"><h2>Login Part Weight Management</h2><label>Email</label><input id="email" type="email" autocomplete="username"><label>Password</label><input id="password" type="password" autocomplete="current-password"><button style="width:100%;margin-top:14px" onclick="login()">Login</button><div id="loginMsg"></div></section>
 <section id="app" class="hidden">
 <div class="card dashboard-compact"><div class="topline"><div><div class="tabs"><button class="active" data-tab="delivery" onclick="showTab('delivery')">Entry Data</button><button data-tab="stock" onclick="showTab('stock')">Stock Taking</button><button data-tab="master" onclick="showTab('master')">Master Data</button><button data-tab="archive" onclick="showTab('archive')">Archive</button></div><b id="welcome" class="hidden">Dashboard</b></div></div><span id="dashPallet" class="hidden">0</span><span id="dashDev" class="hidden">0</span></div>
@@ -549,6 +544,8 @@ body.scanner-active #reader{
 </section>
 </div><div class="bottom"><span>Part Weight Management • Data tersimpan di Supabase</span></div>
 <script>
+const SUPABASE_URL="https://srkqatggdjsjdhcekgau.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY="sb_publishable_I6ksEsXN3Y8X896musNnZw_uQezO3DL";
 let sb=null, user=null, appRole="user", models=[], pics=[], qrScanner=null, cachedDelivery=[], cachedStock=[];
 let currentBatchLocked=false,currentBatchSessionId=null,pendingNewBatchNo=null,pendingNewBatchContext=null;
 let selectedStockRows=new Set();
@@ -1701,7 +1698,19 @@ async function scan(target){
   msg(target==='dQr'?'dMsg':'sMsg','Kamera tidak dapat dibuka. Izinkan akses kamera atau gunakan scanner eksternal.',true);
  }
 }
-window.addEventListener('load',async()=>{let u=localStorage.getItem('pw_url'),k=localStorage.getItem('pw_key');if(u&&k){$('url').value=u;$('key').value=k;sb=supabase.createClient(u,k);$('config').classList.add('hidden');const {data}=await sb.auth.getSession();if(data.session){user=data.session.user;await startApp()}else $('login').classList.remove('hidden')}})
+window.addEventListener('load',async()=>{
+ try{
+  sb=supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+  $('config')?.classList.add('hidden');
+  const {data,error}=await sb.auth.getSession();
+  if(error)throw error;
+  if(data.session){user=data.session.user;await startApp()}
+  else $('login').classList.remove('hidden');
+ }catch(e){
+  $('login')?.classList.add('hidden');
+  showMessagePopup('Koneksi aplikasi ke Supabase gagal: '+(e.message||'Periksa koneksi internet.'),true);
+ }
+})
 </script></body></html>
 <style>
 .stock-dashboard-model-summary{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
