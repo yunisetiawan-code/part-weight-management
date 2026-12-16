@@ -159,7 +159,7 @@ header .pill{display:none!important}
 </div><div class="bottom"><span>Part Weight Management • Data tersimpan di Supabase</span></div>
 <script>
 let sb=null, user=null, appRole="user", models=[], pics=[], qrScanner=null, cachedDelivery=[], cachedStock=[];
-let currentBatchLocked=false,currentBatchSessionId=null,pendingNewBatchNo=null;
+let currentBatchLocked=false,currentBatchSessionId=null,pendingNewBatchNo=null,pendingNewBatchContext=null;
 const $=id=>document.getElementById(id);
 const iso=()=>new Date().toISOString().slice(0,10);
 function msg(id,t,err=false){$(id).innerHTML='<div class="notice '+(err?'err':'good')+'">'+esc(t)+'</div>'}
@@ -296,15 +296,16 @@ async function getSession(date,code,pic=''){
  }
  const {data:list,error}=await sb.from('work_sessions')
   .select('id,batch_no').eq('work_date',date).eq('session_code',code).eq('pic_name',pic)
-  .order('batch_no',{ascending:false}).limit(1);
+  .order('batch_no',{ascending:false});
  if(error)throw error;
  if(list?.length){
-  const latest=list[0];
-  const {data:lock,error:le}=await sb.from('delivery_report_locks')
-   .select('locked').eq('session_id',latest.id).maybeSingle();
+  const {data:locks,error:le}=await sb.from('delivery_report_locks')
+   .select('session_id,locked').in('session_id',list.map(x=>x.id));
   if(le)throw le;
-  if(lock?.locked)throw Error('Batch terakhir sudah SENT / LOCKED. Tekan BUAT BATCH BARU untuk membuat batch berikutnya.');
-  return latest.id;
+  const lockedIds=new Set((locks||[]).filter(x=>x.locked).map(x=>String(x.session_id)));
+  const openBatch=list.find(x=>!lockedIds.has(String(x.id)));
+  if(openBatch)return openBatch.id;
+  throw Error('Semua batch untuk tanggal, shift, dan PIC ini sudah SENT / LOCKED. Tekan BUAT BATCH BARU untuk membuat batch berikutnya.');
  }
  const {data,error:ie}=await sb.from('work_sessions')
   .insert({work_date:date,session_code:code,pic_name:pic,batch_no:1})
@@ -493,11 +494,19 @@ async function renderDeliveryCurrent(){
  const date=$('dDate')?.value,shift=$('dSession')?.value,pic=$('dPic')?.value,box=$('deliveryCurrent');
  if(!box||!date||!shift)return;
  if(!pic){box.innerHTML='<p class="muted">Pilih PIC untuk melihat batch Delivery.</p>';currentBatchSessionId=null;currentBatchLocked=false;return}
- const {data:sessions,error}=await sb.from('work_sessions').select('id,batch_no').eq('work_date',date).eq('session_code',shift).eq('pic_name',pic).order('batch_no',{ascending:false}).limit(1);
+ const {data:sessions,error}=await sb.from('work_sessions').select('id,batch_no').eq('work_date',date).eq('session_code',shift).eq('pic_name',pic).order('batch_no',{ascending:false});
  if(error){box.innerHTML='<p class="bad">'+esc(error.message)+'</p>';return}
- const activeSession=sessions?.[0]||null;
- currentBatchSessionId=activeSession?.id||null;currentBatchLocked=false;
- if(currentBatchSessionId){const {data:lock}=await sb.from('delivery_report_locks').select('locked').eq('session_id',currentBatchSessionId).maybeSingle();currentBatchLocked=!!lock?.locked}
+ const allSessions=sessions||[];
+ let lockRows=[];
+ if(allSessions.length){
+  const {data:locks,error:lockError}=await sb.from('delivery_report_locks').select('session_id,locked').in('session_id',allSessions.map(x=>x.id));
+  if(lockError){box.innerHTML='<p class="bad">'+esc(lockError.message)+'</p>';return}
+  lockRows=locks||[];
+ }
+ const lockMap=new Map(lockRows.map(x=>[String(x.session_id),!!x.locked]));
+ const activeSession=allSessions.find(x=>!lockMap.get(String(x.id)))||allSessions[0]||null;
+ currentBatchSessionId=activeSession?.id||null;
+ currentBatchLocked=!!(activeSession&&lockMap.get(String(activeSession.id)));
  const rows=currentBatchSessionId?cachedDelivery.filter(r=>r.session_id===currentBatchSessionId):[];
  const total=rows.reduce((sum,r)=>sum+Number(r.weight_kg||0),0);
  const byModel=models.map(m=>({m,rows:rows.filter(r=>r.model_id===m.id)})).filter(x=>x.rows.length);
