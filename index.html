@@ -571,19 +571,20 @@ async function saveStock(){
  try{
   const w=Number($('sWeight').value),q=$('sQr').value.trim(),m=$('sModel').value,date=$('sDate').value,shift=$('sSession').value;
   if(!m||!q||!Number.isFinite(w)||w<=0)throw Error('Pilih model, isi berat valid, dan scan QR.');
-  if(!date)throw Error('Tanggal Stock Taking wajib dipilih.');
-  // QR is unique for the whole STO date, regardless of shift.
+  if(!date||!shift)throw Error('Tanggal dan Shift Stock Taking wajib dipilih.');
+  // QR uniqueness is scoped to the STO date AND shift.
   const {data:duplicate,error:checkError}=await sb.from('stock_taking_records')
-   .select('id,stock_taking_periods!inner(session_id,work_sessions!inner(work_date))')
+   .select('id')
+   .eq('sto_date',date)
+   .eq('sto_shift',shift)
    .eq('qr_code',q)
-   .eq('stock_taking_periods.work_sessions.work_date',date)
    .limit(1);
   if(checkError)throw checkError;
-  if(duplicate&&duplicate.length)throw Error('Barcode ini sudah pernah discan pada STO tanggal '+date+'. QR yang sama baru boleh digunakan pada tanggal STO berikutnya.');
+  if(duplicate&&duplicate.length)throw Error('Barcode ini sudah pernah discan pada tanggal '+date+' Shift '+shift+'. Barcode boleh digunakan pada shift atau tanggal STO yang berbeda.');
   const pid=await getPeriod(date,shift);
-  const {error}=await sb.from('stock_taking_records').insert({period_id:pid,sto_date:date,model_id:m,qr_code:q,weight_kg:w,created_by:user.id});
+  const {error}=await sb.from('stock_taking_records').insert({period_id:pid,sto_date:date,sto_shift:shift,model_id:m,qr_code:q,weight_kg:w,created_by:user.id});
   if(error){
-   if(error.code==='23505')throw Error('Barcode ini sudah pernah discan pada STO tanggal '+date+'. Periksa barcode sebelum melanjutkan.');
+   if(error.code==='23505')throw Error('Barcode ini sudah pernah discan pada tanggal '+date+' Shift '+shift+'. Barcode boleh digunakan pada shift atau tanggal STO yang berbeda.');
    throw error;
   }
   $('sWeight').value='';$('sQr').value='';
