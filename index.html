@@ -198,7 +198,32 @@ async function startApp(){
  await loadModels();
  await loadWhatsAppSettings();await loadPics();if(isAdmin)await loadRoles();await refresh();await loadPics();
 }
-async function showTab(t){if(t==='master'&&appRole!=='admin'){alert('Menu Master Data hanya dapat diakses Admin.');return}document.querySelectorAll('.panel').forEach(x=>x.classList.add('hidden'));$(t).classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===t));const onMaster=t==='master';document.querySelector('.today-batches-card')?.classList.toggle('hidden',onMaster);$('recentHistoryCard')?.classList.toggle('hidden',onMaster);if(t==='delivery'){await loadPics();await renderDeliveryCurrent();}if(t==='master')await showMasterPage('pic');if(t==='archive'){await refresh();await loadArchive();if($('archiveCleanCard'))$('archiveCleanCard').classList.toggle('hidden',appRole!=='admin');if(appRole==='admin'){await loadCleanupFilters();$('cleanDate').value=localDateKey();$('cleanShift').value='';$('cleanPic').value='';$('cleanBatch').value='';await previewDeliveryCleanup();}}}
+async function showTab(t){
+ if(t==='master'&&appRole!=='admin'){alert('Menu Master Data hanya dapat diakses Admin.');return}
+ document.querySelectorAll('.panel').forEach(x=>x.classList.add('hidden'));
+ const target=$(t);
+ if(!target){console.error('Panel tidak ditemukan:',t);return}
+ target.classList.remove('hidden');
+ document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===t));
+ const onMaster=t==='master';
+ document.querySelector('.today-batches-card')?.classList.toggle('hidden',onMaster);
+ $('recentHistoryCard')?.classList.toggle('hidden',onMaster);
+ if(t==='delivery'){
+  $('deliveryInputCard')?.classList.remove('hidden');
+  target.scrollIntoView({behavior:'smooth',block:'start'});
+  try{await loadPics();await renderDeliveryCurrent();}
+  catch(e){console.error('Entry Data gagal dimuat:',e);msg('dMsg','Entry Data terbuka, tetapi gagal memuat data PIC/batch: '+(e.message||e),true);}
+ }
+ if(t==='master')await showMasterPage('pic');
+ if(t==='archive'){
+  await refresh();await loadArchive();
+  if($('archiveCleanCard'))$('archiveCleanCard').classList.toggle('hidden',appRole!=='admin');
+  if(appRole==='admin'){
+   await loadCleanupFilters();$('cleanDate').value=localDateKey();$('cleanShift').value='';$('cleanPic').value='';$('cleanBatch').value='';
+   await previewDeliveryCleanup();
+  }
+ }
+}
 async function showMasterPage(t){if(appRole!=='admin')return;document.querySelectorAll('.master-page').forEach(x=>x.classList.add('hidden'));$('master'+t.charAt(0).toUpperCase()+t.slice(1)+'Page').classList.remove('hidden');document.querySelectorAll('[data-master]').forEach(x=>x.classList.toggle('active',x.dataset.master===t));if(t==='pic')await loadPics();}
 async function loadModels(){const {data,error}=await sb.from('part_models').select('*').eq('is_active',true).order('model_code');if(error){alert('Gagal membaca master model: '+error.message);return}models=data||[];['dModel','sModel'].forEach(id=>$(id).innerHTML=models.map(m=>`<option value="${m.id}">${esc(m.model_code)}</option>`).join(''));$('modelList').innerHTML=models.map(m=>`<div class="record"><span>${esc(m.model_code)} — ${esc(m.model_name||'')}</span><span class="pill">Aktif</span></div>`).join('')}
 
@@ -315,7 +340,7 @@ async function startNewDeliveryBatch(){
   $('dWeight').value='';
   $('dQr').value='';
   $('activeBatchNotice').innerHTML=`<div class="notice" style="border-color:#16834a;background:#eefaf1"><b>BATCH BARU DISIAPKAN: #${pendingNewBatchNo}</b><p class="muted" style="margin:4px 0 0">Tanggal ${esc(date)} • ${esc(shift)} • PIC ${esc(pic)}. Batch dibuat saat item pertama disimpan.</p></div>`;
-  $('saveDeliveryBtn').textContent='SAVE KE BATCH BARU';
+  $('saveDeliveryBtn').disabled=false;$('saveDeliveryBtn').textContent='SAVE KE BATCH BARU';
   msg('dMsg','Batch baru siap. Input berikutnya akan masuk ke batch #'+pendingNewBatchNo+'.');
   await showTab('delivery');
   $('dDate').value=date;$('dSession').value=shift;
@@ -351,7 +376,7 @@ async function saveDelivery(){
    result=await sb.from('delivery_records').insert({session_id:sid,model_id:m,qr_code:q,weight_kg:w,pic_name:pic,created_by:user.id});
   }
   if(result.error){if(result.error.code==='23505')throw Error('Barcode ini sudah pernah digunakan. Periksa barcode sebelum melanjutkan.');throw result.error;}
-  const wasEdit=!!editId;if(!wasEdit){pendingNewBatchNo=null;pendingNewBatchContext=null;$('saveDeliveryBtn').textContent='SAVE PART DELIVERY';$('activeBatchNotice').innerHTML='';}cancelDeliveryEdit();
+  const wasEdit=!!editId;if(!wasEdit){pendingNewBatchNo=null;pendingNewBatchContext=null;$('saveDeliveryBtn').disabled=false;$('saveDeliveryBtn').textContent='SAVE PART DELIVERY';$('activeBatchNotice').innerHTML='';}cancelDeliveryEdit();
   if(!wasEdit){$('dWeight').value='';$('dQr').value='';}
   if(wasEdit){msg('dMsg','Perubahan delivery berhasil disimpan.');}else{showDeliverySavedOk();}
   $('dMsg').className='input-live-status';
@@ -472,7 +497,17 @@ async function renderDeliveryCurrent(){
  const rows=currentBatchSessionId?cachedDelivery.filter(r=>r.session_id===currentBatchSessionId):[];
  const total=rows.reduce((sum,r)=>sum+Number(r.weight_kg||0),0);
  const byModel=models.map(m=>({m,rows:rows.filter(r=>r.model_id===m.id)})).filter(x=>x.rows.length);
- const inputCard=$('deliveryInputCard');if(inputCard)inputCard.classList.toggle('hidden',currentBatchLocked);
+ const inputCard=$('deliveryInputCard');
+ if(inputCard)inputCard.classList.remove('hidden');
+ const saveButton=$('saveDeliveryBtn');
+ const batchNotice=$('activeBatchNotice');
+ if(currentBatchLocked){
+  if(saveButton){saveButton.disabled=true;saveButton.textContent='BUAT BATCH BARU TERLEBIH DAHULU';}
+  if(batchNotice)batchNotice.innerHTML='<div class="notice" style="border-color:#16834a;background:#eefaf1"><b>Batch terakhir sudah SENT / LOCKED.</b><p class="muted">Tekan tombol BUAT BATCH BARU untuk melanjutkan input tanpa mengubah batch lama.</p></div>';
+ }else if(!pendingNewBatchNo){
+  if(saveButton){saveButton.disabled=false;saveButton.textContent='SAVE PART DELIVERY';}
+  if(batchNotice)batchNotice.innerHTML='';
+ }
  box.innerHTML=(currentBatchLocked?`<button style="width:100%;margin:0 0 14px;background:#176fa8" onclick="startNewDeliveryBatch()">+ BUAT BATCH BARU</button>`:'')+
  `<div class="grid"><div class="metric"><span class="muted">Data input batch ini</span><b>${rows.length} pallet</b></div><div class="metric"><span class="muted">Berat input batch ini</span><b>${fmtKg(total)} KG</b></div></div><p class="muted">Batch ${activeSession?'#'+(activeSession.batch_no||1):'#1'} • ${esc(pic)}</p>`+
  (currentBatchLocked?`<div class="notice" style="border-color:#16834a"><b>ARCHIVE / SENT / LOCKED</b><p class="muted">Batch #${activeSession.batch_no||1} milik ${esc(pic)} sudah dikirim dan dikunci.</p></div>`:'')+
