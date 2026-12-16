@@ -257,19 +257,24 @@ body.scanner-active #reader{
 
 
 
-/* Dashboard mode + selected navigation */
-.dashboard-compact .tabs button.active{background:#ffd84d!important;color:#102b4e!important;border:1px solid #efc52e!important;box-shadow:0 3px 9px #b78a1b30;font-weight:900}
-.dashboard-mode-card{padding:0;overflow:hidden;border:1px solid #cbd8e7}
-.dashboard-mode-title{display:flex;align-items:center;gap:12px;background:linear-gradient(110deg,#06477f,#092b55);color:#fff;padding:16px;border-radius:14px;min-height:78px}
-.dashboard-mode-title>span:first-child{font-size:34px;line-height:1}
-.dashboard-mode-title strong{display:block;font-size:19px;line-height:1.15;font-weight:950}
-.dashboard-mode-title small{display:block;font-size:11px;color:#d6e8fa;margin-top:5px;font-weight:700;letter-spacing:.3px}
-.dashboard-mode-badge{margin-left:auto;background:#ffe58a;color:#172b45;border-radius:10px;padding:9px 11px;font-size:11px;font-weight:950;white-space:nowrap}
+/* Compact dashboard mode header and yellow active navigation */
+.dashboard-compact{padding:10px 12px;margin-top:12px;margin-bottom:8px}
+.dashboard-compact .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0}
+.dashboard-compact .tabs button{min-width:0;padding:13px 4px;font-size:13px;white-space:normal;line-height:1.15}
+.dashboard-compact .tabs button.active{background:#ffd83d!important;color:#102b5c!important;border:1.5px solid #e9bd18!important;box-shadow:0 2px 6px #b78a1b25!important;font-weight:900}
+.dashboard-mode-card{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:5px 3px 12px!important;margin:4px 0 10px!important;border-bottom:1px solid #d7e0e9!important}
+.dashboard-mode-title{display:flex;align-items:center;gap:12px;background:transparent!important;color:#102b5c!important;padding:4px 8px!important;border-radius:0!important;min-height:58px}
+.dashboard-mode-title>span:first-child{font-size:28px;line-height:1}
+.dashboard-mode-title strong{display:block;font-size:22px;line-height:1.15;font-weight:950;color:#102b5c}
+.dashboard-mode-title small{display:none!important}
+.dashboard-mode-badge{margin-left:auto;background:transparent!important;color:#102b5c!important;border-left:2px solid #9aaabd;border-radius:0!important;padding:7px 0 7px 14px!important;font-size:14px!important;font-weight:850!important;white-space:nowrap}
 .stock-kpi-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
 .stock-kpi{background:#eaf3fc;border-radius:12px;padding:13px 8px;text-align:center;color:#12395f}
 .stock-kpi strong{display:block;font-size:22px;font-weight:950;margin-top:4px}
 .stock-kpi small{font-size:11px;font-weight:800}
-@media(max-width:390px){.dashboard-mode-title{gap:8px;padding:13px}.dashboard-mode-title strong{font-size:16px}.dashboard-mode-badge{font-size:9px;padding:8px 7px}.dashboard-mode-title>span:first-child{font-size:28px}}
+#deliveryMonitoringCard,#stockMonitoringCard{border-radius:20px;padding:18px 16px}
+#deliveryMonitoringCard h2,#stockMonitoringCard h2{font-size:22px;font-weight:900}
+@media(max-width:390px){.dashboard-compact .tabs{gap:5px}.dashboard-compact .tabs button{font-size:11px;padding:11px 2px}.dashboard-mode-title{gap:8px}.dashboard-mode-title strong{font-size:18px}.dashboard-mode-badge{font-size:11px!important;padding-left:9px!important}.dashboard-mode-title>span:first-child{font-size:25px}}
 
 
 /* Navigation and Master/Archive clean flat style */
@@ -283,6 +288,11 @@ body.scanner-active #reader{
 #archive .archive-choice{width:100%;display:flex;align-items:center;gap:14px;justify-content:flex-start;text-align:left;background:#fff!important;color:#102b5c!important;border:1.5px solid #173f7d!important;padding:17px 16px;margin:10px 0;font-size:16px}
 #archive .archive-choice span:last-child{margin-left:auto;font-size:24px}
 #archive .archive-back{background:#fff!important;color:#102b5c!important;border:1.5px solid #173f7d!important;margin-bottom:10px}
+
+
+/* Final navigation consistency: only selected main tab is yellow */
+.dashboard-compact .tabs button:not(.active){background:#fff!important;color:#102b5c!important;border:1.5px solid #173f7d!important;box-shadow:none!important}
+.dashboard-compact .tabs button.active{background:#ffd83d!important;color:#102b5c!important;border:1.5px solid #e9bd18!important}
 
 </style></head>
 <body>
@@ -298,7 +308,7 @@ body.scanner-active #reader{
 <section id="login" class="card hidden"><h2>Login Part Weight Management</h2><label>Email</label><input id="email" type="email" autocomplete="username"><label>Password</label><input id="password" type="password" autocomplete="current-password"><button style="width:100%;margin-top:14px" onclick="login()">Login</button><div id="loginMsg"></div></section>
 <section id="app" class="hidden">
 <div class="card dashboard-compact"><div class="topline"><div><div class="tabs"><button class="active" data-tab="delivery" onclick="showTab('delivery')">Entry Data</button><button data-tab="stock" onclick="showTab('stock')">Stock Taking</button><button data-tab="master" onclick="showTab('master')">Master Data</button><button data-tab="archive" onclick="showTab('archive')">Archive</button></div><b id="welcome" class="hidden">Dashboard</b></div></div><span id="dashPallet" class="hidden">0</span><span id="dashDev" class="hidden">0</span></div>
-<div class="card dashboard-mode-card" id="dashboardModeCard"><div class="dashboard-mode-title"><span id="dashboardModeIcon">🚚</span><div><strong id="dashboardModeTitle">DASHBOARD DELIVERY</strong><small id="dashboardModeSubtitle">MONITORING BATCH DELIVERY HARI INI</small></div><span class="dashboard-mode-badge" id="dashboardModeBadge">MODE: DELIVERY</span></div></div>
+<div class="dashboard-mode-card" id="dashboardModeCard"><div class="dashboard-mode-title"><span id="dashboardModeIcon">🚚</span><div><strong id="dashboardModeTitle">DASHBOARD DELIVERY</strong><small id="dashboardModeSubtitle">MONITORING BATCH DELIVERY HARI INI</small></div><span class="dashboard-mode-badge" id="dashboardModeBadge">MODE: DELIVERY</span></div></div>
 <div class="card today-batches-card" id="deliveryMonitoringCard"><div class="topline"><div><h2 style="margin:0" id="monitoringHeading">Monitoring Batch Delivery Hari Ini</h2><p class="muted" style="margin:4px 0 0" id="monitoringDescription">Semua batch Delivery (penerimaan barang) yang dibuat hari ini, termasuk yang belum dikirim.</p></div><button class="secondary smallbtn" onclick="loadTodayBatchOverview()">REFRESH</button></div><div id="todayBatchOverview"><p class="muted">Memuat...</p></div></div>
 <div class="card today-batches-card hidden" id="stockMonitoringCard"><div class="topline"><div><h2 style="margin:0">Monitoring Stock Taking Hari Ini</h2><p class="muted" style="margin:4px 0 0">Ringkasan hasil scan Stock Taking berdasarkan tanggal hari ini.</p></div><button class="secondary smallbtn" onclick="refresh()">REFRESH</button></div><div id="todayStockOverview"></div></div>
 
