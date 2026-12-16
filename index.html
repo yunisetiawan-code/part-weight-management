@@ -114,6 +114,54 @@ header .pill{display:none!important}
 .batch-date-line{flex-wrap:wrap;line-height:1.45}
 .batch-time-label{display:inline-flex;align-items:center;gap:5px;background:#d8ebff;color:#104b83;border-radius:9px;padding:5px 9px;font-weight:950;white-space:nowrap}
 
+
+/* Mobile scanner layout: full camera preview with SAVE always reachable */
+#reader{
+ width:100%;
+ max-height:calc(100dvh - 245px);
+ overflow:auto;
+ overscroll-behavior:contain;
+ margin:12px 0 18px;
+ scroll-margin-top:90px;
+ border-radius:14px;
+ background:#101820;
+}
+#reader video{
+ width:100%!important;
+ max-width:100%!important;
+ max-height:calc(100dvh - 285px)!important;
+ height:auto!important;
+ object-fit:contain!important;
+}
+#reader canvas{max-width:100%!important}
+body.scanner-active #saveDeliveryBtn{
+ position:fixed!important;
+ left:14px!important;
+ right:14px!important;
+ bottom:calc(72px + env(safe-area-inset-bottom))!important;
+ width:calc(100% - 28px)!important;
+ max-width:none!important;
+ z-index:1002!important;
+ box-shadow:0 4px 18px #071d3b55!important;
+}
+body.scanner-active #reader{
+ margin-bottom:100px;
+}
+#reader .scanner-close{
+ display:block;
+ width:100%;
+ margin:8px 0 10px;
+ padding:11px;
+ border-radius:10px;
+ background:#e8f1fa;
+ color:#12365f;
+ font-weight:800;
+}
+@media(max-height:650px){
+ #reader{max-height:calc(100dvh - 190px)}
+ #reader video{max-height:calc(100dvh - 235px)!important}
+}
+
 </style></head>
 <body>
 <div id="appTopBar" class="app-topbar hidden"><div id="todayTop"></div><div class="topbar-right"><span class="pill" id="roleBadge">USER</span><button class="secondary smallbtn" onclick="logout()">Keluar</button></div></div>
@@ -838,6 +886,31 @@ async function deleteDeliveryBatch(date,shift){
 async function renderRecon(){let date=$('sDate').value||iso(),code=$('sSession').value;try{let sid=await getSession(date,code);let {data:p}=await sb.from('stock_taking_periods').select('id').eq('session_id',sid).maybeSingle();if(!p){$('recon').innerHTML='<p class="muted">Belum ada pencatatan stock untuk session ini.</p>';return}let {data:b}=await sb.from('stock_baan_balances').select('*').eq('period_id',p.id);let rows=models.map(m=>{let actual=cachedStock.filter(r=>r.model_id===m.id&&r.period_id===p.id).reduce((a,r)=>a+Number(r.weight_kg),0);let baan=(b||[]).find(x=>x.model_id===m.id);return `<div class="modelbox"><h3>${esc(m.model_code)}</h3><div>Actual: <b>${fmtKg(actual)} KG</b></div><label>BAAN stock (KG)</label><input type="number" step="0.001" id="baan_${m.id}" value="${baan?baan.baan_weight_kg:''}" placeholder="Input saldo BAAN"><button class="secondary smallbtn" style="margin-top:8px" onclick="saveBaan('${p.id}','${m.id}')">Simpan BAAN</button>${baan?`<p class="${Math.abs(actual-Number(baan.baan_weight_kg))<0.001?'ok':'bad'}"><b>Selisih: ${fmtKg(actual-Number(baan.baan_weight_kg))} KG — ${Math.abs(actual-Number(baan.baan_weight_kg))<0.001?'OK':'DEVIASI'}</b></p>`:''}</div>`}).join('');$('recon').innerHTML=rows}catch(e){$('recon').textContent=e.message}}
 async function saveBaan(pid,mid){if(appRole!=='admin'){alert('Hanya Admin yang dapat mengubah saldo BAAN.');return}let v=Number($('baan_'+mid).value);if(!Number.isFinite(v)||v<0){alert('Isi saldo BAAN yang valid');return}let {error}=await sb.from('stock_baan_balances').upsert({period_id:pid,model_id:mid,baan_weight_kg:v,updated_by:user.id},{onConflict:'period_id,model_id'});if(error){alert(error.message);return}await refresh()}
 function exportCsv(){let lines=[['Module','Date','Shift','PIC','Model','Unique QR','Weight KG']];cachedDelivery.forEach(r=>lines.push(['Delivery',r.work_sessions?.work_date,r.work_sessions?.session_code,r.pic_name,r.part_models?.model_code,r.qr_code,r.weight_kg]));cachedStock.forEach(r=>lines.push(['Stock Taking',r.stock_taking_periods?.work_sessions?.work_date,r.stock_taking_periods?.work_sessions?.session_code,'',r.part_models?.model_code,r.qr_code,r.weight_kg]));let csv=lines.map(a=>a.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');let blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='part-weight-report.csv';a.click();URL.revokeObjectURL(a.href)}
-async function scan(target){$('reader').classList.remove('hidden');if(qrScanner){try{await qrScanner.stop()}catch(e){}}qrScanner=new Html5Qrcode('reader');try{await qrScanner.start({facingMode:'environment'},{fps:10,qrbox:{width:230,height:230}},async text=>{$(target).value=text;await qrScanner.stop();$('reader').classList.add('hidden')})}catch(e){msg(target==='dQr'?'dMsg':'sMsg','Kamera tidak dapat dibuka. Izinkan akses kamera atau gunakan scanner eksternal.',true)}}
+async function scan(target){
+ const reader=$('reader');
+ reader.classList.remove('hidden');
+ document.body.classList.add('scanner-active');
+ if(!reader.querySelector('.scanner-close')){
+  const close=document.createElement('button');
+  close.type='button';close.className='scanner-close';close.textContent='TUTUP KAMERA';
+  close.onclick=async()=>{try{if(qrScanner)await qrScanner.stop()}catch(e){}reader.classList.add('hidden');document.body.classList.remove('scanner-active');};
+  reader.prepend(close);
+ }
+ if(qrScanner){try{await qrScanner.stop()}catch(e){}}
+ qrScanner=new Html5Qrcode('reader');
+ try{
+  await qrScanner.start({facingMode:'environment'},{fps:10,qrbox:{width:230,height:230}},async text=>{
+   $(target).value=text;
+   try{await qrScanner.stop()}catch(e){}
+   reader.classList.add('hidden');
+   document.body.classList.remove('scanner-active');
+   if(target==='dQr')$('saveDeliveryBtn').scrollIntoView({behavior:'smooth',block:'center'});
+  });
+  setTimeout(()=>reader.scrollIntoView({behavior:'smooth',block:'start'}),150);
+ }catch(e){
+  reader.classList.add('hidden');document.body.classList.remove('scanner-active');
+  msg(target==='dQr'?'dMsg':'sMsg','Kamera tidak dapat dibuka. Izinkan akses kamera atau gunakan scanner eksternal.',true);
+ }
+}
 window.addEventListener('load',async()=>{let u=localStorage.getItem('pw_url'),k=localStorage.getItem('pw_key');if(u&&k){$('url').value=u;$('key').value=k;sb=supabase.createClient(u,k);$('config').classList.add('hidden');const {data}=await sb.auth.getSession();if(data.session){user=data.session.user;await startApp()}else $('login').classList.remove('hidden')}})
 </script></body></html>
