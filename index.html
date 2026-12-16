@@ -486,7 +486,7 @@ body.scanner-active #reader{
 <div id="appTopBar" class="app-topbar hidden"><div id="todayTop"></div><div class="topbar-right"><span class="pill" id="roleBadge">USER</span><button class="secondary smallbtn" onclick="logout()">Keluar</button></div></div>
 <header><div class="topline"><div><h1>PART WEIGHT MANAGEMENT CKD-RM 2026</h1><small>LOGISTICS & WAREHOUSE</small></div></div></header>
 <div class="wrap">
-<section id="config" class="card hidden" aria-hidden="true"></section>
+<section id="config" class="card hidden" aria-hidden="true" style="display:none"></section>
 <section id="login" class="card hidden"><h2>Login Part Weight Management</h2><label>Email</label><input id="email" type="email" autocomplete="username"><label>Password</label><input id="password" type="password" autocomplete="current-password"><button style="width:100%;margin-top:14px" onclick="login()">Login</button><div id="loginMsg"></div></section>
 <section id="app" class="hidden">
 <div class="card dashboard-compact"><div class="topline"><div><div class="tabs"><button class="active" data-tab="delivery" onclick="showTab('delivery')">Entry Data</button><button data-tab="stock" onclick="showTab('stock')">Stock Taking</button><button data-tab="master" onclick="showTab('master')">Master Data</button><button data-tab="archive" onclick="showTab('archive')">Archive</button></div><b id="welcome" class="hidden">Dashboard</b></div></div><span id="dashPallet" class="hidden">0</span><span id="dashDev" class="hidden">0</span></div>
@@ -613,6 +613,14 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 function connect(){const u=$('url').value.trim(),k=$('key').value.trim();if(!u||!k){msg('configMsg','Project URL dan key wajib diisi.',true);return}try{sb=supabase.createClient(u,k);localStorage.setItem('pw_url',u);localStorage.setItem('pw_key',k);$('config').classList.add('hidden');$('login').classList.remove('hidden')}catch(e){msg('configMsg',e.message,true)}}
 async function login(){const {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error){msg('loginMsg',error.message,true);return}user=data.user;await startApp()}
 async function logout(){await sb.auth.signOut();location.reload()}
+// Safe WhatsApp settings loader: missing optional settings must not block login.
+async function loadWhatsAppSettings(){
+ const linkInput=$('waGroupLink');
+ if(!linkInput)return;
+ // Keep the optional WhatsApp group link empty when no settings loader exists.
+ // The rest of the application and Supabase login can continue normally.
+}
+
 async function startApp(){
  const {data:roleRow,error:roleError}=await sb.from('app_user_roles').select('role').eq('user_id',user.id).maybeSingle();
  if(roleError||!roleRow){await sb.auth.signOut();msg('loginMsg','Role pengguna belum diatur. Hubungi Admin untuk mengaktifkan akun.',true);$('login').classList.remove('hidden');return}
