@@ -456,24 +456,34 @@ async function executeDeliveryCleanup(sessionIds){
 }
 async function loadArchive(){
  const box=$('archiveList');if(!box)return;
- box.textContent='Memuat seluruh riwayat Delivery...';
- const {data:sessions,error}=await sb.from('work_sessions').select('id,work_date,session_code,pic_name,batch_no').order('work_date',{ascending:false}).order('session_code').limit(500);
- if(error){box.innerHTML='<p class="bad">Gagal membaca riwayat: '+esc(error.message)+'</p>';return}
- const html=[];
- for(const session of (sessions||[])){
-  const rows=cachedDelivery.filter(r=>String(r.session_id)===String(session.id));
-  const {data:lock,error:lockError}=await sb.from('delivery_report_locks').select('locked,confirmed_at,confirmed_by').eq('session_id',session.id).maybeSingle();
-  if(lockError){box.innerHTML='<p class="bad">Gagal membaca status batch: '+esc(lockError.message)+'</p>';return}
-  // Only show sessions that have transactions or an existing archive lock.
-  if(!rows.length&&!lock?.locked)continue;
-  const total=rows.reduce((a,r)=>a+Number(r.weight_kg||0),0);
-  const picNames=[...new Set(rows.map(r=>(r.pic_name||'').trim()).filter(Boolean))];
-  const picLabel=picNames.join(', ')||session.pic_name||'PIC belum tercatat (data lama)';
-  const status=lock?.locked?'SENT / LOCKED':'OPEN / BELUM DIKIRIM';
-  const recordHtml=rows.length?`<div style="margin-top:12px">${rows.map((r,i)=>`<div class="record"><span>${i+1}. ${esc(r.part_models?.model_code||'Model')} • ${esc(r.qr_code)}<br><small>PIC: ${esc(r.pic_name||session.pic_name||'-')}</small></span><b>${fmtKg(r.weight_kg)} KG</b></div>`).join('')}</div>`:'<p class="bad">Tidak ada transaksi tersimpan pada batch ini. Kemungkinan data pernah terhapus, tetapi status Archive masih tertinggal.</p>';
-  html.push(`<div class="modelbox"><h3>${esc(session.work_date)} • ${esc(session.session_code)} • Batch #${session.batch_no||1}</h3><p>PIC: ${esc(picLabel)}</p><b>${rows.length} PALLET • ${fmtKg(total)} KG</b>${recordHtml}<p class="muted">${lock?.locked?'Dikirim: '+(lock.confirmed_at?new Date(lock.confirmed_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}):'-'):'Belum dikirim ke WhatsApp'}</p><div class="archive-status-actions"><span class="pill">${status}</span>${!lock?.locked&&appRole==='admin'?`<button class="danger" onclick="executeDeliveryCleanup(['${session.id}'])">DELETE BATCH</button>`:''}</div>${lock?.locked&&appRole==='admin'?`<button style="width:100%;margin-top:10px" onclick="adminUnlockFromArchive('${session.id}')">BUKA KUNCI</button>`:''}</div>`);
+ box.textContent='Memuat arsip...';
+ try{
+  // Ambil daftar batch dan status kunci sekaligus agar tidak lambat karena query berulang.
+  const [{data:sessions,error:sessionError},{data:locks,error:lockError}] = await Promise.all([
+   sb.from('work_sessions').select('id,work_date,session_code,pic_name,batch_no').order('work_date',{ascending:false}).order('session_code').limit(500),
+   sb.from('delivery_report_locks').select('session_id,locked,confirmed_at,confirmed_by')
+  ]);
+  if(sessionError)throw new Error('Gagal membaca daftar batch: '+sessionError.message);
+  if(lockError)throw new Error('Gagal membaca status Archive: '+lockError.message);
+  const lockMap=new Map((locks||[]).map(x=>[String(x.session_id),x]));
+  const html=[];
+  for(const session of (sessions||[])){
+   const rows=cachedDelivery.filter(r=>String(r.session_id)===String(session.id));
+   const lock=lockMap.get(String(session.id));
+   // Tampilkan batch yang mempunyai transaksi atau status Archive.
+   if(!rows.length&&!lock?.locked)continue;
+   const total=rows.reduce((a,r)=>a+Number(r.weight_kg||0),0);
+   const picNames=[...new Set(rows.map(r=>(r.pic_name||'').trim()).filter(Boolean))];
+   const picLabel=picNames.join(', ')||session.pic_name||'PIC belum tercatat (data lama)';
+   const status=lock?.locked?'SENT / LOCKED':'OPEN / BELUM DIKIRIM';
+   const recordHtml=rows.length?`<div style="margin-top:12px">${rows.map((r,i)=>`<div class="record"><span>${i+1}. ${esc(r.part_models?.model_code||'Model')} • ${esc(r.qr_code)}<br><small>PIC: ${esc(r.pic_name||session.pic_name||'-')}</small></span><b>${fmtKg(r.weight_kg)} KG</b></div>`).join('')}</div>`:'<p class="bad">Tidak ada transaksi tersimpan pada batch ini. Kemungkinan data pernah terhapus, tetapi status Archive masih tertinggal.</p>';
+   html.push(`<div class="modelbox"><h3>${esc(session.work_date)} • ${esc(session.session_code)} • Batch #${session.batch_no||1}</h3><p>PIC: ${esc(picLabel)}</p><b>${rows.length} PALLET • ${fmtKg(total)} KG</b>${recordHtml}<p class="muted">${lock?.locked?'Dikirim: '+(lock.confirmed_at?new Date(lock.confirmed_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}):'-'):'Belum dikirim ke WhatsApp'}</p><div class="archive-status-actions"><span class="pill">${status}</span>${!lock?.locked&&appRole==='admin'?`<button class="danger" onclick="executeDeliveryCleanup(['${session.id}'])">DELETE BATCH</button>`:''}</div>${lock?.locked&&appRole==='admin'?`<button style="width:100%;margin-top:10px" onclick="adminUnlockFromArchive('${session.id}')">BUKA KUNCI</button>`:''}</div>`);
+  }
+  box.innerHTML=html.join('')||'<p class="muted">Belum ada riwayat Delivery yang memiliki transaksi.</p>';
+ }catch(err){
+  console.error('loadArchive error:',err);
+  box.innerHTML='<p class="bad">Gagal memuat arsip: '+esc(err?.message||String(err))+'</p><button type="button" onclick="loadArchive()">COBA LAGI</button>';
  }
- box.innerHTML=html.join('')||'<p class="muted">Belum ada riwayat Delivery yang memiliki transaksi.</p>';
 }
 async function adminUnlockFromArchive(sessionId){
  if(appRole!=='admin')return;
