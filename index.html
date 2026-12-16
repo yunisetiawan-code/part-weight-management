@@ -213,6 +213,17 @@ async function addModel(){if(appRole!=='admin'){msg('mMsg','Hanya Admin yang dap
 function localDateKey(){
  const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 }
+async function openTodayBatchForAdd(workDate,sessionCode,picName){
+ $('dDate').value=workDate;
+ $('dSession').value=sessionCode;
+ await loadPics();
+ $('dPic').value=picName||'';
+ await showTab('delivery');
+ if(!$('dPic').value){msg('dMsg','PIC batch ini tidak tercatat. Pilih PIC yang benar sebelum menambah item.',true);return}
+ $('dWeight').focus({preventScroll:true});
+ $('deliveryInputCard').scrollIntoView({behavior:'smooth',block:'start'});
+ msg('dMsg','Melanjutkan input ke batch OPEN: '+workDate+' • '+sessionCode+' • '+picName);
+}
 async function loadTodayBatchOverview(){
  const box=$('todayBatchOverview');if(!box)return;
  const today=localDateKey();
@@ -231,8 +242,11 @@ async function loadTodayBatchOverview(){
   const pic=picNames.join(', ')||session.pic_name||'PIC belum dipilih';
   const status=locked?'SENT / LOCKED':'OPEN / BELUM DIKIRIM';
   const badge=locked?'#e8f6ee;color:#187443':'#fff4df;color:#8a5b08';
-  const dateText=session.work_date;
-  cards.push(`<div class="today-batch-row"><div class="today-batch-head"><b>${esc(session.session_code)} • Batch #${session.batch_no||1}</b><span class="pill" style="background:${badge}">${status}</span></div><div class="today-batch-meta">PIC: <b>${esc(pic)}</b><br>${rows.length} pallet • ${total.toFixed(3)} KG${lock?.confirmed_at?'<br>Dikirim: '+new Date(lock.confirmed_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'}):''}</div>${!locked&&appRole==='admin'?`<div class="today-batch-actions"><button class="danger" onclick="executeDeliveryCleanup(['${session.id}'])">DELETE BATCH OPEN</button></div>`:''}</div>`);
+  const detail=rows.length?`${rows.length} pallet • ${total.toFixed(3)} KG`:'0 pallet • 0.000 KG — batch kosong';
+  const addButton=!locked&&session.pic_name?`<button class="secondary" onclick="openTodayBatchForAdd('${session.work_date}','${session.session_code}','${String(session.pic_name).replace(/'/g,"\\'")}')">+ TAMBAH ITEM</button>`:'';
+  const deleteButton=!locked&&appRole==='admin'?`<button class="danger" onclick="executeDeliveryCleanup(['${session.id}'])">DELETE BATCH</button>`:'';
+  const sentAt=lock?.confirmed_at?'<br>Dikirim: '+new Date(lock.confirmed_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'}):'';
+  cards.push(`<div class="today-batch-row"><div class="today-batch-head"><b>${esc(session.session_code)} • Batch #${session.batch_no||1}</b><span class="pill" style="background:${badge}">${status}</span></div><div class="today-batch-meta">PIC: <b>${esc(pic)}</b><br>${detail}${sentAt}</div><div class="today-batch-actions">${addButton}${deleteButton}</div></div>`);
  }
  box.innerHTML=`<div class="today-batch-meta"><b>${sessions.length} batch dibuat hari ini</b></div>`+cards.join('');
 }
