@@ -49,7 +49,7 @@ header .pill{display:none!important}
 .model-weight-row{display:grid;grid-template-columns:1fr 1fr;gap:9px;align-items:end}
 .model-weight-row label{margin-top:10px}
 .model-weight-row select,.model-weight-row input{min-width:0;padding:11px 9px;font-size:15px}
-#saveDeliveryBtn{position:fixed!important;right:14px;bottom:82px;width:auto!important;min-width:150px;max-width:58vw;padding:12px 16px!important;font-size:13px!important;border-radius:14px;z-index:1200;box-shadow:0 5px 18px rgba(20,45,70,.25)}
+#saveDeliveryBtn{position:static!important;display:block;width:100%!important;min-width:0;max-width:none;padding:13px 16px!important;font-size:15px!important;border-radius:12px;margin-top:14px!important;box-shadow:none;z-index:auto}
 #cancelEditBtn{margin-bottom:64px}
 #dMsg .save-ok-notice{display:flex;align-items:center;justify-content:space-between;gap:10px;border-radius:12px;padding:12px;background:#eaf8ef;color:#176b3b;font-weight:700;font-size:13px}
 #dMsg .save-ok-notice button{padding:8px 18px;min-width:66px;background:#176b3b;color:#fff;border:0;border-radius:9px;font-weight:700}
@@ -74,7 +74,7 @@ header .pill{display:none!important}
 <div class="card" id="deliveryInputCard"><h2>Input Delivery</h2>
 <p class="muted">Pilih tanggal, shift, dan PIC. Setelah SAVE, hasil input terbaru akan ditampilkan.</p><div id="dMsg" aria-live="polite"></div>
 <label>Tanggal Delivery</label><input id="dDate" type="date" onchange="renderDeliveryCurrent()">
-<div class="row compact-pic-shift"><div><label>Shift</label><select id="dSession" onchange="renderDeliveryCurrent()"><option value="Session 1">Shift 1</option><option value="Session 2">Shift 2</option><option value="Session 3">Shift 3</option></select></div><div><label>PIC Delivery</label><select id="dPic" onchange="renderDeliveryCurrent()"><option value="">Pilih PIC</option></select></div></div>
+<div class="row compact-pic-shift"><div><label>Shift</label><select id="dSession" onchange="renderDeliveryCurrent()"><option value="Session 1">Shift 1</option><option value="Session 2">Shift 2</option><option value="Session 3">Shift 3</option></select></div><div><label>PIC Delivery</label><select id="dPic" onchange="this.dataset.lastSelected=this.value;renderDeliveryCurrent()"><option value="">Pilih PIC</option></select></div></div>
 <div class="row model-weight-row"><div><label>Model</label><select id="dModel"></select></div><div><label>Berat (KG)</label><input id="dWeight" type="number" inputmode="decimal" step="0.001" min="0.001" placeholder="25.500"></div></div>
 <label>Barcode / Unique QR Code</label><div class="row"><input id="dQr" placeholder="Scan atau ketik barcode"><button class="secondary" onclick="scan('dQr')">Scan</button></div>
 <div id="reader" class="hidden"></div><input type="hidden" id="dEditId"><button id="saveDeliveryBtn" style="width:100%;margin-top:14px" onclick="saveDelivery()">SAVE PART DELIVERY</button><button id="cancelEditBtn" class="secondary hidden" style="width:100%;margin-top:8px" onclick="cancelDeliveryEdit()">BATAL EDIT</button></div>
@@ -154,23 +154,27 @@ async function setUserRole(){
 async function loadPics(){
  if(!sb)return;
  const list=$('picList');
- if(list)list.innerHTML='<p class="muted">Memuat daftar PIC...</p>';
  const select=$('dPic');
- const selected=select?.value||'';
- const {data,error}=await sb.from('delivery_pics').select('id,pic_name,is_active').order('pic_name');
- if(error){
+ if(list)list.innerHTML='<p class="muted">Memuat daftar PIC...</p>';
+ if(select)select.innerHTML='<option value="">Memuat PIC...</option>';
+ const selected=select?.value||select?.dataset.lastSelected||'';
+ try{
+  const {data,error}=await sb.from('delivery_pics').select('id,pic_name').order('pic_name');
+  if(error)throw error;
+  // Master PIC is maintained by Admin; show all registered names in the input list.
+  pics=(data||[]).filter(p=>p.pic_name);
+  if(select){
+   select.innerHTML='<option value="">Pilih PIC</option>'+pics.map(p=>`<option value="${esc(p.pic_name)}">${esc(p.pic_name)}</option>`).join('');
+   if(selected&&pics.some(p=>p.pic_name===selected))select.value=selected;
+   select.dataset.lastSelected=select.value||'';
+  }
+  if(list)list.innerHTML=pics.map(p=>`<div class="record"><span>${esc(p.pic_name)}</span><span class="pill">Aktif</span></div>`).join('')||'<p class="muted">Belum ada PIC. Tambahkan nama pada Master PIC.</p>';
+  if(!pics.length&&select)select.innerHTML='<option value="">Belum ada PIC — cek Master PIC</option>';
+ }catch(error){
   console.error('Master PIC:',error);
-  if(list)list.innerHTML='<div class="notice err">Gagal memuat PIC: '+esc(error.message)+'</div>';
+  if(list)list.innerHTML='<div class="notice err">Gagal memuat PIC: '+esc(error.message||error)+'</div>';
   if(select)select.innerHTML='<option value="">Gagal memuat PIC — coba refresh</option>';
-  return;
  }
- // Treat records with is_active=false as inactive; null/missing remains visible for older records.
- pics=(data||[]).filter(p=>p.pic_name&&p.is_active!==false);
- if(select){
-  select.innerHTML='<option value="">Pilih PIC</option>'+pics.map(p=>`<option value="${esc(p.pic_name)}">${esc(p.pic_name)}</option>`).join('');
-  if(selected&&pics.some(p=>p.pic_name===selected))select.value=selected;
- }
- if(list)list.innerHTML=pics.map(p=>`<div class="record"><span>${esc(p.pic_name)}</span><span class="pill">Aktif</span></div>`).join('')||'<p class="muted">Belum ada PIC aktif. Periksa Master PIC.</p>';
 }
 async function addPic(){
  if(appRole!=='admin'){msg('picMsg','Hanya Admin yang dapat mengelola PIC.',true);return}
@@ -216,18 +220,6 @@ async function startNewDeliveryBatch(){
  $('deliveryInputCard').scrollIntoView({behavior:'smooth',block:'start'});
 }
 
-function positionSaveButtonForKeyboard(){
- const btn=$('saveDeliveryBtn');if(!btn)return;
- if(window.visualViewport){
-  const overlap=Math.max(0,window.innerHeight-window.visualViewport.height-window.visualViewport.offsetTop);
-  btn.style.bottom=(Math.max(82,overlap+14))+'px';
- }
-}
-if(window.visualViewport){
- window.visualViewport.addEventListener('resize',positionSaveButtonForKeyboard);
- window.visualViewport.addEventListener('scroll',positionSaveButtonForKeyboard);
-}
-window.addEventListener('resize',positionSaveButtonForKeyboard);
 async function saveDelivery(){
  const btn=$('saveDeliveryBtn');
  try{
