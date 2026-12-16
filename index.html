@@ -567,7 +567,30 @@ async function saveDelivery(){
  }
 }
 async function getPeriod(date,code){let sid=await getSession(date,code);let {data,error}=await sb.from('stock_taking_periods').select('id').eq('session_id',sid).maybeSingle();if(error)throw error;if(data)return data.id;let r=await sb.from('stock_taking_periods').insert({session_id:sid}).select('id').single();if(r.error)throw r.error;return r.data.id}
-async function saveStock(){try{let w=Number($('sWeight').value),q=$('sQr').value.trim(),m=$('sModel').value;if(!m||!q||!Number.isFinite(w)||w<=0)throw Error('Pilih model, isi berat valid, dan scan QR.');let pid=await getPeriod($('sDate').value,$('sSession').value);let {error}=await sb.from('stock_taking_records').insert({period_id:pid,model_id:m,qr_code:q,weight_kg:w,created_by:user.id});if(error){if(error.code==='23505')throw Error('QR sudah tercatat pada periode stock ini.');throw error}$('sWeight').value='';$('sQr').value='';msg('sMsg','Stock actual berhasil disimpan.');await refresh()}catch(e){msg('sMsg',e.message,true)}}
+async function saveStock(){
+ try{
+  const w=Number($('sWeight').value),q=$('sQr').value.trim(),m=$('sModel').value,date=$('sDate').value,shift=$('sSession').value;
+  if(!m||!q||!Number.isFinite(w)||w<=0)throw Error('Pilih model, isi berat valid, dan scan QR.');
+  if(!date)throw Error('Tanggal Stock Taking wajib dipilih.');
+  // QR is unique for the whole STO date, regardless of shift.
+  const {data:duplicate,error:checkError}=await sb.from('stock_taking_records')
+   .select('id,stock_taking_periods!inner(session_id,work_sessions!inner(work_date))')
+   .eq('qr_code',q)
+   .eq('stock_taking_periods.work_sessions.work_date',date)
+   .limit(1);
+  if(checkError)throw checkError;
+  if(duplicate&&duplicate.length)throw Error('Barcode ini sudah pernah discan pada STO tanggal '+date+'. QR yang sama baru boleh digunakan pada tanggal STO berikutnya.');
+  const pid=await getPeriod(date,shift);
+  const {error}=await sb.from('stock_taking_records').insert({period_id:pid,sto_date:date,model_id:m,qr_code:q,weight_kg:w,created_by:user.id});
+  if(error){
+   if(error.code==='23505')throw Error('Barcode ini sudah pernah discan pada STO tanggal '+date+'. Periksa barcode sebelum melanjutkan.');
+   throw error;
+  }
+  $('sWeight').value='';$('sQr').value='';
+  msg('sMsg','Stock actual berhasil disimpan.');
+  await refresh();
+ }catch(e){msg('sMsg',e.message||'Gagal menyimpan Stock Taking.',true)}
+}
 async function addModel(){if(appRole!=='admin'){msg('mMsg','Hanya Admin yang dapat mengelola Master Model.',true);return}let code=$('newModel').value.trim().toUpperCase(),name=$('newName').value.trim()||code;if(!code){msg('mMsg','Kode model wajib diisi.',true);return}let {error}=await sb.from('part_models').insert({model_code:code,model_name:name});if(error){msg('mMsg',error.message,true);return}$('newModel').value='';$('newName').value='';msg('mMsg','Model berhasil ditambahkan.');await loadModels()}
 function localDateKey(){
  const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
