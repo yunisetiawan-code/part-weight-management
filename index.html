@@ -162,6 +162,23 @@ body.scanner-active #reader{
  #reader video{max-height:calc(100dvh - 235px)!important}
 }
 
+
+/* Consistent modal popup for important validation and error messages */
+.message-popup-backdrop{z-index:5000!important;background:rgba(12,27,48,.42)!important;backdrop-filter:blur(2px)}
+.message-popup{width:min(100%,430px)!important;padding:0!important;overflow:hidden;border:2px solid #fff}
+.message-popup-head{display:flex;align-items:center;gap:13px;padding:18px 20px;background:linear-gradient(110deg,#d71920,#b5121b);color:#fff;text-align:left}
+.message-popup-symbol{width:48px;height:48px;flex:0 0 48px;border:4px solid #fff;border-radius:50%;display:grid;place-items:center;font-size:32px;font-weight:950}
+.message-popup-head>b{font-size:22px;line-height:1.15;flex:1}
+.message-popup-close{background:transparent!important;color:#fff!important;border:0!important;padding:0 4px!important;font-size:34px!important;line-height:1!important;width:auto!important}
+.message-popup-body{padding:22px 20px 20px;text-align:center}
+.message-popup-body h3{margin:0 0 9px;color:#102b4e;font-size:19px}
+.message-popup-body p{margin:0 0 14px;color:#536174;font-size:15px;line-height:1.45;overflow-wrap:anywhere}
+.message-popup-code{padding:14px 10px;margin:12px 0 18px;border-radius:13px;background:#fde8eb;color:#9f1720;font-size:17px;overflow-wrap:anywhere}
+.message-popup-code b{font-weight:950}
+.message-popup-ok{width:100%!important;background:#0867b2!important;color:#fff!important;border:0!important;border-radius:12px!important;padding:14px 18px!important;font-size:18px!important;font-weight:900!important}
+.message-info .message-popup-head{background:linear-gradient(110deg,#176db2,#0c477f)}
+.message-info .message-popup-symbol{font-style:normal}
+
 </style></head>
 <body>
 <div id="appTopBar" class="app-topbar hidden"><div id="todayTop"></div><div class="topbar-right"><span class="pill" id="roleBadge">USER</span><button class="secondary smallbtn" onclick="logout()">Keluar</button></div></div>
@@ -210,7 +227,34 @@ let sb=null, user=null, appRole="user", models=[], pics=[], qrScanner=null, cach
 let currentBatchLocked=false,currentBatchSessionId=null,pendingNewBatchNo=null,pendingNewBatchContext=null;
 const $=id=>document.getElementById(id);
 const iso=()=>new Date().toISOString().slice(0,10);
-function msg(id,t,err=false){$(id).innerHTML='<div class="notice '+(err?'err':'good')+'">'+esc(t)+'</div>'}
+function closeMessagePopup(){
+ const popup=$('appMessagePopup');
+ if(popup)popup.remove();
+}
+function showMessagePopup(message,isError=true){
+ closeMessagePopup();
+ const text=String(message||'Terjadi kesalahan.');
+ const isDuplicate=/barcode.*pernah digunakan|barcode duplikat|duplicate key/i.test(text);
+ const title=isDuplicate?'BARCODE DUPLIKAT':(isError?'PERHATIAN':'INFORMASI');
+ const match=text.match(/(?:barcode|kode)\s*[:：]?\s*([A-Za-z0-9_-]{4,})/i);
+ const detail=isDuplicate
+  ?'<div class="message-popup-code">▥ &nbsp; Barcode : <b>'+esc(match?match[1]:'Periksa kembali barcode')+'</b></div>'
+  :'';
+ const popup=document.createElement('div');
+ popup.id='appMessagePopup';
+ popup.className='saved-popup-backdrop message-popup-backdrop';
+ popup.innerHTML='<div class="saved-popup message-popup '+(isError?'message-error':'message-info')+'" role="alertdialog" aria-modal="true"><div class="message-popup-head"><span class="message-popup-symbol">'+(isError?'!':'i')+'</span><b>'+title+'</b><button type="button" class="message-popup-close" aria-label="Tutup" onclick="closeMessagePopup()">×</button></div><div class="message-popup-body"><h3>'+(isDuplicate?'Barcode ini sudah pernah digunakan.':'Periksa kembali informasi berikut.')+'</h3><p>'+esc(text)+'</p>'+detail+'<button type="button" class="message-popup-ok" onclick="closeMessagePopup()">OK</button></div></div>';
+ document.body.appendChild(popup);
+}
+function msg(id,t,err=false){
+ const target=$(id);
+ if(err){
+  if(target)target.innerHTML='';
+  showMessagePopup(t,true);
+ }else if(target){
+  target.innerHTML='<div class="notice good">'+esc(t)+'</div>';
+ }
+}
 function showDeliverySavedOk(){
  const old=$('deliverySavedPopup');
  if(old)old.remove();
