@@ -484,13 +484,17 @@ async function getSession(date,code,pic=''){
  return data.id;
 }
 function cancelPendingBatchIfChanged(){
- if(!pendingNewBatchNo||!pendingNewBatchContext)return;
- const current=[$('dDate').value,$('dSession').value,$('dPic').value].join('|');
- if(current!==pendingNewBatchContext){
-  pendingNewBatchNo=null;pendingNewBatchContext=null;
-  $('activeBatchNotice').innerHTML='';
-  $('saveDeliveryBtn').textContent='SAVE PART DELIVERY';
-  msg('dMsg','Pilihan tanggal, shift, atau PIC berubah. Persiapan batch baru dibatalkan; tekan BUAT BATCH BARU jika ingin batch terpisah.');
+ const current=[$('dDate')?.value||'',$('dSession')?.value||'',$('dPic')?.value||''].join('|');
+ if(pendingNewBatchNo && pendingNewBatchContext && current!==pendingNewBatchContext){
+  pendingNewBatchNo=null;
+  pendingNewBatchContext=null;
+  currentBatchSessionId=null;
+  currentBatchLocked=false;
+  const notice=$('activeBatchNotice');
+  const saveButton=$('saveDeliveryBtn');
+  if(notice)notice.innerHTML='';
+  if(saveButton){saveButton.disabled=false;saveButton.textContent='SAVE PART DELIVERY';}
+  msg('dMsg','Tanggal / Shift / PIC berubah. Batch akan dicari khusus untuk kombinasi pilihan yang baru.');
  }
 }
 async function startNewDeliveryBatch(){
@@ -510,7 +514,7 @@ async function startNewDeliveryBatch(){
   $('dEditId').value='';
   $('dWeight').value='';
   $('dQr').value='';
-  $('activeBatchNotice').innerHTML=`<div class="notice" style="border-color:#16834a;background:#eefaf1"><b>BATCH BARU DISIAPKAN: #${pendingNewBatchNo}</b><p class="muted" style="margin:4px 0 0">Tanggal ${esc(date)} • ${esc(shift)} • PIC ${esc(pic)}. Batch dibuat saat item pertama disimpan.</p></div>`;
+  $('activeBatchNotice').innerHTML=`<div class="notice" style="border-color:#16834a;background:#eefaf1"><b>BATCH BARU DISIAPKAN: #${pendingNewBatchNo}</b><p class="muted" style="margin:4px 0 0">Tanggal ${esc(date)} • ${esc(shift)} • PIC ${esc(pic)}. Item hanya masuk ke kombinasi tanggal, shift, dan PIC ini.</p></div>`;
   $('saveDeliveryBtn').disabled=false;$('saveDeliveryBtn').textContent='SAVE KE BATCH BARU';
   msg('dMsg','Batch baru siap. Input berikutnya akan masuk ke batch #'+pendingNewBatchNo+'.');
   await showTab('delivery');
