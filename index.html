@@ -301,7 +301,28 @@ body.scanner-active #reader{
 #stockHistoryCard td{padding:10px 7px;border-bottom:1px solid #dce3eb}
 #stockHistoryCard .batch-overall-summary{margin-top:12px}
 
-</style></head>
+</style>
+<style>
+.stock-save-btn{font-size:18px!important;font-weight:900!important;padding:16px!important;background:#176fae!important;color:#fff!important;border-radius:14px!important}
+.stock-history-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
+.stock-select-all{display:flex;align-items:center;gap:7px;margin:0!important;font-size:13px;font-weight:800;white-space:nowrap}
+.stock-history-toolbar button{flex:1 1 auto;min-width:105px;padding:10px 11px;font-size:12px}
+.stock-row-card{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:9px;align-items:center;padding:12px 9px;border:1px solid #d8e1eb;border-bottom:0;background:#fff}
+.stock-row-card:first-child{border-radius:12px 12px 0 0}
+.stock-row-card:last-child{border-bottom:1px solid #d8e1eb;border-radius:0 0 12px 12px}
+.stock-row-main{min-width:0}
+.stock-row-main strong{display:block;font-size:14px;color:#17365f;overflow-wrap:anywhere}
+.stock-row-main small{display:block;color:#657487;font-size:12px;margin-top:3px;overflow-wrap:anywhere}
+.stock-row-weight{text-align:right;white-space:nowrap;font-size:14px;font-weight:900;color:#17365f}
+.stock-row-actions{display:flex;gap:5px;margin-top:7px}
+.stock-row-actions button{padding:6px 9px;font-size:11px;min-width:0}
+.stock-row-top{display:flex;justify-content:space-between;gap:6px;align-items:center}
+.stock-row-time{font-size:12px;color:#176fae;font-weight:800}
+.stock-history-total{margin-top:10px;padding:13px;border-radius:12px;background:#e5f1fc;color:#17365f;font-weight:900;text-align:center}
+@media(min-width:700px){.stock-row-card{grid-template-columns:30px minmax(0,1fr) 110px}.stock-row-main strong{font-size:16px}}
+</style>
+
+</head>
 <body>
 <div id="appTopBar" class="app-topbar hidden"><div id="todayTop"></div><div class="topbar-right"><span class="pill" id="roleBadge">USER</span><button class="secondary smallbtn" onclick="logout()">Keluar</button></div></div>
 <header><div class="topline"><div><h1>PART WEIGHT MANAGEMENT</h1><small>LOGISTICS & WAREHOUSE</small></div></div></header>
@@ -345,8 +366,14 @@ body.scanner-active #reader{
 <div id="stock" class="panel hidden">
 <div class="card" id="stockInputCard"><div class="topline"><h2 style="margin:0">Entry Stock Taking</h2><span class="pill" style="background:#fff0b8;color:#17365f">MODE: STOCK TAKING</span></div>
 <div class="row"><div><label>Tanggal STO</label><input id="sDate" type="date" onchange="renderStockHistory()"></div><div><label>Shift</label><select id="sSession" onchange="renderStockHistory()"><option>Shift 1</option><option>Shift 2</option><option>Shift 3</option></select></div></div>
-<label>Model Part</label><select id="sModel"></select><label>Berat aktual (KG)</label><input id="sWeight" type="number" step="0.001" min="0.001" placeholder="Masukkan berat aktual"><label>Unique QR Code</label><div class="row"><input id="sQr" placeholder="Scan / ketik kode QR"><button class="secondary" onclick="scan('sQr')">Scan QR</button></div><button style="width:100%;margin-top:14px" onclick="saveStock()">SAVE STOCK</button></div>
-<div class="card" id="stockHistoryCard"><div class="topline"><div><h2 style="margin:0">Riwayat Transaksi Stock Taking</h2><p class="muted" style="margin:4px 0 0">Hanya data Stock Taking sesuai tanggal dan shift yang dipilih.</p></div><button class="secondary smallbtn" onclick="refreshStockDisplay()">REFRESH</button></div><div id="stockHistoryDisplay"></div></div>
+<label>Model Part</label><select id="sModel"></select><label>Berat aktual (KG)</label><input id="sWeight" type="number" step="0.001" min="0.001" placeholder="Masukkan berat aktual"><label>Unique QR Code</label><div class="row"><input id="sQr" placeholder="Scan / ketik kode QR"><button class="secondary" onclick="scan('sQr')">Scan QR</button></div><button id="saveStockBtn" class="stock-save-btn" style="width:100%;margin-top:14px" onclick="saveStock()">SAVE STOCK TAKING</button></div>
+<div class="card" id="stockHistoryCard"><div class="topline"><div><h2 style="margin:0">Riwayat Transaksi Stock Taking</h2><p class="muted" style="margin:4px 0 0">Hanya data Stock Taking sesuai tanggal dan shift yang dipilih.</p></div><button class="secondary smallbtn" onclick="refreshStockDisplay()">REFRESH</button></div><div class="stock-history-toolbar">
+ <label class="stock-select-all"><input type="checkbox" id="stockSelectAll" onchange="toggleAllStockRows(this.checked)"> Pilih semua</label>
+ <button class="secondary smallbtn" onclick="deleteSelectedStockRows()">DELETE PILIHAN</button>
+ <button class="danger smallbtn" onclick="deleteAllStockRows()">DELETE ALL</button>
+ <button class="batch-wa" onclick="shareStockTakingWhatsApp()">WHATSAPP</button>
+</div>
+<div id="stockHistoryDisplay"></div></div>
 </div>
 <div id="master" class="panel hidden"><div class="card"><div class="topline"><h2 style="margin:0">Pengaturan Master Data</h2><button class="secondary smallbtn" onclick="showTab('delivery')">KEMBALI</button></div><p class="muted">Halaman khusus Admin. Pengaturan PIC dan Model terpisah dari halaman Entry Data.</p><div class="subtabs"><button class="active" data-master="pic" onclick="showMasterPage('pic')">Master PIC</button><button data-master="model" onclick="showMasterPage('model')">Master Model</button><button data-master="users" onclick="showMasterPage('users')">Pengguna</button><button data-master="whatsapp" onclick="showMasterPage('whatsapp')">WhatsApp</button></div></div><div id="masterPicPage" class="master-page"><div class="card"><h2>Master PIC Delivery</h2><p class="muted">Tambahkan nama PIC satu kali. Operator memilih nama yang tersedia saat Entry Data.</p><label>Nama PIC</label><input id="newPic" placeholder="Contoh: Budi Santoso"><button style="width:100%;margin-top:12px" onclick="addPic()">Tambah PIC</button><div id="picMsg"></div><div id="picList"></div></div></div><div id="masterModelPage" class="master-page hidden"><div class="card"><h2>Master Part Model</h2><label>Kode model baru</label><input id="newModel" placeholder="Contoh: AC6XY"><label>Nama model (opsional)</label><input id="newName" placeholder="Nama model"><button style="width:100%;margin-top:12px" onclick="addModel()">Tambah Model</button><div id="mMsg"></div><div id="modelList"></div></div></div><div id="masterUsersPage" class="master-page hidden"><div class="card"><h2>Manajemen Pengguna</h2><p class="muted">Buat akun terlebih dahulu melalui Supabase Authentication → Users. Setelah itu masukkan email pengguna di sini untuk menentukan role.</p><label>Email pengguna</label><input id="roleEmail" type="email" placeholder="operator@perusahaan.com"><label>Role</label><select id="roleValue"><option value="user">USER / OPERATOR</option><option value="admin">ADMIN</option></select><button style="width:100%;margin-top:12px" onclick="setUserRole()">Simpan Role Pengguna</button><div id="roleMsg"></div><div id="roleList"></div></div></div></div><div id="masterWhatsappPage" class="master-page hidden"><div class="card"><h2>Pengaturan WhatsApp Customer</h2><p class="muted">Admin mengatur nama grup dan link undangan satu kali. Anggota menggunakan tombol Push untuk menyiapkan laporan dan memilih grup di WhatsApp.</p><label>Nama grup WhatsApp</label><input id="waGroupName" placeholder="Contoh: Delivery Customer KYB"><label>Link undangan grup WhatsApp (opsional)</label><input id="waGroupLink" type="url" placeholder="https://chat.whatsapp.com/..."><button style="width:100%;margin-top:12px" onclick="saveWhatsAppSettings()">Simpan Pengaturan WhatsApp</button><div id="waSettingsMsg"></div><p class="muted">Catatan: WhatsApp tidak mengizinkan aplikasi web memilih grup tertentu secara otomatis. Saat Push, WhatsApp membuka pilihan berbagi; PIC memilih grup yang sudah ditetapkan. Link grup dapat dibuka melalui tombol di bawah.</p><button class="secondary" style="width:100%" onclick="openConfiguredWhatsAppGroup()">BUKA LINK GRUP</button></div></div>
 <div class="card" id="recentHistoryCard"><h2>Riwayat transaksi terbaru</h2><div id="history" class="muted">Belum ada data.</div><button class="secondary" style="width:100%;margin-top:12px" onclick="exportCsv()">Export CSV / Excel</button></div>
@@ -355,6 +382,7 @@ body.scanner-active #reader{
 <script>
 let sb=null, user=null, appRole="user", models=[], pics=[], qrScanner=null, cachedDelivery=[], cachedStock=[];
 let currentBatchLocked=false,currentBatchSessionId=null,pendingNewBatchNo=null,pendingNewBatchContext=null;
+let selectedStockRows=new Set();
 const $=id=>document.getElementById(id);
 const iso=()=>new Date().toISOString().slice(0,10);
 function closeMessagePopup(){
@@ -790,16 +818,91 @@ function renderStockDashboard(){
  const box=$('todayStockOverview');
  if(box)box.innerHTML=`<div class="batch-overall-summary"><span>${rows.length} SCAN</span><span>${modelsCount} MODEL</span><span>${fmtKg(total)} KG</span></div>`;
 }
-function renderStockHistory(){
- const box=$('stockHistoryDisplay');if(!box)return;
+function getVisibleStockRows(){
  const date=$('sDate')?.value||localDateKey(),shift=$('sSession')?.value||'';
- const rows=(cachedStock||[]).filter(r=>{
+ return (cachedStock||[]).filter(r=>{
   const rowDate=r.sto_date||r.stock_taking_periods?.work_sessions?.work_date;
   const rowShift=r.sto_shift||r.stock_taking_periods?.work_sessions?.session_code;
   return rowDate===date&&rowShift===shift;
  });
+}
+function renderStockHistory(){
+ const box=$('stockHistoryDisplay');if(!box)return;
+ const rows=getVisibleStockRows();
  const total=rows.reduce((a,r)=>a+Number(r.weight_kg||0),0);
- box.innerHTML=rows.length?`<div class="table-wrap"><table class="batch-detail-table"><thead><tr><th>NO</th><th>WAKTU</th><th>MODEL</th><th>BARCODE</th><th>BERAT (KG)</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td><td>${r.created_at?new Date(r.created_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}):'-'}</td><td>${esc(r.part_models?.model_code||models.find(m=>String(m.id)===String(r.model_id))?.model_code||'-')}</td><td>${esc(r.qr_code||'-')}</td><td><b>${fmtKg(r.weight_kg)}</b></td></tr>`).join('')}</tbody></table></div><div class="batch-overall-summary"><span>${rows.length} DATA</span><span>TOTAL BERAT</span><span>${fmtKg(total)} KG</span></div>`:'<p class="muted">Belum ada data Stock Taking untuk tanggal dan shift ini.</p>';
+ const validIds=new Set(rows.map(r=>String(r.id)));
+ selectedStockRows=new Set([...selectedStockRows].filter(id=>validIds.has(id)));
+ const allSelected=rows.length>0&&rows.every(r=>selectedStockRows.has(String(r.id)));
+ if($('stockSelectAll'))$('stockSelectAll').checked=allSelected;
+ box.innerHTML=rows.length?rows.map((r,i)=>{
+  const time=r.created_at?new Date(r.created_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}):'-';
+  const model=esc(r.part_models?.model_code||models.find(m=>String(m.id)===String(r.model_id))?.model_code||'-');
+  const canDelete=appRole==='admin'||String(r.created_by)===String(user?.id);
+  return `<div class="stock-row-card">
+   <input type="checkbox" aria-label="Pilih data ${i+1}" ${selectedStockRows.has(String(r.id))?'checked':''} onchange="toggleStockRow('${r.id}',this.checked)">
+   <div class="stock-row-main"><div class="stock-row-top"><strong>${i+1}. ${model}</strong><span class="stock-row-time">${time} WIB</span></div><small>QR: ${esc(r.qr_code||'-')}</small><div class="stock-row-actions">${canDelete?`<button class="danger smallbtn" onclick="deleteStockRow('${r.id}')">DELETE</button>`:''}</div></div>
+   <div class="stock-row-weight">${fmtKg(r.weight_kg)} KG</div>
+  </div>`;
+ }).join('')+`<div class="stock-history-total">TOTAL SCAN: ${rows.length} &nbsp; | &nbsp; TOTAL BERAT: ${fmtKg(total)} KG</div>`:'<p class="muted">Belum ada data Stock Taking untuk tanggal dan shift ini.</p>';
+}
+function toggleStockRow(id,checked){
+ const key=String(id);if(checked)selectedStockRows.add(key);else selectedStockRows.delete(key);
+ const rows=getVisibleStockRows();
+ if($('stockSelectAll'))$('stockSelectAll').checked=rows.length>0&&rows.every(r=>selectedStockRows.has(String(r.id)));
+}
+function toggleAllStockRows(checked){
+ getVisibleStockRows().forEach(r=>{const id=String(r.id);if(checked)selectedStockRows.add(id);else selectedStockRows.delete(id);});
+ renderStockHistory();
+}
+async function deleteStockRow(id){
+ const row=(cachedStock||[]).find(r=>String(r.id)===String(id));
+ if(!row)return;
+ if(appRole!=='admin'&&String(row.created_by)!==String(user?.id)){showMessagePopup('Anda hanya dapat menghapus data Stock Taking milik sendiri.',true);return;}
+ if(!confirm('Hapus data Stock Taking ini?'))return;
+ const {error}=await sb.from('stock_taking_records').delete().eq('id',id);
+ if(error){showMessagePopup('Gagal menghapus data: '+error.message,true);return;}
+ selectedStockRows.delete(String(id));
+ await refreshStockDisplay();
+ showMessagePopup('Data Stock Taking berhasil dihapus.',false);
+}
+async function deleteSelectedStockRows(){
+ const ids=[...selectedStockRows];
+ if(!ids.length){showMessagePopup('Pilih minimal satu baris yang akan dihapus.',true);return;}
+ const visible=getVisibleStockRows();
+ const allowed=visible.filter(r=>ids.includes(String(r.id))&&(appRole==='admin'||String(r.created_by)===String(user?.id)));
+ if(!allowed.length){showMessagePopup('Tidak ada data terpilih yang boleh Anda hapus.',true);return;}
+ if(!confirm('Hapus '+allowed.length+' data Stock Taking yang dipilih?'))return;
+ const {error}=await sb.from('stock_taking_records').delete().in('id',allowed.map(r=>r.id));
+ if(error){showMessagePopup('Gagal menghapus data pilihan: '+error.message,true);return;}
+ allowed.forEach(r=>selectedStockRows.delete(String(r.id)));
+ await refreshStockDisplay();
+ showMessagePopup(allowed.length+' data Stock Taking berhasil dihapus.',false);
+}
+async function deleteAllStockRows(){
+ const rows=getVisibleStockRows();
+ const allowed=rows.filter(r=>appRole==='admin'||String(r.created_by)===String(user?.id));
+ if(!allowed.length){showMessagePopup('Tidak ada data Stock Taking yang dapat dihapus pada tanggal dan shift ini.',true);return;}
+ if(!confirm('Hapus SEMUA '+allowed.length+' data Stock Taking pada tanggal dan shift yang dipilih?'))return;
+ const {error}=await sb.from('stock_taking_records').delete().in('id',allowed.map(r=>r.id));
+ if(error){showMessagePopup('Gagal menghapus seluruh data: '+error.message,true);return;}
+ selectedStockRows.clear();
+ await refreshStockDisplay();
+ showMessagePopup('Seluruh data Stock Taking pada periode ini berhasil dihapus.',false);
+}
+async function shareStockTakingWhatsApp(){
+ const rows=getVisibleStockRows();
+ if(!rows.length){showMessagePopup('Belum ada data Stock Taking untuk dikirim.',true);return;}
+ const date=$('sDate')?.value||localDateKey(),shift=$('sSession')?.value||'';
+ const total=rows.reduce((a,r)=>a+Number(r.weight_kg||0),0);
+ const dateLabel=new Date(date+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'});
+ const lines=['PT KAYABA INDONESIA','SUMMARY STOCK TAKING','Tanggal : '+dateLabel,'Shift : '+shift,'','No | Model | QR Code | Berat (KG)'];
+ rows.forEach((r,i)=>lines.push((i+1)+' | '+(r.part_models?.model_code||models.find(m=>String(m.id)===String(r.model_id))?.model_code||'-')+' | '+(r.qr_code||'-')+' | '+fmtKg(r.weight_kg)));
+ lines.push('','TOTAL SCAN : '+rows.length,'TOTAL WEIGHT : '+fmtKg(total)+' KG','APPROVE DIGITAL');
+ const message=lines.join('\n');
+ try{
+  if(navigator.share){await navigator.share({title:'Summary Stock Taking',text:message});}
+  else{window.open('https://wa.me/?text='+encodeURIComponent(message),'_blank');}
+ }catch(e){if(e?.name!=='AbortError')showMessagePopup('Tidak dapat membuka WhatsApp: '+(e.message||e),true);}
 }
 async function refreshStockDisplay(){
  const box=$('stockHistoryDisplay');if(box)box.innerHTML='<p class="muted">Memuat data Stock Taking...</p>';
