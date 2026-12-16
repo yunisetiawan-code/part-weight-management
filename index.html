@@ -657,7 +657,7 @@ async function renderDeliveryCurrent(){
  box.innerHTML=(currentBatchLocked?`<button style="width:100%;margin:0 0 14px;background:#176fa8" onclick="startNewDeliveryBatch()">+ BUAT BATCH BARU</button>`:'')+
  `<div class="grid"><div class="metric"><span class="muted">Data input batch ini</span><b>${rows.length} pallet</b></div><div class="metric"><span class="muted">Berat input batch ini</span><b>${fmtKg(total)} KG</b></div></div><p class="muted">Batch ${activeSession?'#'+(activeSession.batch_no||1):'#1'} • ${esc(pic)}</p>`+
  (currentBatchLocked?`<div class="notice" style="border-color:#16834a"><b>ARCHIVE / SENT / LOCKED</b><p class="muted">Batch #${activeSession.batch_no||1} milik ${esc(pic)} sudah dikirim dan dikunci.</p></div>`:'')+
- (rows.length?byModel.map(g=>`<div class="modelbox"><h3>${esc(g.m.model_code)} • ${g.rows.length} data</h3>${g.rows.map((r,i)=>`<div class="record"><div style="flex:1;min-width:0"><div>${i+1}. ${esc(r.qr_code)}</div><div class="muted">PIC: ${esc(r.pic_name||pic)}</div>${(appRole==='admin'||(r.created_by===user.id&&!currentBatchLocked))?`<div class="row-actions"><button class="secondary" onclick="editDelivery('${r.id}')">EDIT</button><button class="danger" onclick="deleteDelivery('${r.id}')">DELETE</button></div>`:''}</div><b>${fmtKg(r.weight_kg)} KG</b></div>`).join('')}<div class="total">${fmtKg(g.rows.reduce((a,r)=>a+Number(r.weight_kg),0))} KG</div></div>`).join(''):'<p class="muted">Belum ada data pada batch ini.</p>')+
+ (rows.length?byModel.map(g=>`<div class="modelbox"><h3>${esc(g.m.model_code)} • ${g.rows.length} data</h3>${g.rows.map((r,i)=>`<div class="record"><div style="flex:1;min-width:0"><div>${i+1}. ${esc(r.qr_code)}</div><div class="muted">PIC: ${esc(r.pic_name||pic)}</div>${(appRole==='admin'||String(r.created_by)===String(user.id))?`<div class="row-actions"><button class="secondary" onclick="editDelivery('${r.id}')">EDIT</button><button class="danger" onclick="deleteDelivery('${r.id}')">DELETE</button></div>`:''}</div><b>${fmtKg(r.weight_kg)} KG</b></div>`).join('')}<div class="total">${fmtKg(g.rows.reduce((a,r)=>a+Number(r.weight_kg),0))} KG</div></div>`).join(''):'<p class="muted">Belum ada data pada batch ini.</p>')+
  (currentBatchLocked?`${appRole==='admin'?`<button class="secondary" style="width:100%;margin-top:12px" onclick="unlockDeliveryBatch()">BUKA KUNCI BATCH (ADMIN)</button>`:''}`:'')+
  '';
  if(currentBatchLocked){const panel=$('waPushPanel');if(panel)panel.innerHTML='<div class="notice"><b>ARCHIVE</b><p class="muted">Batch ini sudah dikirim dan diarsipkan.</p></div>';}
@@ -947,11 +947,23 @@ function cancelDeliveryEdit(){
 }
 async function deleteDelivery(id){
  const r=cachedDelivery.find(x=>String(x.id)===String(id));if(!r)return;
- if(appRole!=='admin' && r.created_by!==user.id){msg('dMsg','Akses ditolak. Anda hanya boleh menghapus Delivery milik sendiri.',true);return}
- if(currentBatchLocked && appRole!=='admin'){msg('dMsg','Batch sudah terkunci karena laporan telah dikirim.',true);return}
- if(!confirm(`HAPUS DATA DELIVERY?\n\nBarcode: ${r.qr_code}\nBerat: ${fmtKg(r.weight_kg)} KG\n\nData ini akan dihapus permanen.`))return;
- const {error}=await sb.from('delivery_records').delete().eq('id',id);
- if(error){msg('dMsg','Gagal menghapus data: '+error.message,true);return}
+ if(appRole!=='admin' && String(r.created_by)!==String(user.id)){
+  msg('dMsg','Akses ditolak. Anda hanya boleh menghapus Delivery milik sendiri.',true);return;
+ }
+ if(!confirm(`HAPUS DATA DELIVERY?\n\nBarcode: ${r.qr_code}\nBerat: ${fmtKg(r.weight_kg)} KG\n\n${appRole==='admin'?'Admin dapat menghapus data ini.':'Anda hanya dapat menghapus data milik sendiri pada batch OPEN.'}\nData akan dihapus permanen.`))return;
+ let error=null;
+ if(appRole==='admin'){
+  const result=await sb.from('delivery_records').delete().eq('id',id);
+  error=result.error;
+ }else{
+  const result=await sb.rpc('user_delete_own_delivery_record',{p_record_id:id});
+  error=result.error;
+ }
+ if(error){
+  const message=error.message||'Tidak dapat menghapus data.';
+  msg('dMsg',message.includes('LOCKED')?'Batch sudah SENT / LOCKED. Data tidak dapat dihapus.':'Gagal menghapus data: '+message,true);
+  return;
+ }
  if($('dEditId').value===String(id))cancelDeliveryEdit();
  msg('dMsg','Data delivery berhasil dihapus.');await refresh();
 }
