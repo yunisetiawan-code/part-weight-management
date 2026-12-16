@@ -217,6 +217,11 @@ body.scanner-active #reader{
  .batch-pic-time-line{gap:6px;padding:10px 8px;font-size:12px}
 }
 
+
+/* Delete own delivery directly from expanded batch DETAIL */
+.batch-detail-actions{display:flex;gap:6px;margin-top:8px}
+.batch-detail-delete{padding:7px 13px!important;min-height:34px;font-size:12px!important;font-weight:900!important;border-radius:9px!important}
+
 </style></head>
 <body>
 <div id="appTopBar" class="app-topbar hidden"><div id="todayTop"></div><div class="topbar-right"><span class="pill" id="roleBadge">USER</span><button class="secondary smallbtn" onclick="logout()">Keluar</button></div></div>
@@ -606,7 +611,11 @@ async function loadTodayBatchOverview(){
    const pushButton=`<button class="batch-wa" onclick="pushDeliveryWhatsApp('${session.id}','${session.work_date}','${session.session_code}','${esc(pic)}')">WA</button>`;
    const detailButton=`<button class="batch-detail" onclick="toggleBatchDetail('${session.id}')">DETAIL</button>`;
    const deleteButton=appRole==='admin'?`<button class="batch-delete" onclick="deleteDeliveryBatch('${session.id}')">DELETE</button>`:'';
-   const detailRows=rows.map((r,i)=>`<tr><td>${i+1}</td><td><div class="batch-detail-barcode">${esc(r.qr_code||'-')}</div><div class="batch-detail-model">${esc(models.find(m=>String(m.id)===String(r.model_id))?.model_code||'')}</div></td><td><b>${fmtKg(r.weight_kg)} KG</b></td></tr>`).join('');
+   const detailRows=rows.map((r,i)=>{
+    const canManage=appRole==='admin'||String(r.created_by)===String(user.id);
+    const deleteAction=canManage?`<button class="danger batch-detail-delete" onclick="deleteDelivery('${r.id}')">DELETE</button>`:'';
+    return `<tr><td>${i+1}</td><td><div class="batch-detail-barcode">${esc(r.qr_code||'-')}</div><div class="batch-detail-model">${esc(models.find(m=>String(m.id)===String(r.model_id))?.model_code||'')}</div>${deleteAction?`<div class="batch-detail-actions">${deleteAction}</div>`:''}</td><td><b>${fmtKg(r.weight_kg)} KG</b></td></tr>`;
+   }).join('');
    const transactionDate=session.work_date?new Date(session.work_date+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'}):'-';
    const firstInput=rows.map(r=>r.created_at).filter(Boolean).sort((a,b)=>new Date(a)-new Date(b))[0];
    const transactionTime=firstInput?new Date(firstInput).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false})+' WIB':'-';
