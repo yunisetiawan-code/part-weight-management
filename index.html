@@ -284,7 +284,10 @@ body.scanner-active #reader{
 <div id="deliveryCurrent" class="hidden"></div><div id="waPushPanel" class="hidden"></div>
 <div class="card"><h2>Rekap Delivery per Model</h2><div id="deliverySummary"></div></div></div>
 <div id="archive" class="panel hidden">
-<div class="card"><h2>Archive Delivery</h2><p class="muted">Daftar batch Delivery yang sudah dikonfirmasi terkirim ke WhatsApp.</p><div id="archiveList">Memuat arsip...</div></div>
+<div class="card"><h2>Archive Transaction</h2><p class="muted">Riwayat transaksi Delivery dan Stock Taking ditampilkan terpisah.</p>
+<div class="tabs archive-tabs" style="margin:12px 0"><button id="archiveDeliveryTab" class="active" type="button" onclick="showArchiveType('delivery')">DELIVERY</button><button id="archiveStockTab" type="button" onclick="showArchiveType('stock')">STOCK TAKING</button></div>
+<section id="archiveDeliverySection"><h3>Archive Delivery</h3><p class="muted">Batch penerimaan barang yang sudah dikonfirmasi terkirim ke WhatsApp.</p><div id="archiveList">Memuat arsip Delivery...</div></section>
+<section id="archiveStockSection" class="hidden"><h3>Archive Stock Taking</h3><p class="muted">Hasil Stock Taking berdasarkan tanggal dan shift pencatatan.</p><div id="archiveStockList">Memuat arsip Stock Taking...</div></section></div>
 <div class="card hidden" id="archiveCleanCard"><h2>Data Cleansing / Hapus Riwayat</h2><p class="muted">Khusus Admin. Data hari ini langsung ditampilkan dengan filter Semua Shift, Semua PIC, dan Semua Batch. Ubah filter bila ingin mencari tanggal atau batch lain. Riwayat OPEN maupun ARCHIVE dapat dihapus permanen.</p>
 <label>Tanggal</label><input type="date" id="cleanDate">
 <label>Shift</label><select id="cleanShift"><option value="">Semua shift</option><option>Shift 1</option><option>Shift 2</option><option>Shift 3</option></select>
@@ -386,7 +389,7 @@ async function showTab(t){
  }
  if(t==='master')await showMasterPage('pic');
  if(t==='archive'){
-  await refresh();await loadArchive();
+  await refresh();await loadArchive();await loadStockArchive();
   if($('archiveCleanCard'))$('archiveCleanCard').classList.toggle('hidden',appRole!=='admin');
   if(appRole==='admin'){
    await loadCleanupFilters();$('cleanDate').value=localDateKey();$('cleanShift').value='';$('cleanPic').value='';$('cleanBatch').value='';
@@ -846,36 +849,55 @@ async function executeDeliveryCleanup(sessionIds){
  if(!Array.isArray(sessionIds)||!sessionIds.length)return;
  showCleanupConfirm(sessionIds);
 }
+function showArchiveType(type){
+ const d=type==='delivery';
+ $('archiveDeliverySection')?.classList.toggle('hidden',!d);
+ $('archiveStockSection')?.classList.toggle('hidden',d);
+ $('archiveDeliveryTab')?.classList.toggle('active',d);
+ $('archiveStockTab')?.classList.toggle('active',!d);
+}
 async function loadArchive(){
- const box=$('archiveList');if(!box)return;
- box.textContent='Memuat arsip...';
+ const box=$('archiveList');if(!box)return;box.textContent='Memuat arsip Delivery...';
  try{
-  // Ambil daftar batch dan status kunci sekaligus agar tidak lambat karena query berulang.
-  const [{data:sessions,error:sessionError},{data:locks,error:lockError}] = await Promise.all([
+  const [{data:sessions,error:se},{data:locks,error:le}]=await Promise.all([
    sb.from('work_sessions').select('id,work_date,session_code,pic_name,batch_no').order('work_date',{ascending:false}).order('session_code').limit(500),
    sb.from('delivery_report_locks').select('session_id,locked,confirmed_at,confirmed_by')
   ]);
-  if(sessionError)throw new Error('Gagal membaca daftar batch: '+sessionError.message);
-  if(lockError)throw new Error('Gagal membaca status Archive: '+lockError.message);
-  const lockMap=new Map((locks||[]).map(x=>[String(x.session_id),x]));
-  const html=[];
-  for(const session of (sessions||[])){
-   const rows=cachedDelivery.filter(r=>String(r.session_id)===String(session.id));
-   const lock=lockMap.get(String(session.id));
-   // Tampilkan batch yang mempunyai transaksi atau status Archive.
-   if(!rows.length&&!lock?.locked)continue;
-   const total=rows.reduce((a,r)=>a+Number(r.weight_kg||0),0);
-   const picNames=[...new Set(rows.map(r=>(r.pic_name||'').trim()).filter(Boolean))];
-   const picLabel=picNames.join(', ')||session.pic_name||'PIC belum tercatat (data lama)';
-   const status=lock?.locked?'SENT / LOCKED':'OPEN / BELUM DIKIRIM';
-   const recordHtml=rows.length?`<div style="margin-top:12px">${rows.map((r,i)=>`<div class="record"><span>${i+1}. ${esc(r.part_models?.model_code||'Model')} • ${esc(r.qr_code)}<br><small>PIC: ${esc(r.pic_name||session.pic_name||'-')}</small></span><b>${fmtKg(r.weight_kg)} KG</b></div>`).join('')}</div>`:'<p class="bad">Tidak ada transaksi tersimpan pada batch ini. Kemungkinan data pernah terhapus, tetapi status Archive masih tertinggal.</p>';
-   html.push(`<div class="modelbox"><h3>${esc(session.work_date)} • ${esc(session.session_code)} • Batch #${session.batch_no||1}</h3><p>PIC: ${esc(picLabel)}</p><b>${rows.length} PALLET • ${fmtKg(total)} KG</b>${recordHtml}<p class="muted">${lock?.locked?'Dikirim: '+(lock.confirmed_at?new Date(lock.confirmed_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}):'-'):'Belum dikirim ke WhatsApp'}</p><div class="archive-status-actions"><span class="pill">${status}</span>${!lock?.locked&&appRole==='admin'?`<button class="danger" onclick="executeDeliveryCleanup(['${session.id}'])">DELETE</button>`:''}</div>${lock?.locked&&appRole==='admin'?`<button style="width:100%;margin-top:10px" onclick="adminUnlockFromArchive('${session.id}')">BUKA KUNCI</button>`:''}</div>`);
+  if(se)throw new Error(se.message);if(le)throw new Error(le.message);
+  const lm=new Map((locks||[]).map(x=>[String(x.session_id),x])),cards=[];
+  for(const s of sessions||[]){
+   const rs=cachedDelivery.filter(r=>String(r.session_id)===String(s.id)),lock=lm.get(String(s.id));
+   if(!rs.length&&!lock?.locked)continue;
+   const total=rs.reduce((a,r)=>a+Number(r.weight_kg||0),0);
+   const pic=[...new Set(rs.map(r=>(r.pic_name||'').trim()).filter(Boolean))].join(', ')||s.pic_name||'-';
+   const details=rs.map((r,i)=>`<div style="display:grid;grid-template-columns:34px 1fr 95px;gap:5px;padding:10px;border:1px solid #d7e0e8;${i?'border-top:0':''};align-items:center"><span>${i+1}</span><span><b>${esc(r.part_models?.model_code||'Model')}</b><br><small>${esc(r.qr_code||'-')}</small></span><b style="text-align:right">${fmtKg(r.weight_kg)} KG</b></div>`).join('');
+   cards.push(`<div class="modelbox" style="border:1px solid #d5e0eb;border-radius:16px;padding:14px;margin:12px 0"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b style="background:#dcecff;color:#123b70;padding:7px 12px;border-radius:9px">DELIVERY</b><b style="color:${lock?.locked?'#16834a':'#855d00'}">${lock?.locked?'TERKIRIM WA':'OPEN / BELUM DIKIRIM'}</b></div>
+   <h3>${esc(s.work_date)} • ${esc(s.session_code)} • Batch #${s.batch_no||1}</h3><p>PIC: <b>${esc(pic)}</b></p><div style="background:#e1efff;padding:12px;border-radius:10px;font-size:18px;font-weight:900;color:#123b70">${rs.length} PALLET • ${fmtKg(total)} KG</div>
+   <div style="margin-top:12px"><div style="display:grid;grid-template-columns:34px 1fr 95px;background:#e1efff;font-weight:800;padding:10px;border:1px solid #c8d8e8"><span>No</span><span>Model / Barcode</span><span style="text-align:right">Berat</span></div>${details}</div>
+   <p class="muted">${lock?.locked?'Waktu kirim WA: '+(lock.confirmed_at?new Date(lock.confirmed_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}):'-'):'Belum dikirim ke WhatsApp'}</p>
+   ${!lock?.locked&&appRole==='admin'?`<button class="danger" onclick="executeDeliveryCleanup(['${s.id}'])">DELETE</button>`:''}
+   ${lock?.locked&&appRole==='admin'?`<button style="width:100%;margin-top:10px" onclick="adminUnlockFromArchive('${s.id}')">BUKA KUNCI</button>`:''}</div>`);
   }
-  box.innerHTML=html.join('')||'<p class="muted">Belum ada riwayat Delivery yang memiliki transaksi.</p>';
- }catch(err){
-  console.error('loadArchive error:',err);
-  box.innerHTML='<p class="bad">Gagal memuat arsip: '+esc(err?.message||String(err))+'</p><button type="button" onclick="loadArchive()">COBA LAGI</button>';
- }
+  box.innerHTML=cards.join('')||'<p class="muted">Belum ada riwayat Delivery.</p>';
+ }catch(e){box.innerHTML='<p class="bad">Gagal memuat arsip Delivery: '+esc(e.message||e)+'</p><button onclick="loadArchive()">COBA LAGI</button>';}
+}
+async function loadStockArchive(){
+ const box=$('archiveStockList');if(!box)return;box.textContent='Memuat arsip Stock Taking...';
+ try{
+  const groups=new Map();
+  (cachedStock||[]).forEach(r=>{const k=String(r.period_id||'tanpa-periode');if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);});
+  const cards=[];
+  for(const [k,rs] of groups){
+   const first=rs[0],ws=first.stock_taking_periods?.work_sessions||{};
+   const date=first.sto_date||ws.work_date||'-',shift=first.sto_shift||ws.session_code||'-';
+   const total=rs.reduce((a,r)=>a+Number(r.weight_kg||0),0);
+   const details=rs.map((r,i)=>`<div style="display:grid;grid-template-columns:34px 1fr 95px;gap:5px;padding:10px;border:1px solid #d7e0e8;${i?'border-top:0':''};align-items:center"><span>${i+1}</span><span><b>${esc(r.part_models?.model_code||'Model')}</b><br><small>${esc(r.qr_code||'-')}</small></span><b style="text-align:right">${fmtKg(r.weight_kg)} KG</b></div>`).join('');
+   cards.push(`<div class="modelbox" style="border:1px solid #c8e8d0;border-radius:16px;padding:14px;margin:12px 0"><b style="background:#dcfce7;color:#166534;padding:7px 12px;border-radius:9px">STOCK TAKING</b><span style="float:right;color:#166534;font-weight:800">DATA STO</span>
+   <h3>${esc(date)} • ${esc(shift)}</h3><div style="background:#e4f8e9;padding:12px;border-radius:10px;font-size:18px;font-weight:900;color:#166534">${rs.length} PALLET • ${fmtKg(total)} KG</div>
+   <div style="margin-top:12px"><div style="display:grid;grid-template-columns:34px 1fr 95px;background:#e4f8e9;color:#14532d;font-weight:800;padding:10px;border:1px solid #c8e8d0"><span>No</span><span>Model / Barcode</span><span style="text-align:right">Berat</span></div>${details}</div></div>`);
+  }
+  box.innerHTML=cards.join('')||'<p class="muted">Belum ada riwayat Stock Taking.</p>';
+ }catch(e){box.innerHTML='<p class="bad">Gagal memuat arsip Stock Taking: '+esc(e.message||e)+'</p>';}
 }
 async function adminUnlockFromArchive(sessionId){
  if(appRole!=='admin')return;
