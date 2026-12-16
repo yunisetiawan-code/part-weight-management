@@ -461,6 +461,26 @@ body.scanner-active #reader{
 }
 </style>
 
+
+<style>
+#stockReconCard .recon-model{margin:12px 0;border:1px solid #cbd8e7;border-radius:15px;overflow:hidden}
+#stockReconCard .recon-model>summary{background:#dcecff;color:#17365f;padding:14px;font-size:17px}
+#stockReconCard .recon-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#stockReconCard .recon-kpi{padding:10px 5px;border-radius:11px;text-align:center}
+#stockReconCard .recon-kpi small{display:block;font-size:11px;font-weight:800}
+#stockReconCard .recon-kpi b{display:block;font-size:13px;overflow-wrap:anywhere}
+#stockReconCard .recon-baan-entry{margin-top:12px;padding:12px;background:#f3f8fd;border-radius:12px}
+#stockReconCard .recon-baan-row{display:flex;gap:8px;align-items:center}
+#stockReconCard .recon-baan-row input{min-width:0;flex:1}
+#stockReconCard .recon-baan-row button{white-space:nowrap}
+#stockReconCard .recon-table-wrap{overflow-x:auto}
+#stockReconCard .recon-table{width:100%;min-width:0}
+@media(max-width:390px){
+ #stockReconCard .recon-baan-row{flex-direction:column;align-items:stretch}
+ #stockReconCard .recon-baan-row button{width:100%}
+}
+</style>
+
 </head>
 <body>
 <div id="appTopBar" class="app-topbar hidden"><div id="todayTop"></div><div class="topbar-right"><span class="pill" id="roleBadge">USER</span><button class="secondary smallbtn" onclick="logout()">Keluar</button></div></div>
@@ -504,7 +524,7 @@ body.scanner-active #reader{
 <div id="cleanPreview"></div></div></div>
 <div id="stock" class="panel hidden">
 <div class="card" id="stockInputCard"><div class="topline"><h2 style="margin:0">Entry Stock Taking</h2><span class="pill" style="background:#fff0b8;color:#17365f">MODE: STOCK TAKING</span></div>
-<div class="row"><div><label>Tanggal STO</label><input id="sDate" type="date" onchange="renderStockHistory()"></div><div><label>Shift</label><select id="sSession" onchange="renderStockHistory()"><option>Shift 1</option><option>Shift 2</option><option>Shift 3</option></select></div></div>
+<div class="row"><div><label>Tanggal STO</label><input id="sDate" type="date" onchange="refreshStockDisplay()"></div><div><label>Shift</label><select id="sSession" onchange="refreshStockDisplay()"><option>Shift 1</option><option>Shift 2</option><option>Shift 3</option></select></div></div>
 <label>Model Part</label><select id="sModel"></select><label>Berat aktual (KG)</label><input id="sWeight" type="number" step="0.001" min="0.001" placeholder="Masukkan berat aktual"><label>Unique QR Code</label><div class="row"><input id="sQr" placeholder="Scan / ketik kode QR"><button class="secondary" onclick="scan('sQr')">Scan QR</button></div><button id="saveStockBtn" class="stock-save-btn" style="width:100%;margin-top:14px" onclick="saveStock()">SAVE STOCK TAKING</button></div>
 <div class="card" id="stockHistoryCard"><div class="topline"><div><h2 style="margin:0">Riwayat Transaksi Stock Taking</h2><p class="muted" style="margin:4px 0 0">Hanya data Stock Taking sesuai tanggal dan shift yang dipilih.</p></div><button class="secondary smallbtn" onclick="refreshStockDisplay()">REFRESH</button></div><div class="stock-history-toolbar">
  <label class="stock-select-all"><input type="checkbox" id="stockSelectAll" onchange="toggleAllStockRows(this.checked)"> Pilih semua</label>
@@ -513,6 +533,16 @@ body.scanner-active #reader{
  <button class="batch-wa" onclick="shareStockTakingWhatsApp()">WHATSAPP</button>
 </div>
 <div id="stockHistoryDisplay"></div></div>
+<div class="card" id="stockReconCard">
+ <div class="topline">
+  <div><h2 style="margin:0">Reconciliation Stock Taking</h2>
+   <p class="muted" style="margin:4px 0 0">Masukkan saldo BAAN untuk setiap model sebelum submit laporan.</p>
+  </div>
+  <button class="secondary smallbtn" onclick="renderRecon()">REFRESH</button>
+ </div>
+ <div id="recon"></div>
+ <button class="batch-wa" style="width:100%;margin-top:14px;padding:15px;font-size:15px" onclick="submitStockTakingWhatsApp()">SUBMIT STOCK TAKING / WHATSAPP</button>
+</div>
 </div>
 <div id="master" class="panel hidden"><div class="card"><div class="topline"><h2 style="margin:0">Pengaturan Master Data</h2><button class="secondary smallbtn" onclick="showTab('delivery')">KEMBALI</button></div><p class="muted">Halaman khusus Admin. Pengaturan PIC dan Model terpisah dari halaman Entry Data.</p><div class="subtabs"><button class="active" data-master="pic" onclick="showMasterPage('pic')">Master PIC</button><button data-master="model" onclick="showMasterPage('model')">Master Model</button><button data-master="users" onclick="showMasterPage('users')">Pengguna</button><button data-master="whatsapp" onclick="showMasterPage('whatsapp')">WhatsApp</button></div></div><div id="masterPicPage" class="master-page"><div class="card"><h2>Master PIC Delivery</h2><p class="muted">Tambahkan nama PIC satu kali. Operator memilih nama yang tersedia saat Entry Data.</p><label>Nama PIC</label><input id="newPic" placeholder="Contoh: Budi Santoso"><button style="width:100%;margin-top:12px" onclick="addPic()">Tambah PIC</button><div id="picMsg"></div><div id="picList"></div></div></div><div id="masterModelPage" class="master-page hidden"><div class="card"><h2>Master Part Model</h2><label>Kode model baru</label><input id="newModel" placeholder="Contoh: AC6XY"><label>Nama model (opsional)</label><input id="newName" placeholder="Nama model"><button style="width:100%;margin-top:12px" onclick="addModel()">Tambah Model</button><div id="mMsg"></div><div id="modelList"></div></div></div><div id="masterUsersPage" class="master-page hidden"><div class="card"><h2>Manajemen Pengguna</h2><p class="muted">Buat akun terlebih dahulu melalui Supabase Authentication → Users. Setelah itu masukkan email pengguna di sini untuk menentukan role.</p><label>Email pengguna</label><input id="roleEmail" type="email" placeholder="operator@perusahaan.com"><label>Role</label><select id="roleValue"><option value="user">USER / OPERATOR</option><option value="admin">ADMIN</option></select><button style="width:100%;margin-top:12px" onclick="setUserRole()">Simpan Role Pengguna</button><div id="roleMsg"></div><div id="roleList"></div></div></div></div><div id="masterWhatsappPage" class="master-page hidden"><div class="card"><h2>Pengaturan WhatsApp Customer</h2><p class="muted">Admin mengatur nama grup dan link undangan satu kali. Anggota menggunakan tombol Push untuk menyiapkan laporan dan memilih grup di WhatsApp.</p><label>Nama grup WhatsApp</label><input id="waGroupName" placeholder="Contoh: Delivery Customer KYB"><label>Link undangan grup WhatsApp (opsional)</label><input id="waGroupLink" type="url" placeholder="https://chat.whatsapp.com/..."><button style="width:100%;margin-top:12px" onclick="saveWhatsAppSettings()">Simpan Pengaturan WhatsApp</button><div id="waSettingsMsg"></div><p class="muted">Catatan: WhatsApp tidak mengizinkan aplikasi web memilih grup tertentu secara otomatis. Saat Push, WhatsApp membuka pilihan berbagi; PIC memilih grup yang sudah ditetapkan. Link grup dapat dibuka melalui tombol di bawah.</p><button class="secondary" style="width:100%" onclick="openConfiguredWhatsAppGroup()">BUKA LINK GRUP</button></div></div>
 <div class="card" id="recentHistoryCard"><h2>Riwayat transaksi terbaru</h2><div id="history" class="muted">Belum ada data.</div><button class="secondary" style="width:100%;margin-top:12px" onclick="exportCsv()">Export CSV / Excel</button></div>
@@ -1097,6 +1127,7 @@ async function refreshStockDisplay(){
  cachedStock=data||[];
  renderStockHistory();
  renderStockDashboard();
+ if($('recon'))await renderRecon();
  if($('dashboardModeTitle')?.textContent==='DASHBOARD STOCK TAKING')renderStockDashboard();
 }
 async function refresh(){let {data:d,error:de}=await sb.from('delivery_records').select('*,part_models(model_code),work_sessions(id,work_date,session_code,pic_name,batch_no)').order('created_at',{ascending:false}).limit(1000);if(de){console.error(de);return}cachedDelivery=d||[];render();if(!$('delivery')?.classList.contains('hidden'))await loadTodayBatchOverview();if(!$('stock')?.classList.contains('hidden'))await refreshStockDisplay()}
@@ -1520,6 +1551,68 @@ async function renderRecon(){
   }).join('');
   $('recon').innerHTML=rows||'<p class="muted">Belum ada Master Model.</p>';
  }catch(e){$('recon').textContent=e.message||'Gagal memuat reconciliation.'}
+}
+
+async function submitStockTakingWhatsApp(){
+ try{
+  const date=$('sDate')?.value||localDateKey();
+  const shift=$('sSession')?.value||'';
+  const rows=getVisibleStockRows();
+  if(!rows.length)throw Error('Belum ada data Stock Taking untuk tanggal dan shift yang dipilih.');
+  const sid=await getSession(date,shift);
+  const {data:period,error:periodError}=await sb.from('stock_taking_periods')
+   .select('id').eq('session_id',sid).maybeSingle();
+  if(periodError)throw periodError;
+  if(!period)throw Error('Periode Stock Taking belum tersedia.');
+  const {data:balances,error:balanceError}=await sb.from('stock_baan_balances')
+   .select('*').eq('period_id',period.id);
+  if(balanceError)throw balanceError;
+
+  const groups=new Map();
+  rows.forEach(r=>{
+   const model=models.find(m=>String(m.id)===String(r.model_id));
+   const code=r.part_models?.model_code||model?.model_code||'Model tidak diketahui';
+   if(!groups.has(String(r.model_id)))groups.set(String(r.model_id),{id:String(r.model_id),code,rows:[]});
+   groups.get(String(r.model_id)).rows.push(r);
+  });
+  const summaries=[...groups.values()].map(g=>{
+   const actual=g.rows.reduce((s,r)=>s+Number(r.weight_kg||0),0);
+   const baan=(balances||[]).find(b=>String(b.model_id)===g.id);
+   return {...g,actual,baan:baan?Number(baan.baan_weight_kg):null,variance:baan?actual-Number(baan.baan_weight_kg):null};
+  });
+  const missing=summaries.filter(x=>x.baan===null);
+  if(missing.length){
+   await renderRecon();
+   throw Error('Saldo BAAN belum diisi untuk model: '+missing.map(x=>x.code).join(', ')+'. Lengkapi BAAN terlebih dahulu sebelum submit.');
+  }
+  const dateLabel=new Date(date+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'});
+  const lines=[
+   'PT KAYABA INDONESIA',
+   'STOCK TAKING REPORT',
+   'Tanggal STO : '+dateLabel,
+   'Shift : '+shift,
+   'Waktu Submit : '+new Date().toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false})+' WIB',
+   '',
+   'RECONCILIATION ACTUAL vs BAAN'
+  ];
+  summaries.forEach((g,idx)=>{
+   lines.push('',(idx+1)+'. MODEL : '+g.code);
+   lines.push('TOTAL ACTUAL : '+fmtKg(g.actual)+' KG');
+   lines.push('STOK BAAN : '+fmtKg(g.baan)+' KG');
+   lines.push('SELISIH : '+(g.variance>0?'+':'')+fmtKg(g.variance)+' KG');
+   lines.push('DETAIL STOCK TAKING:');
+   g.rows.forEach((r,i)=>{
+    const time=r.created_at?new Date(r.created_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}):'-';
+    lines.push((i+1)+'. '+time+' | '+(r.qr_code||'-')+' | '+fmtKg(r.weight_kg)+' KG');
+   });
+  });
+  lines.push('','APPROVE DIGITAL','LOGISTICS & WAREHOUSE - CKD INGOT');
+  const message=lines.join('\n');
+  if(navigator.share)await navigator.share({title:'Stock Taking Report',text:message});
+  else window.open('https://wa.me/?text='+encodeURIComponent(message),'_blank');
+ }catch(e){
+  if(e?.name!=='AbortError')showMessagePopup(e.message||'Gagal submit laporan Stock Taking.',true);
+ }
 }
 async function saveBaan(pid,mid){if(appRole!=='admin'){alert('Hanya Admin yang dapat mengubah saldo BAAN.');return}let v=Number($('baan_'+mid).value);if(!Number.isFinite(v)||v<0){alert('Isi saldo BAAN yang valid');return}let {error}=await sb.from('stock_baan_balances').upsert({period_id:pid,model_id:mid,baan_weight_kg:v,updated_by:user.id},{onConflict:'period_id,model_id'});if(error){alert(error.message);return}await refresh()}
 function exportCsv(){let lines=[['Module','Date','Shift','PIC','Model','Unique QR','Weight KG']];cachedDelivery.forEach(r=>lines.push(['Delivery',r.work_sessions?.work_date,r.work_sessions?.session_code,r.pic_name,r.part_models?.model_code,r.qr_code,r.weight_kg]));cachedStock.forEach(r=>lines.push(['Stock Taking',r.stock_taking_periods?.work_sessions?.work_date,r.stock_taking_periods?.work_sessions?.session_code,'',r.part_models?.model_code,r.qr_code,r.weight_kg]));let csv=lines.map(a=>a.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');let blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='part-weight-report.csv';a.click();URL.revokeObjectURL(a.href)}
