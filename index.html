@@ -45,6 +45,15 @@ header .pill{display:none!important}
 .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:8px 0 11px}
 .tabs button{padding:9px 5px;font-size:12px;line-height:1.15;border-radius:9px;min-height:42px;white-space:normal}
 @media(max-width:360px){.tabs{gap:5px}.tabs button{font-size:11px;padding:8px 3px}}
+
+.model-weight-row{display:grid;grid-template-columns:1fr 1fr;gap:9px;align-items:end}
+.model-weight-row label{margin-top:10px}
+.model-weight-row select,.model-weight-row input{min-width:0;padding:11px 9px;font-size:15px}
+#saveDeliveryBtn{position:fixed!important;right:14px;bottom:82px;width:auto!important;min-width:150px;max-width:58vw;padding:12px 16px!important;font-size:13px!important;border-radius:14px;z-index:1200;box-shadow:0 5px 18px rgba(20,45,70,.25)}
+#cancelEditBtn{margin-bottom:64px}
+#dMsg .save-ok-notice{display:flex;align-items:center;justify-content:space-between;gap:10px;border-radius:12px;padding:12px;background:#eaf8ef;color:#176b3b;font-weight:700;font-size:13px}
+#dMsg .save-ok-notice button{padding:8px 18px;min-width:66px;background:#176b3b;color:#fff;border:0;border-radius:9px;font-weight:700}
+@media(max-width:360px){.model-weight-row{gap:6px}.model-weight-row select,.model-weight-row input{font-size:14px;padding:10px 7px}#saveDeliveryBtn{right:10px;min-width:130px;padding:11px 12px!important}}
 </style></head>
 <body>
 <div id="appTopBar" class="app-topbar hidden"><div id="todayTop"></div><div class="topbar-right"><span class="pill" id="roleBadge">USER</span><button class="secondary smallbtn" onclick="logout()">Keluar</button></div></div>
@@ -66,8 +75,7 @@ header .pill{display:none!important}
 <p class="muted">Pilih tanggal, shift, dan PIC. Setelah SAVE, hasil input terbaru akan ditampilkan.</p><div id="dMsg" aria-live="polite"></div>
 <label>Tanggal Delivery</label><input id="dDate" type="date" onchange="renderDeliveryCurrent()">
 <div class="row compact-pic-shift"><div><label>Shift</label><select id="dSession" onchange="renderDeliveryCurrent()"><option value="Session 1">Shift 1</option><option value="Session 2">Shift 2</option><option value="Session 3">Shift 3</option></select></div><div><label>PIC Delivery</label><select id="dPic" onchange="renderDeliveryCurrent()"><option value="">Pilih PIC</option></select></div></div>
-<label>Model / Part</label><select id="dModel"></select>
-<label>Berat label (KG)</label><input id="dWeight" type="number" inputmode="decimal" step="0.001" min="0.001" placeholder="Contoh: 25.500">
+<div class="row model-weight-row"><div><label>Model</label><select id="dModel"></select></div><div><label>Berat (KG)</label><input id="dWeight" type="number" inputmode="decimal" step="0.001" min="0.001" placeholder="25.500"></div></div>
 <label>Barcode / Unique QR Code</label><div class="row"><input id="dQr" placeholder="Scan atau ketik barcode"><button class="secondary" onclick="scan('dQr')">Scan</button></div>
 <div id="reader" class="hidden"></div><input type="hidden" id="dEditId"><button id="saveDeliveryBtn" style="width:100%;margin-top:14px" onclick="saveDelivery()">SAVE PART DELIVERY</button><button id="cancelEditBtn" class="secondary hidden" style="width:100%;margin-top:8px" onclick="cancelDeliveryEdit()">BATAL EDIT</button></div>
 <div class="card"><h2>Progress Batch Delivery</h2><div id="deliveryCurrent"><p class="muted">Pilih tanggal dan shift untuk melihat data.</p></div><div id="waPushPanel" style="margin-top:14px"></div></div>
@@ -95,6 +103,16 @@ let currentBatchLocked=false,currentBatchSessionId=null,pendingNewBatchNo=null;
 const $=id=>document.getElementById(id);
 const iso=()=>new Date().toISOString().slice(0,10);
 function msg(id,t,err=false){$(id).innerHTML='<div class="notice '+(err?'err':'good')+'">'+esc(t)+'</div>'}
+function showDeliverySavedOk(){
+ $('dMsg').innerHTML='<div class="save-ok-notice"><span>Data berhasil disimpan.</span><button type="button" onclick="ackDeliverySaved()">OK</button></div>';
+ $('dMsg').scrollIntoView({behavior:'smooth',block:'center'});
+}
+function ackDeliverySaved(){
+ $('dMsg').innerHTML='';
+ $('deliveryInputCard').scrollIntoView({behavior:'smooth',block:'start'});
+ setTimeout(()=>$('dWeight').focus({preventScroll:true}),250);
+}
+
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function connect(){const u=$('url').value.trim(),k=$('key').value.trim();if(!u||!k){msg('configMsg','Project URL dan key wajib diisi.',true);return}try{sb=supabase.createClient(u,k);localStorage.setItem('pw_url',u);localStorage.setItem('pw_key',k);$('config').classList.add('hidden');$('login').classList.remove('hidden')}catch(e){msg('configMsg',e.message,true)}}
 async function login(){const {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error){msg('loginMsg',error.message,true);return}user=data.user;await startApp()}
@@ -197,6 +215,19 @@ async function startNewDeliveryBatch(){
  $('dDate').value=date;$('dSession').value=shift;$('dPic').value=pic;
  $('deliveryInputCard').scrollIntoView({behavior:'smooth',block:'start'});
 }
+
+function positionSaveButtonForKeyboard(){
+ const btn=$('saveDeliveryBtn');if(!btn)return;
+ if(window.visualViewport){
+  const overlap=Math.max(0,window.innerHeight-window.visualViewport.height-window.visualViewport.offsetTop);
+  btn.style.bottom=(Math.max(82,overlap+14))+'px';
+ }
+}
+if(window.visualViewport){
+ window.visualViewport.addEventListener('resize',positionSaveButtonForKeyboard);
+ window.visualViewport.addEventListener('scroll',positionSaveButtonForKeyboard);
+}
+window.addEventListener('resize',positionSaveButtonForKeyboard);
 async function saveDelivery(){
  const btn=$('saveDeliveryBtn');
  try{
@@ -222,7 +253,7 @@ async function saveDelivery(){
   if(result.error){if(result.error.code==='23505')throw Error('Barcode ini sudah pernah digunakan. Periksa barcode sebelum melanjutkan.');throw result.error;}
   const wasEdit=!!editId;if(!wasEdit)pendingNewBatchNo=null;cancelDeliveryEdit();
   if(!wasEdit){$('dWeight').value='';$('dQr').value='';}
-  msg('dMsg',wasEdit?'Perubahan delivery berhasil disimpan.':'✓ DATA BERHASIL TERSIMPAN • '+q+' • '+w.toFixed(3)+' KG');
+  if(wasEdit){msg('dMsg','Perubahan delivery berhasil disimpan.');}else{showDeliverySavedOk();}
   $('dMsg').className='input-live-status';
   if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
   await refresh();
