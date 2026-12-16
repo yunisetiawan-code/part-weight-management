@@ -61,7 +61,7 @@
 <div class="card"><h2>Rekap Delivery per Model</h2><div id="deliverySummary"></div></div></div>
 <div id="archive" class="panel hidden">
 <div class="card"><h2>Archive Delivery</h2><p class="muted">Daftar batch Delivery yang sudah dikonfirmasi terkirim ke WhatsApp.</p><div id="archiveList">Memuat arsip...</div></div>
-<div class="card hidden" id="archiveCleanCard"><h2>Data Cleansing / Hapus Riwayat</h2><p class="muted">Khusus Admin. Pilih tanggal, shift, PIC, dan nomor batch. Riwayat OPEN maupun ARCHIVE dapat dihapus permanen.</p>
+<div class="card hidden" id="archiveCleanCard"><h2>Data Cleansing / Hapus Riwayat</h2><p class="muted">Khusus Admin. Data hari ini langsung ditampilkan dengan filter Semua Shift, Semua PIC, dan Semua Batch. Ubah filter bila ingin mencari tanggal atau batch lain. Riwayat OPEN maupun ARCHIVE dapat dihapus permanen.</p>
 <label>Tanggal</label><input type="date" id="cleanDate">
 <label>Shift</label><select id="cleanShift"><option value="">Semua shift</option><option>Session 1</option><option>Session 2</option><option>Session 3</option></select>
 <label>PIC</label><select id="cleanPic"><option value="">Semua PIC</option></select>
@@ -100,7 +100,7 @@ async function startApp(){
  await loadModels();
  await loadWhatsAppSettings();await loadPics();if(isAdmin)await loadRoles();await refresh();
 }
-async function showTab(t){if(t==='master'&&appRole!=='admin'){alert('Menu Master Data hanya dapat diakses Admin.');return}document.querySelectorAll('.panel').forEach(x=>x.classList.add('hidden'));$(t).classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===t));if(t==='delivery'){await loadPics();await renderDeliveryCurrent();}if(t==='master')showMasterPage('pic');if(t==='archive'){loadArchive();if($('archiveCleanCard'))$('archiveCleanCard').classList.toggle('hidden',appRole!=='admin');loadCleanupFilters();}}
+async function showTab(t){if(t==='master'&&appRole!=='admin'){alert('Menu Master Data hanya dapat diakses Admin.');return}document.querySelectorAll('.panel').forEach(x=>x.classList.add('hidden'));$(t).classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===t));if(t==='delivery'){await loadPics();await renderDeliveryCurrent();}if(t==='master')showMasterPage('pic');if(t==='archive'){await refresh();await loadArchive();if($('archiveCleanCard'))$('archiveCleanCard').classList.toggle('hidden',appRole!=='admin');if(appRole==='admin'){await loadCleanupFilters();$('cleanDate').value=localDateKey();$('cleanShift').value='';$('cleanPic').value='';$('cleanBatch').value='';await previewDeliveryCleanup();}}}
 async function showMasterPage(t){if(appRole!=='admin')return;document.querySelectorAll('.master-page').forEach(x=>x.classList.add('hidden'));$('master'+t.charAt(0).toUpperCase()+t.slice(1)+'Page').classList.remove('hidden');document.querySelectorAll('[data-master]').forEach(x=>x.classList.toggle('active',x.dataset.master===t));if(t==='pic')await loadPics();}
 async function loadModels(){const {data,error}=await sb.from('part_models').select('*').eq('is_active',true).order('model_code');if(error){alert('Gagal membaca master model: '+error.message);return}models=data||[];['dModel','sModel'].forEach(id=>$(id).innerHTML=models.map(m=>`<option value="${m.id}">${esc(m.model_code)}</option>`).join(''));$('modelList').innerHTML=models.map(m=>`<div class="record"><span>${esc(m.model_code)} — ${esc(m.model_name||'')}</span><span class="pill">Aktif</span></div>`).join('')}
 
