@@ -502,6 +502,36 @@ body.scanner-active #reader{
 @media(max-width:390px){#stoBodReport .bod-filter{grid-template-columns:1fr 1fr}}
 </style>
 
+
+<style>
+#stoBodReport .bod-report-sheet{background:#fff;border:1.5px solid #173b67;border-radius:10px;padding:14px;margin-top:14px;color:#172b45}
+#stoBodReport .bod-report-head{background:#12345a;color:#fff;padding:16px;border-radius:7px;text-align:center}
+#stoBodReport .bod-report-head h2{font-size:20px;margin:0;font-weight:900}
+#stoBodReport .bod-report-head p{margin:5px 0 0;font-size:12px}
+#stoBodReport .bod-report-meta{display:grid;grid-template-columns:1fr 1fr;gap:8px;border:1px solid #b9c9da;padding:9px;margin:10px 0;font-size:12px}
+#stoBodReport .bod-report-models{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:10px 0}
+#stoBodReport .bod-report-model{border:1px solid #9eb5ce;border-radius:7px;padding:10px}
+#stoBodReport .bod-report-model h3{margin:0 0 8px;color:#12345a}
+#stoBodReport .bod-report-model .metric{display:flex;justify-content:space-between;gap:6px;padding:4px 0;border-bottom:1px solid #e2e8ef;font-size:12px}
+#stoBodReport .bod-report-section{background:#12345a;color:white;padding:7px 9px;margin:13px 0 7px;font-weight:900;border-radius:4px;font-size:13px}
+#stoBodReport .bod-report-table{width:100%;border-collapse:collapse;font-size:10px}
+#stoBodReport .bod-report-table th,#stoBodReport .bod-report-table td{border:1px solid #9eb0c2;padding:5px;text-align:center;white-space:normal}
+#stoBodReport .bod-report-table th{background:#e4effa;color:#173b67}
+#stoBodReport .bod-report-notes{min-height:52px;border:1px solid #b9c9da;padding:9px;font-size:12px;border-radius:5px}
+#stoBodReport .bod-signatures{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:18px}
+#stoBodReport .bod-signatures div{border:1px solid #aebdcb;text-align:center;padding:8px 4px;height:70px;font-size:11px}
+#stoBodReport .bod-print-actions{display:flex;gap:8px;margin-top:10px}
+#stoBodReport .bod-print-actions button{flex:1}
+@media(max-width:440px){#stoBodReport .bod-report-models{grid-template-columns:1fr}#stoBodReport .bod-report-meta{grid-template-columns:1fr}}
+@media print{
+ body *{visibility:hidden!important}
+ #stoBodReport .bod-report-sheet,#stoBodReport .bod-report-sheet *{visibility:visible!important}
+ #stoBodReport .bod-report-sheet{position:absolute;left:0;top:0;width:100%;border:0;margin:0;padding:8mm;box-sizing:border-box}
+ #stoBodReport .bod-print-actions,#stoBodReport .bod-filter,#stoBodReport .bod-actions,#stoBodReport .topline{display:none!important}
+ @page{size:A4 landscape;margin:8mm}
+}
+</style>
+
 </head>
 <body>
 <div id="appTopBar" class="app-topbar hidden"><div id="todayTop"></div><div class="topbar-right"><span class="pill" id="roleBadge">USER</span><button class="secondary smallbtn" onclick="logout()">Keluar</button></div></div>
@@ -1601,6 +1631,7 @@ async function loadStoBodReport(){
    g.variance=g.baan===null?null:g.actual-g.baan;
    g.status=g.baan===null?'BELUM INPUT':(Math.abs(g.variance)<0.001?'OK':'NG');
   });
+
   const modelIds=[...new Set(entries.map(x=>x.modelId))];
   const modelSummary=modelIds.map(id=>{
    const list=entries.filter(x=>x.modelId===id);
@@ -1613,38 +1644,56 @@ async function loadStoBodReport(){
   const ngCount=entries.filter(x=>x.status==='NG').length;
   const pendingCount=entries.filter(x=>x.status==='BELUM INPUT').length;
   const fmt=n=>fmtKg(n)+' KG';
-  const summaryHtml=modelSummary.map(m=>{
+  const modelCards=modelSummary.map(m=>{
    const g=m.latest;
-   const v=g.variance===null?'-':(g.variance>0?'+':'')+fmt(g.variance);
+   const variance=g.variance===null?'-':(g.variance>0?'+':'')+fmt(g.variance);
    const cls=g.status==='OK'?'bod-ok':g.status==='NG'?'bod-ng':'bod-pending';
-   return `<div class="bod-model"><h3>${esc(m.code)}</h3>
-    <div class="bod-summary">
-     <div class="bod-kpi"><small>ACTUAL TERAKHIR</small><b>${fmt(g.actual)}</b></div>
-     <div class="bod-kpi"><small>BAAN TERAKHIR</small><b>${g.baan===null?'BELUM INPUT':fmt(g.baan)}</b></div>
-     <div class="bod-kpi"><small>SELISIH TERAKHIR</small><b>${v}</b></div>
-     <div class="bod-kpi"><small>TANGGAL STO</small><b style="font-size:15px">${stoDateLabel(g.date)} • ${esc(g.shift)}</b></div>
-    </div>
-    <div class="${cls}">STATUS TERAKHIR: ${g.status}</div>
-    <small class="muted">${m.days} hari Stock Taking tercatat pada periode laporan.</small>
+   return `<div class="bod-report-model"><h3>MODEL: ${esc(m.code)}</h3>
+    <div class="metric"><span>Actual terakhir</span><b>${fmt(g.actual)}</b></div>
+    <div class="metric"><span>BAAN terakhir</span><b>${g.baan===null?'Belum diisi':fmt(g.baan)}</b></div>
+    <div class="metric"><span>Selisih</span><b>${variance}</b></div>
+    <div class="metric"><span>Tanggal / Shift</span><b>${stoDateLabel(g.date)} / ${esc(g.shift)}</b></div>
+    <div class="${cls}" style="margin-top:8px">${g.status}</div>
+    <small>${m.days} hari tercatat dalam periode.</small>
    </div>`;
   }).join('');
   const tableRows=entries.map(g=>{
    const cls=g.status==='OK'?'bod-ok':g.status==='NG'?'bod-ng':'bod-pending';
    return `<tr><td>${stoDateLabel(g.date)}</td><td>${esc(g.shift)}</td><td><b>${esc(g.modelCode)}</b></td><td>${fmt(g.actual)}</td><td>${g.baan===null?'-':fmt(g.baan)}</td><td class="${cls}">${g.variance===null?'-':(g.variance>0?'+':'')+fmt(g.variance)}</td><td class="${cls}">${g.status}</td></tr>`;
   }).join('');
+  const latestFindings=modelSummary.map(m=>{
+   const g=m.latest;
+   return `${m.code}: ${g.status}${g.variance===null?' (BAAN belum diinput)':` (selisih ${(g.variance>0?'+':'')+fmt(g.variance)})`}`;
+  });
+  const followup=modelSummary.filter(m=>m.latest.status!=='OK').map(m=>`${m.code}: lakukan pengecekan ulang hasil scan, transaksi penerimaan/pengeluaran, dan lokasi penyimpanan.`);
   out.innerHTML=`
-   <div class="bod-summary">
-    <div class="bod-kpi"><small>HARI STO</small><b>${dateCount}</b></div>
-    <div class="bod-kpi"><small>SESI / SHIFT</small><b>${sessionCount}</b></div>
-    <div class="bod-kpi"><small>STATUS OK</small><b class="ok">${okCount}</b></div>
-    <div class="bod-kpi"><small>NG / BAAN BELUM INPUT</small><b class="bad">${ngCount} / ${pendingCount}</b></div>
+   <div class="bod-report-sheet" id="stoBodPrintable">
+    <div class="bod-report-head"><h2>STOCK TAKING REPORT</h2><p>PART WEIGHT MANAGEMENT CKD-RM 2026 | PT KAYABA INDONESIA</p><p>LOGISTICS & WAREHOUSE</p></div>
+    <div class="bod-report-meta">
+     <div><b>Periode:</b> ${stoDateLabel(from)} – ${stoDateLabel(to)}</div>
+     <div><b>Frekuensi:</b> Stock Taking Harian</div>
+     <div><b>Scope:</b> CKD-RM (${modelSummary.map(m=>esc(m.code)).join(' & ')})</div>
+     <div><b>Jumlah hari STO:</b> ${dateCount} | <b>Sesi/shift:</b> ${sessionCount}</div>
+    </div>
+    <div class="bod-report-section">SUMMARY PER MODEL – POSISI TERAKHIR</div>
+    <div class="bod-report-models">${modelCards}</div>
+    <div class="bod-report-section">STATUS LAPORAN PERIODE</div>
+    <div class="bod-report-meta">
+     <div><b>Baris status OK:</b> ${okCount}</div>
+     <div><b>Baris status NG:</b> ${ngCount}</div>
+     <div><b>BAAN belum diinput:</b> ${pendingCount}</div>
+     <div><b>Model yang dilaporkan:</b> ${modelSummary.length}</div>
+    </div>
+    <div class="bod-report-section">DETAIL STOCK TAKING HARIAN – ACTUAL vs BAAN</div>
+    <table class="bod-report-table"><thead><tr><th>Tanggal</th><th>Shift</th><th>Model</th><th>Actual (KG)</th><th>BAAN (KG)</th><th>Selisih (KG)</th><th>Status</th></tr></thead><tbody>${tableRows}</tbody></table>
+    <div class="bod-report-section">KESIMPULAN</div>
+    <div class="bod-report-notes">${latestFindings.map(x=>'• '+esc(x)).join('<br>')}</div>
+    <div class="bod-report-section">CATATAN / TINDAK LANJUT</div>
+    <div class="bod-report-notes">${followup.length?followup.map(x=>'• '+esc(x)).join('<br>'):'• Tidak ada tindak lanjut selisih pada posisi terakhir model yang dilaporkan.'}<br><br>Catatan tambahan: ____________________________________________________</div>
+    <div class="bod-signatures"><div>Prepared by,<br><br><br>Warehouse</div><div>Checked by,<br><br><br>Supervisor Logistics</div><div>Approved by,<br><br><br>BOD</div></div>
    </div>
-   <h3 style="margin:16px 0 8px">SUMMARY PER MODEL – POSISI TERAKHIR</h3>
-   ${summaryHtml}
-   <h3 style="margin:18px 0 8px">DETAIL HARIAN ACTUAL vs BAAN</h3>
-   <p class="muted">Setiap baris adalah satu tanggal, shift, dan model. Saldo BAAN tidak dijumlahkan antarhari karena merupakan saldo pembanding pada sesi tersebut.</p>
-   <div class="bod-table-wrap"><table><thead><tr><th>Tanggal</th><th>Shift</th><th>Model</th><th>Actual</th><th>BAAN</th><th>Selisih</th><th>Status</th></tr></thead><tbody>${tableRows}</tbody></table></div>
-   <div class="bod-actions"><button class="secondary" onclick="exportStoBodCsv()">EXPORT EXCEL / CSV</button><button onclick="shareStoBodReport()">REPORT WHATSAPP</button></div>`;
+   <div class="bod-print-actions"><button class="secondary" onclick="exportStoBodCsv()">EXPORT EXCEL / CSV</button><button onclick="window.print()">PRINT / SAVE PDF</button><button class="secondary" onclick="shareStoBodReport()">REPORT WHATSAPP</button></div>`;
+
   window._stoBodReport={from,to,entries};
  }catch(e){
   out.innerHTML='<div class="notice err">Gagal memuat laporan: '+esc(e.message||String(e))+'</div>';
