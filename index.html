@@ -1553,6 +1553,75 @@ async function renderRecon(){
  }catch(e){$('recon').textContent=e.message||'Gagal memuat reconciliation.'}
 }
 
+
+async function buildStockTakingReportImage({date,shift,dateLabel,submittedAt,summaries}){
+ const width=1080,pad=42,modelHeaderH=66,rowH=54;
+ const detailRows=summaries.reduce((n,g)=>n+g.rows.length,0);
+ const height=390+summaries.length*112+detailRows*rowH+summaries.length*55+110;
+ const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+ const ctx=canvas.getContext('2d');
+ const round=(x,y,w,h,r,fill,stroke)=>{ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.stroke();}};
+ const txt=(t,x,y,size=26,color='#102b50',weight='600',align='left')=>{ctx.fillStyle=color;ctx.font=weight+' '+size+'px Arial';ctx.textAlign=align;ctx.fillText(String(t),x,y);};
+ const kg=n=>fmtKg(n)+' KG';
+ ctx.fillStyle='#f3f7fb';ctx.fillRect(0,0,width,height);
+ // Header
+ ctx.fillStyle='#102b50';ctx.fillRect(0,0,width,170);
+ ctx.fillStyle='#f7c843';ctx.fillRect(0,164,width,7);
+ txt('PT KAYABA INDONESIA',pad,55,26,'#cfe5ff','700');
+ txt('STOCK TAKING REPORT',pad,112,48,'#ffffff','800');
+ txt('Part Weight Management  |  Logistics & Warehouse',pad,148,22,'#dcecff','500');
+ // Metadata
+ let y=205;
+ round(pad,y,width-pad*2,92,18,'#ffffff','#cbd8e7');
+ const meta=[['TANGGAL',dateLabel],['SHIFT',shift],['WAKTU SUBMIT',submittedAt],['SUBMITTED BY','LOGISTICS']];
+ const cell=(width-pad*2)/4;
+ meta.forEach((m,i)=>{const x=pad+i*cell;if(i) {ctx.strokeStyle='#d3deea';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y+16);ctx.lineTo(x,y+76);ctx.stroke();}txt(m[0],x+18,y+34,17,'#61748b','700');txt(m[1],x+18,y+68,23,'#123e70','800');});
+ y+=125;
+ txt('RECONCILIATION ACTUAL vs BAAN',pad,y,27,'#123e70','800');y+=20;
+ // Comparison table
+ const cols=[pad,pad+205,pad+405,pad+605,pad+805,width-pad];
+ const headers=['MODEL','TOTAL ACTUAL','STOK BAAN','SELISIH','STATUS'];
+ const headY=y+20;
+ round(pad,headY,width-pad*2,56,10,'#0b3974');
+ headers.forEach((v,i)=>txt(v,(cols[i]+cols[i+1])/2,headY+36,17,'#ffffff','800','center'));
+ y=headY+56;
+ summaries.forEach(g=>{
+  const status=Math.abs(g.variance)<0.001?'OK':'NG';
+  ctx.fillStyle='#ffffff';ctx.fillRect(pad,y,width-pad*2,58);
+  ctx.strokeStyle='#d3deea';ctx.lineWidth=1;ctx.strokeRect(pad,y,width-pad*2,58);
+  const vals=[g.code,fmtKg(g.actual),fmtKg(g.baan),(g.variance>0?'+':'')+fmtKg(g.variance),status];
+  vals.forEach((v,i)=>txt(v,(cols[i]+cols[i+1])/2,y+37,23,i===3&&status==='NG'?'#c62828':(i===4?(status==='OK'?'#16803c':'#c62828'):'#102b50'),'800','center'));
+  y+=58;
+ });
+ y+=36;txt('DETAIL STOCK TAKING',pad,y,28,'#123e70','800');y+=20;
+ summaries.forEach(g=>{
+  y+=18;round(pad,y,width-pad*2,modelHeaderH,12,'#dcecff','#b8d4f0');
+  txt('MODEL: '+g.code,pad+20,y+42,25,'#123e70','800');
+  txt(g.rows.length+' DATA',width-pad-20,y+42,20,'#123e70','700','right');
+  y+=modelHeaderH;
+  const hx=[pad,pad+95,pad+330,pad+720,width-pad];
+  round(pad,y,width-pad*2,42,0,'#edf4fc');
+  ['NO','WAKTU','KODE','BERAT (KG)'].forEach((v,i)=>txt(v,(hx[i]+hx[i+1])/2,y+28,17,'#23466f','800','center'));
+  y+=42;
+  g.rows.forEach((r,i)=>{
+   ctx.fillStyle=i%2?'#f8fbff':'#ffffff';ctx.fillRect(pad,y,width-pad*2,rowH);
+   ctx.strokeStyle='#dce5ef';ctx.strokeRect(pad,y,width-pad*2,rowH);
+   const time=r.created_at?new Date(r.created_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}):'-';
+   const vals=[i+1,time,r.qr_code||'-',fmtKg(r.weight_kg)];
+   vals.forEach((v,j)=>txt(v,(hx[j]+hx[j+1])/2,y+35,19,'#102b50','600','center'));
+   y+=rowH;
+  });
+  round(pad,y,width-pad*2,48,9,'#fff0bd');
+  txt('TOTAL BERAT '+g.code,pad+18,y+32,19,'#17365f','800');
+  txt(kg(g.actual),width-pad-18,y+32,23,'#17365f','900','right');
+  y+=65;
+ });
+ round(pad,y,width-pad*2,78,14,'#e4f6eb','#b9e4c8');
+ txt('✓  APPROVE DIGITAL',pad+22,y+34,25,'#13723b','800');
+ txt('Stock Taking Report  •  Logistics & Warehouse - CKD Ingot',pad+22,y+61,17,'#315c45','600');
+ return await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+}
+
 async function submitStockTakingWhatsApp(){
  try{
   const date=$('sDate')?.value||localDateKey();
@@ -1567,7 +1636,6 @@ async function submitStockTakingWhatsApp(){
   const {data:balances,error:balanceError}=await sb.from('stock_baan_balances')
    .select('*').eq('period_id',period.id);
   if(balanceError)throw balanceError;
-
   const groups=new Map();
   rows.forEach(r=>{
    const model=models.find(m=>String(m.id)===String(r.model_id));
@@ -1577,43 +1645,34 @@ async function submitStockTakingWhatsApp(){
   });
   const summaries=[...groups.values()].map(g=>{
    const actual=g.rows.reduce((s,r)=>s+Number(r.weight_kg||0),0);
-   const baan=(balances||[]).find(b=>String(b.model_id)===g.id);
-   return {...g,actual,baan:baan?Number(baan.baan_weight_kg):null,variance:baan?actual-Number(baan.baan_weight_kg):null};
+   const baanRow=(balances||[]).find(b=>String(b.model_id)===g.id);
+   const baan=baanRow?Number(baanRow.baan_weight_kg):null;
+   return {...g,actual,baan,variance:baan===null?null:actual-baan};
   });
   const missing=summaries.filter(x=>x.baan===null);
   if(missing.length){
    await renderRecon();
    throw Error('Saldo BAAN belum diisi untuk model: '+missing.map(x=>x.code).join(', ')+'. Lengkapi BAAN terlebih dahulu sebelum submit.');
   }
-  const dateLabel=new Date(date+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'});
-  const lines=[
-   'PT KAYABA INDONESIA',
-   'STOCK TAKING REPORT',
-   'Tanggal STO : '+dateLabel,
-   'Shift : '+shift,
-   'Waktu Submit : '+new Date().toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false})+' WIB',
-   '',
-   'RECONCILIATION ACTUAL vs BAAN'
-  ];
-  summaries.forEach((g,idx)=>{
-   lines.push('',(idx+1)+'. MODEL : '+g.code);
-   lines.push('TOTAL ACTUAL : '+fmtKg(g.actual)+' KG');
-   lines.push('STOK BAAN : '+fmtKg(g.baan)+' KG');
-   lines.push('SELISIH : '+(g.variance>0?'+':'')+fmtKg(g.variance)+' KG');
-   lines.push('DETAIL STOCK TAKING:');
-   g.rows.forEach((r,i)=>{
-    const time=r.created_at?new Date(r.created_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}):'-';
-    lines.push((i+1)+'. '+time+' | '+(r.qr_code||'-')+' | '+fmtKg(r.weight_kg)+' KG');
-   });
-  });
-  lines.push('','APPROVE DIGITAL','LOGISTICS & WAREHOUSE - CKD INGOT');
-  const message=lines.join('\n');
-  if(navigator.share)await navigator.share({title:'Stock Taking Report',text:message});
-  else window.open('https://wa.me/?text='+encodeURIComponent(message),'_blank');
+  const dateLabel=new Date(date+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'});
+  const submittedAt=new Date().toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false})+' WIB';
+  const blob=await buildStockTakingReportImage({date,shift,dateLabel,submittedAt,summaries});
+  if(!blob)throw Error('Gagal membuat gambar laporan.');
+  const file=new File([blob],'Stock-Taking-Report-'+date+'-Shift-'+shift.replace(/\s+/g,'-')+'.png',{type:'image/png'});
+  const shareText='PT KAYABA INDONESIA\\nSTOCK TAKING REPORT\\n'+dateLabel+' | '+shift+' | '+submittedAt+'\\nLaporan Stock Taking Actual vs BAAN terlampir.';
+  if(navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
+   await navigator.share({title:'Stock Taking Report',text:shareText,files:[file]});
+  }else{
+   const url=URL.createObjectURL(blob);
+   const a=document.createElement('a');a.href=url;a.download=file.name;a.click();
+   setTimeout(()=>URL.revokeObjectURL(url),15000);
+   showMessagePopup('Gambar laporan berhasil dibuat dan diunduh. Silakan lampirkan gambar tersebut ke WhatsApp.',false);
+  }
  }catch(e){
   if(e?.name!=='AbortError')showMessagePopup(e.message||'Gagal submit laporan Stock Taking.',true);
  }
 }
+
 async function saveBaan(pid,mid){if(appRole!=='admin'){alert('Hanya Admin yang dapat mengubah saldo BAAN.');return}let v=Number($('baan_'+mid).value);if(!Number.isFinite(v)||v<0){alert('Isi saldo BAAN yang valid');return}let {error}=await sb.from('stock_baan_balances').upsert({period_id:pid,model_id:mid,baan_weight_kg:v,updated_by:user.id},{onConflict:'period_id,model_id'});if(error){alert(error.message);return}await refresh()}
 function exportCsv(){let lines=[['Module','Date','Shift','PIC','Model','Unique QR','Weight KG']];cachedDelivery.forEach(r=>lines.push(['Delivery',r.work_sessions?.work_date,r.work_sessions?.session_code,r.pic_name,r.part_models?.model_code,r.qr_code,r.weight_kg]));cachedStock.forEach(r=>lines.push(['Stock Taking',r.stock_taking_periods?.work_sessions?.work_date,r.stock_taking_periods?.work_sessions?.session_code,'',r.part_models?.model_code,r.qr_code,r.weight_kg]));let csv=lines.map(a=>a.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');let blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='part-weight-report.csv';a.click();URL.revokeObjectURL(a.href)}
 async function scan(target){
