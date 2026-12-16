@@ -83,7 +83,7 @@ header .pill{display:none!important}
 <div class="row model-weight-row"><div><label>Model</label><select id="dModel"></select></div><div><label>Berat (KG)</label><input id="dWeight" type="number" inputmode="decimal" step="0.001" min="0.001" placeholder="25.500"></div></div>
 <label>Barcode / Unique QR Code</label><div class="row"><input id="dQr" placeholder="Scan atau ketik barcode"><button class="secondary" onclick="scan('dQr')">Scan</button></div>
 <div id="reader" class="hidden"></div><input type="hidden" id="dEditId"><button id="saveDeliveryBtn" style="width:100%;margin-top:14px" onclick="saveDelivery()">SAVE PART DELIVERY</button><button id="cancelEditBtn" class="secondary hidden" style="width:100%;margin-top:8px" onclick="cancelDeliveryEdit()">BATAL EDIT</button></div>
-<div id="deliveryCurrent" class="hidden"></div><div class="card"><div id="waPushPanel"></div></div>
+<div id="deliveryCurrent" class="hidden"></div><div id="waPushPanel" class="hidden"></div>
 <div class="card"><h2>Rekap Delivery per Model</h2><div id="deliverySummary"></div></div></div>
 <div id="archive" class="panel hidden">
 <div class="card"><h2>Archive Delivery</h2><p class="muted">Daftar batch Delivery yang sudah dikonfirmasi terkirim ke WhatsApp.</p><div id="archiveList">Memuat arsip...</div></div>
@@ -325,9 +325,10 @@ async function loadTodayBatchOverview(){
   const status=locked?'SENT / LOCKED':'OPEN';
   const badge=locked?'#e8f6ee;color:#187443':'#fff4df;color:#8a5b08';
   const addButton=!locked&&session.pic_name?`<button class="secondary" onclick="openTodayBatchForAdd('${session.work_date}','${session.session_code}','${String(session.pic_name).replace(/'/g,"\\'")}')">+ TAMBAH ITEM</button>`:'';
+  const pushButton=!locked?`<button style="background:#16834a" onclick="pushDeliveryWhatsApp('${session.id}','${session.work_date}','${session.session_code}','${String(session.pic_name||'').replace(/'/g,"\\'")}')">PUSH TO GROUP WA</button>`:'';
   const deleteButton=!locked&&appRole==='admin'?`<button class="danger" onclick="executeDeliveryCleanup(['${session.id}'])">DELETE BATCH</button>`:'';
   const sentAt=lock?.confirmed_at?'<br>'+new Date(lock.confirmed_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'}):'';
-  cards.push(`<div class="today-batch-row"><div class="today-batch-head"><b>${esc(session.session_code)} • Batch #${session.batch_no||1}</b><span class="pill" style="background:${badge}">${status}</span></div><div class="today-batch-meta">PIC: <b>${esc(pic)}</b><br>${rows.length} PALLET • ${fmtKg(total)} KG${sentAt}</div><div class="today-batch-actions">${addButton}${deleteButton}</div></div>`);
+  cards.push(`<div class="today-batch-row"><div class="today-batch-head"><b>${esc(session.session_code)} • Batch #${session.batch_no||1}</b><span class="pill" style="background:${badge}">${status}</span></div><div class="today-batch-meta">PIC: <b>${esc(pic)}</b><br>${rows.length} PALLET • ${fmtKg(total)} KG${sentAt}</div><div class="today-batch-actions">${addButton}${pushButton}${deleteButton}</div></div>`);
  }
  box.innerHTML=`<div class="today-batch-meta"><b>${activeSessions.length} BATCH</b> &nbsp; | &nbsp; <b>${totalPallet} PALLET</b> &nbsp; | &nbsp; <b>${fmtKg(totalWeight)} KG</b></div>`+cards.join('');
 }
@@ -354,12 +355,12 @@ async function renderDeliveryCurrent(){
  (currentBatchLocked?`${appRole==='admin'?`<button class="secondary" style="width:100%;margin-top:12px" onclick="unlockDeliveryBatch()">BUKA KUNCI BATCH (ADMIN)</button>`:''}`:'')+
  '';
  if(currentBatchLocked){const panel=$('waPushPanel');if(panel)panel.innerHTML='<div class="notice"><b>ARCHIVE</b><p class="muted">Batch ini sudah dikirim dan diarsipkan.</p></div>';}
- else renderWaPushPanel(rows,date,shift);
+ else {const panel=$('waPushPanel');if(panel)panel.innerHTML='';}
 }
 async function confirmDeliverySent(){
  if(!currentBatchSessionId)return;
  if(!confirm('Konfirmasi laporan sudah dikirim ke grup WhatsApp? Batch akan dikunci untuk anggota.'))return;
- const {error}=await sb.rpc('confirm_delivery_report',{p_session_id:currentBatchSessionId});
+ const {error}=await sb.rpc('confirm_delivery_report',{p_session_id:sessionId});
  if(error){msg('dMsg','Gagal mengunci laporan: '+error.message,true);return}
  msg('dMsg','Laporan dikonfirmasi terkirim. Batch terkunci.');await refresh();
 }
@@ -503,9 +504,9 @@ function renderWaPushPanel(rows,date,shift){
  if(!rows.length){panel.innerHTML='';return}
  panel.innerHTML=`<div class="notice"><b>Kirim Rekap ke WhatsApp Customer</b><p class="muted">Tekan tombol, pilih grup WhatsApp customer, lalu tekan Send. Setelah kembali ke aplikasi, batch otomatis masuk Archive dan terkunci.</p><div id="waDestinationLabel" class="muted">Memuat tujuan grup...</div><button style="width:100%;margin-top:12px;background:#16834a" onclick="pushDeliveryWhatsApp()">PUSH TO GROUP WA</button><div id="waPushMsg" class="muted" style="margin-top:8px"></div></div>`;
 }
-async function pushDeliveryWhatsApp(){
- const date=$('dDate')?.value,shift=$('dSession')?.value;
- const selectedPic=$('dPic')?.value;const rows=cachedDelivery.filter(r=>r.session_id===currentBatchSessionId&&r.work_sessions?.work_date===date&&r.work_sessions?.session_code===shift&&r.work_sessions?.pic_name===selectedPic);
+async function pushDeliveryWhatsApp(sessionId,workDate,shiftCode,picName){
+ const date=workDate,shift=shiftCode;
+ const rows=cachedDelivery.filter(r=>String(r.session_id)===String(sessionId));
  if(!rows.length){msg('waPushMsg','Tidak ada data Delivery untuk tanggal dan shift ini.',true);return}
  const modelGroups=models.map(m=>({code:m.model_code,rows:rows.filter(r=>r.model_id===m.id)})).filter(g=>g.rows.length>0);
  if(!modelGroups.length){msg('waPushMsg','Tidak ada model dengan data Delivery.',true);return}
@@ -562,7 +563,7 @@ async function pushDeliveryWhatsApp(){
  try{
    if(navigator.canShare && navigator.canShare({files:[file]}) && navigator.share){
      await navigator.share({files:[file],title:'Delivery Report',text:'Delivery Report - '+dateText+' / Shift '+shiftText});
-     const {error:lockError}=await sb.rpc('confirm_delivery_report',{p_session_id:currentBatchSessionId});
+     const {error:lockError}=await sb.rpc('confirm_delivery_report',{p_session_id:sessionId});
      if(lockError)throw lockError;
      msg('waPushMsg','Berbagi selesai. Batch otomatis masuk Archive dan terkunci.');
      await refresh();
