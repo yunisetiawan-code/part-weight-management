@@ -39,7 +39,7 @@
 @media(max-width:360px){.tabs{gap:4px}.tabs button{font-size:10px;padding:6px 2px}}
 
 .app-topbar{display:flex;justify-content:space-between;align-items:center;padding:7px 16px;background:#f1f6fa;color:#526274;font-size:14px;font-weight:700;min-height:42px}
-.app-topbar button{padding:7px 13px;font-size:12px}
+.app-topbar button{padding:7px 13px;font-size:12px}.topbar-right{display:flex;align-items:center;gap:8px}.app-topbar .pill{font-size:10px;padding:5px 9px;white-space:nowrap}
 header .topline{align-items:center}
 header .pill{display:none!important}
 .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:8px 0 11px}
@@ -47,7 +47,7 @@ header .pill{display:none!important}
 @media(max-width:360px){.tabs{gap:5px}.tabs button{font-size:11px;padding:8px 3px}}
 </style></head>
 <body>
-<div id="appTopBar" class="app-topbar hidden"><div id="todayTop"></div><button class="secondary smallbtn" onclick="logout()">Keluar</button></div>
+<div id="appTopBar" class="app-topbar hidden"><div id="todayTop"></div><div class="topbar-right"><span class="pill" id="roleBadge">USER</span><button class="secondary smallbtn" onclick="logout()">Keluar</button></div></div>
 <header><div class="topline"><div><h1>PART WEIGHT MANAGEMENT</h1><small>LOGISTICS & WAREHOUSE</small></div></div></header>
 <div class="wrap">
 <section id="config" class="card">
@@ -58,7 +58,7 @@ header .pill{display:none!important}
 </section>
 <section id="login" class="card hidden"><h2>Login Part Weight Management</h2><label>Email</label><input id="email" type="email" autocomplete="username"><label>Password</label><input id="password" type="password" autocomplete="current-password"><button style="width:100%;margin-top:14px" onclick="login()">Login</button><div id="loginMsg"></div></section>
 <section id="app" class="hidden">
-<div class="card dashboard-compact"><div class="topline"><div><div class="tabs"><button class="active" data-tab="delivery" onclick="showTab('delivery')">Entry Data</button><button data-tab="stock" onclick="showTab('stock')">Stock Taking</button><button data-tab="master" onclick="showTab('master')">Master Data</button><button data-tab="archive" onclick="showTab('archive')">Archive</button></div><div class="pill" id="roleBadge">USER</div><b id="welcome" class="hidden">Dashboard</b></div></div><span id="dashPallet" class="hidden">0</span><span id="dashDev" class="hidden">0</span></div>
+<div class="card dashboard-compact"><div class="topline"><div><div class="tabs"><button class="active" data-tab="delivery" onclick="showTab('delivery')">Entry Data</button><button data-tab="stock" onclick="showTab('stock')">Stock Taking</button><button data-tab="master" onclick="showTab('master')">Master Data</button><button data-tab="archive" onclick="showTab('archive')">Archive</button></div><b id="welcome" class="hidden">Dashboard</b></div></div><span id="dashPallet" class="hidden">0</span><span id="dashDev" class="hidden">0</span></div>
 <div class="card today-batches-card"><div class="topline"><div><h2 style="margin:0">Monitoring Batch Hari Ini</h2><p class="muted" style="margin:4px 0 0">Semua batch yang dibuat hari ini, termasuk yang belum dikirim.</p></div><button class="secondary smallbtn" onclick="loadTodayBatchOverview()">REFRESH</button></div><div id="todayBatchOverview"><p class="muted">Memuat batch hari ini...</p></div></div>
 
 <div id="delivery" class="panel">
