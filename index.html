@@ -539,18 +539,25 @@ async function saveDelivery(){
   if(!Number.isFinite(w)||w<=0)throw Error('Berat harus lebih besar dari 0 KG.');
   if(!q)throw Error('Barcode / QR Code wajib diisi atau discan.');
   btn.disabled=true;btn.textContent='MENYIMPAN...';
-  const sid=await getSession(date,shift,pic);
   const editId=$('dEditId').value;
+  let duplicateQuery=sb.from('delivery_records').select('id')
+   .eq('delivery_date',date).eq('delivery_shift',shift)
+   .eq('delivery_pic_name',pic).eq('qr_code',q).limit(1);
+  if(editId)duplicateQuery=duplicateQuery.neq('id',editId);
+  const {data:duplicates,error:duplicateError}=await duplicateQuery;
+  if(duplicateError)throw duplicateError;
+  if(duplicates&&duplicates.length)throw Error('Barcode '+q+' sudah pernah digunakan pada tanggal '+date+', '+shift+', PIC '+pic+'. Barcode boleh digunakan jika tanggal, shift, atau PIC berbeda.');
+  const sid=await getSession(date,shift,pic);
   let result;
   if(editId){
    const original=cachedDelivery.find(x=>String(x.id)===String(editId));
    if(!original)throw Error('Data Delivery tidak ditemukan. Muat ulang halaman.');
    if(appRole!=='admin' && original.created_by!==user.id)throw Error('Akses ditolak. Anggota hanya boleh mengedit Delivery miliknya sendiri.');
-   result=await sb.from('delivery_records').update({session_id:sid,model_id:m,qr_code:q,weight_kg:w,pic_name:pic}).eq('id',editId);
+   result=await sb.from('delivery_records').update({session_id:sid,model_id:m,qr_code:q,weight_kg:w,pic_name:pic,delivery_date:date,delivery_shift:shift,delivery_pic_name:pic}).eq('id',editId);
   }else{
-   result=await sb.from('delivery_records').insert({session_id:sid,model_id:m,qr_code:q,weight_kg:w,pic_name:pic,created_by:user.id});
+   result=await sb.from('delivery_records').insert({session_id:sid,model_id:m,qr_code:q,weight_kg:w,pic_name:pic,delivery_date:date,delivery_shift:shift,delivery_pic_name:pic,created_by:user.id});
   }
-  if(result.error){if(result.error.code==='23505')throw Error('Barcode ini sudah pernah digunakan. Periksa barcode sebelum melanjutkan.');throw result.error;}
+  if(result.error){if(result.error.code==='23505')throw Error('Barcode '+q+' sudah pernah digunakan pada tanggal '+date+', '+shift+', PIC '+pic+'. Barcode boleh digunakan jika tanggal, shift, atau PIC berbeda.');throw result.error;}
   const wasEdit=!!editId;if(!wasEdit){pendingNewBatchNo=null;pendingNewBatchContext=null;$('saveDeliveryBtn').disabled=false;$('saveDeliveryBtn').textContent='SAVE PART DELIVERY';$('activeBatchNotice').innerHTML='';}cancelDeliveryEdit();
   if(!wasEdit){$('dWeight').value='';$('dQr').value='';}
   if(wasEdit){msg('dMsg','Perubahan delivery berhasil disimpan.');}else{showDeliverySavedOk();}
