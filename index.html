@@ -298,6 +298,11 @@ async function openTodayBatchForAdd(workDate,sessionCode,picName){
  $('deliveryInputCard').scrollIntoView({behavior:'smooth',block:'start'});
  msg('dMsg','Melanjutkan input ke batch OPEN: '+workDate+' • '+sessionCode+' • '+wanted);
 }
+function toggleBatchDetail(sessionId){
+ const panel=$('batch-detail-'+sessionId);
+ if(!panel)return;
+ panel.classList.toggle('hidden');
+}
 async function loadTodayBatchOverview(){
  const box=$('todayBatchOverview');if(!box)return;
  const today=localDateKey();
@@ -343,11 +348,13 @@ async function loadTodayBatchOverview(){
    const pic=picNames.join(', ')||session.pic_name||'-';
    const status=locked?'SENT / LOCKED':'OPEN';
    const badge=locked?'#e8f6ee;color:#187443':'#fff4df;color:#8a5b08';
-   const addButton=!locked&&session.pic_name?`<button class="secondary" onclick="openTodayBatchForAdd('${session.work_date}','${session.session_code}','${String(session.pic_name).replace(/'/g,"\\'")}')">+ TAMBAH ITEM</button>`:'';
-   const pushButton=!locked?`<button style="background:#16834a" onclick="pushDeliveryWhatsApp('${session.id}','${session.work_date}','${session.session_code}','${String(session.pic_name||'').replace(/'/g,"\\'")}')">PUSH TO GROUP WA</button>`:'';
-   const deleteButton=!locked&&appRole==='admin'?`<button class="danger" onclick="executeDeliveryCleanup(['${session.id}'])">DELETE BATCH</button>`:'';
+   const addButton=!locked&&session.pic_name?`<button class="secondary" onclick="openTodayBatchForAdd('${session.work_date}','${session.session_code}','${String(session.pic_name).replace(/'/g,"\\'")}')">ADD</button>`:'';
+   const pushButton=!locked?`<button style="background:#16834a" onclick="pushDeliveryWhatsApp('${session.id}','${session.work_date}','${session.session_code}','${String(session.pic_name||'').replace(/'/g,"\\'")}')">WA</button>`:'';
+   const deleteButton=!locked&&appRole==='admin'?`<button class="danger" onclick="executeDeliveryCleanup(['${session.id}'])">DELETE</button>`:'';
+   const detailButton=`<button class="secondary" onclick="toggleBatchDetail('${session.id}')">DETAIL</button>`;
+   const detailRows=rows.map((r,i)=>`<div class="record"><span>${i+1}. ${esc(r.qr_code||'-')}<br><small>${esc(models.find(m=>String(m.id)===String(r.model_id))?.model_code||'')}</small></span><b>${fmtKg(r.weight_kg)} KG</b></div>`).join('');
    const sentAt=lock?.confirmed_at?'<br>'+new Date(lock.confirmed_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'}):'';
-   cards.push(`<div class="today-batch-row"><div class="today-batch-head"><b>${esc(session.session_code)} • Batch #${session.batch_no||1}</b><span class="pill" style="background:${badge}">${status}</span></div><div class="today-batch-meta">PIC: <b>${esc(pic)}</b><br>${rows.length} PALLET • ${fmtKg(total)} KG${sentAt}</div><div class="today-batch-actions">${addButton}${pushButton}${deleteButton}</div></div>`);
+   cards.push(`<div class="today-batch-row"><div class="today-batch-head"><b>${esc(session.session_code)} • Batch #${session.batch_no||1}</b><span class="pill" style="background:${badge}">${status}</span></div><div class="today-batch-meta">PIC: <b>${esc(pic)}</b><br>${rows.length} PALLET • ${fmtKg(total)} KG${sentAt}</div><div class="today-batch-actions">${addButton}${pushButton}${detailButton}${deleteButton}</div><div id="batch-detail-${session.id}" class="hidden" style="margin-top:12px;border-top:1px solid var(--line);padding-top:8px"><b>DETAIL ITEM</b>${detailRows}</div></div>`);
   }
   box.innerHTML=`<div class="today-batch-meta"><b>${activeSessions.length} BATCH</b> &nbsp; | &nbsp; <b>${totalPallet} PALLET</b> &nbsp; | &nbsp; <b>${fmtKg(totalWeight)} KG</b></div>`+cards.join('');
  }catch(err){
@@ -357,7 +364,7 @@ async function loadTodayBatchOverview(){
 }
 async function refresh(){let {data:d,error:de}=await sb.from('delivery_records').select('*,part_models(model_code),work_sessions(id,work_date,session_code,pic_name,batch_no)').order('created_at',{ascending:false}).limit(500);if(de){console.error(de);return}let {data:s,error:se}=await sb.from('stock_taking_records').select('*,part_models(model_code),stock_taking_periods(work_sessions(work_date,session_code))').order('created_at',{ascending:false}).limit(500);if(se)console.error(se);cachedDelivery=d||[];cachedStock=s||[];render();await loadTodayBatchOverview()}
 function fmtKg(value){const n=Number(value||0);return n.toFixed(3).replace(/\.?0+$/,'');}
-function render(){let groups=models.map(m=>({m,rows:cachedDelivery.filter(r=>r.model_id===m.id),total:cachedDelivery.filter(r=>r.model_id===m.id).reduce((a,r)=>a+Number(r.weight_kg),0)}));$('deliverySummary').innerHTML=groups.map(g=>`<div class="modelbox"><h3>${esc(g.m.model_code)}</h3><div class="total">${fmtKg(g.total)} KG</div><b>${g.rows.length} PALLET</b>${g.rows.map((r,i)=>`<div class="record"><span>${i+1}. ${esc(r.qr_code)}</span><b>${fmtKg(r.weight_kg)} KG</b></div>`).join('')}</div>`).join('');const todayKey=new Date().toLocaleDateString('en-CA');const todayRows=cachedDelivery.filter(r=>r.work_sessions?.work_date===todayKey);$('dashPallet').textContent=todayRows.length;$('dashDev').textContent='—';$('history').innerHTML=cachedDelivery.slice(0,12).map(r=>`<div class="record"><span>${esc(r.part_models?.model_code)} • ${esc(r.qr_code)}<br><small>${esc(r.work_sessions?.work_date||'')}</small></span><b>${fmtKg(r.weight_kg)} KG</b></div>`).join('')||'Belum ada data.';renderDeliveryCurrent();renderRecon()}
+function render(){const batchGroups=new Map();cachedDelivery.forEach(r=>{const sid=String(r.session_id||'');if(!batchGroups.has(sid))batchGroups.set(sid,{session:r.work_sessions||{},rows:[]});batchGroups.get(sid).rows.push(r)});$('deliverySummary').innerHTML=[...batchGroups.entries()].map(([sid,g])=>{const total=g.rows.reduce((a,r)=>a+Number(r.weight_kg||0),0);const modelGroups=models.map(m=>({m,rows:g.rows.filter(r=>String(r.model_id)===String(m.id))})).filter(x=>x.rows.length);return `<div class="modelbox"><h3>${esc(g.session.work_date||'')} • ${esc(g.session.session_code||'')} • Batch #${g.session.batch_no||1} • ${esc(g.session.pic_name||g.rows[0]?.pic_name||'-')}</h3><div class="total">${fmtKg(total)} KG</div><b>${g.rows.length} PALLET</b>${modelGroups.map(mg=>`<div style="margin-top:10px"><b>${esc(mg.m.model_code)}</b>${mg.rows.map((r,i)=>`<div class="record"><span>${i+1}. ${esc(r.qr_code)}</span><b>${fmtKg(r.weight_kg)} KG</b></div>`).join('')}</div>`).join('')}</div>`}).join('')||'<p class="muted">Belum ada data Delivery.</p>';const todayKey=new Date().toLocaleDateString('en-CA');const todayRows=cachedDelivery.filter(r=>r.work_sessions?.work_date===todayKey);$('dashPallet').textContent=todayRows.length;$('dashDev').textContent='—';$('history').innerHTML=cachedDelivery.slice(0,12).map(r=>`<div class="record"><span>${esc(r.part_models?.model_code)} • ${esc(r.qr_code)}<br><small>${esc(r.work_sessions?.work_date||'')}</small></span><b>${fmtKg(r.weight_kg)} KG</b></div>`).join('')||'Belum ada data.';renderDeliveryCurrent();renderRecon()}
 async function renderDeliveryCurrent(){
  const date=$('dDate')?.value,shift=$('dSession')?.value,pic=$('dPic')?.value,box=$('deliveryCurrent');
  if(!box||!date||!shift)return;
@@ -507,7 +514,7 @@ async function loadArchive(){
    const picLabel=picNames.join(', ')||session.pic_name||'PIC belum tercatat (data lama)';
    const status=lock?.locked?'SENT / LOCKED':'OPEN / BELUM DIKIRIM';
    const recordHtml=rows.length?`<div style="margin-top:12px">${rows.map((r,i)=>`<div class="record"><span>${i+1}. ${esc(r.part_models?.model_code||'Model')} • ${esc(r.qr_code)}<br><small>PIC: ${esc(r.pic_name||session.pic_name||'-')}</small></span><b>${fmtKg(r.weight_kg)} KG</b></div>`).join('')}</div>`:'<p class="bad">Tidak ada transaksi tersimpan pada batch ini. Kemungkinan data pernah terhapus, tetapi status Archive masih tertinggal.</p>';
-   html.push(`<div class="modelbox"><h3>${esc(session.work_date)} • ${esc(session.session_code)} • Batch #${session.batch_no||1}</h3><p>PIC: ${esc(picLabel)}</p><b>${rows.length} PALLET • ${fmtKg(total)} KG</b>${recordHtml}<p class="muted">${lock?.locked?'Dikirim: '+(lock.confirmed_at?new Date(lock.confirmed_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}):'-'):'Belum dikirim ke WhatsApp'}</p><div class="archive-status-actions"><span class="pill">${status}</span>${!lock?.locked&&appRole==='admin'?`<button class="danger" onclick="executeDeliveryCleanup(['${session.id}'])">DELETE BATCH</button>`:''}</div>${lock?.locked&&appRole==='admin'?`<button style="width:100%;margin-top:10px" onclick="adminUnlockFromArchive('${session.id}')">BUKA KUNCI</button>`:''}</div>`);
+   html.push(`<div class="modelbox"><h3>${esc(session.work_date)} • ${esc(session.session_code)} • Batch #${session.batch_no||1}</h3><p>PIC: ${esc(picLabel)}</p><b>${rows.length} PALLET • ${fmtKg(total)} KG</b>${recordHtml}<p class="muted">${lock?.locked?'Dikirim: '+(lock.confirmed_at?new Date(lock.confirmed_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}):'-'):'Belum dikirim ke WhatsApp'}</p><div class="archive-status-actions"><span class="pill">${status}</span>${!lock?.locked&&appRole==='admin'?`<button class="danger" onclick="executeDeliveryCleanup(['${session.id}'])">DELETE</button>`:''}</div>${lock?.locked&&appRole==='admin'?`<button style="width:100%;margin-top:10px" onclick="adminUnlockFromArchive('${session.id}')">BUKA KUNCI</button>`:''}</div>`);
   }
   box.innerHTML=html.join('')||'<p class="muted">Belum ada riwayat Delivery yang memiliki transaksi.</p>';
  }catch(err){
@@ -525,7 +532,7 @@ async function adminUnlockFromArchive(sessionId){
 function renderWaPushPanel(rows,date,shift){
  const panel=$('waPushPanel');if(!panel)return;
  if(!rows.length){panel.innerHTML='';return}
- panel.innerHTML=`<div class="notice"><b>Kirim Rekap ke WhatsApp Customer</b><p class="muted">Tekan tombol, pilih grup WhatsApp customer, lalu tekan Send. Setelah kembali ke aplikasi, batch otomatis masuk Archive dan terkunci.</p><div id="waDestinationLabel" class="muted">Memuat tujuan grup...</div><button style="width:100%;margin-top:12px;background:#16834a" onclick="pushDeliveryWhatsApp()">PUSH TO GROUP WA</button><div id="waPushMsg" class="muted" style="margin-top:8px"></div></div>`;
+ panel.innerHTML=`<div class="notice"><b>Kirim Rekap ke WhatsApp Customer</b><p class="muted">Tekan tombol, pilih grup WhatsApp customer, lalu tekan Send. Setelah kembali ke aplikasi, batch otomatis masuk Archive dan terkunci.</p><div id="waDestinationLabel" class="muted">Memuat tujuan grup...</div><button style="width:100%;margin-top:12px;background:#16834a" onclick="pushDeliveryWhatsApp()">WA</button><div id="waPushMsg" class="muted" style="margin-top:8px"></div></div>`;
 }
 async function pushDeliveryWhatsApp(sessionId,workDate,shiftCode,picName){
  const date=workDate,shift=shiftCode;
