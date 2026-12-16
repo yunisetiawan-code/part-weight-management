@@ -384,7 +384,11 @@ async function saveDelivery(){
   await refresh();
   setTimeout(()=>{$('dMsg')?.scrollIntoView({behavior:'smooth',block:'center'});},150);
  }catch(e){msg('dMsg',e.message||'Gagal menyimpan delivery.',true)}
- finally{btn.disabled=false;btn.textContent='SAVE PART DELIVERY'}
+ finally{
+  if(pendingNewBatchNo){btn.disabled=false;btn.textContent='SAVE KE BATCH BARU';}
+  else if(currentBatchLocked){btn.disabled=true;btn.textContent='BUAT BATCH BARU TERLEBIH DAHULU';}
+  else{btn.disabled=false;btn.textContent='SAVE PART DELIVERY';}
+ }
 }
 async function getPeriod(date,code){let sid=await getSession(date,code);let {data,error}=await sb.from('stock_taking_periods').select('id').eq('session_id',sid).maybeSingle();if(error)throw error;if(data)return data.id;let r=await sb.from('stock_taking_periods').insert({session_id:sid}).select('id').single();if(r.error)throw r.error;return r.data.id}
 async function saveStock(){try{let w=Number($('sWeight').value),q=$('sQr').value.trim(),m=$('sModel').value;if(!m||!q||!Number.isFinite(w)||w<=0)throw Error('Pilih model, isi berat valid, dan scan QR.');let pid=await getPeriod($('sDate').value,$('sSession').value);let {error}=await sb.from('stock_taking_records').insert({period_id:pid,model_id:m,qr_code:q,weight_kg:w,created_by:user.id});if(error){if(error.code==='23505')throw Error('QR sudah tercatat pada periode stock ini.');throw error}$('sWeight').value='';$('sQr').value='';msg('sMsg','Stock actual berhasil disimpan.');await refresh()}catch(e){msg('sMsg',e.message,true)}}
@@ -501,10 +505,13 @@ async function renderDeliveryCurrent(){
  if(inputCard)inputCard.classList.remove('hidden');
  const saveButton=$('saveDeliveryBtn');
  const batchNotice=$('activeBatchNotice');
- if(currentBatchLocked){
+ if(currentBatchLocked && !pendingNewBatchNo){
   if(saveButton){saveButton.disabled=true;saveButton.textContent='BUAT BATCH BARU TERLEBIH DAHULU';}
   if(batchNotice)batchNotice.innerHTML='<div class="notice" style="border-color:#16834a;background:#eefaf1"><b>Batch terakhir sudah SENT / LOCKED.</b><p class="muted">Tekan tombol BUAT BATCH BARU untuk melanjutkan input tanpa mengubah batch lama.</p></div>';
- }else if(!pendingNewBatchNo){
+ }else if(pendingNewBatchNo){
+  if(saveButton){saveButton.disabled=false;saveButton.textContent='SAVE KE BATCH BARU';}
+  if(batchNotice)batchNotice.innerHTML='<div class="notice" style="border-color:#16834a;background:#eefaf1"><b>BATCH BARU DISIAPKAN: #'+pendingNewBatchNo+'</b><p class="muted">Input berikutnya akan masuk ke batch baru. Batch lama tetap terkunci.</p></div>';
+ }else{
   if(saveButton){saveButton.disabled=false;saveButton.textContent='SAVE PART DELIVERY';}
   if(batchNotice)batchNotice.innerHTML='';
  }
