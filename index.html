@@ -569,24 +569,31 @@ body.scanner-active #reader{
 .delivery-locked-action button{width:100%;background:#0870c6;color:white;border:0;border-radius:15px;padding:16px 10px;font-size:clamp(17px,4.5vw,22px);font-weight:900}
 @media(max-width:390px){.delivery-locked-body{grid-template-columns:1fr;gap:5px}.delivery-locked-illustration{font-size:54px}.delivery-locked-body{text-align:center}}
 </style>
+
+<style>
+header{padding:10px 16px!important;min-height:0!important}
+header h1{font-size:clamp(19px,4.8vw,25px)!important;line-height:1.12!important;margin:0 0 3px!important;letter-spacing:.1px}
+header small{font-size:13px!important;line-height:1.1!important}
+#dashboardModeIcon{font-size:25px!important}
+</style>
 </head>
 <body>
 <div id="appTopBar" class="app-topbar hidden"><div id="todayTop"></div><div class="topbar-right"><span class="pill" id="roleBadge">USER</span><button class="secondary smallbtn" onclick="logout()">Keluar</button></div></div>
-<header><div class="topline"><div><h1>PART WEIGHT MANAGEMENT CKD-RM 2026</h1><small>LOGISTICS & WAREHOUSE</small></div></div></header>
+<header><div class="topline"><div><h1>MANAGEMENT INGOT CKD</h1><small>LOGISTICS & WAREHOUSE</small></div></div></header>
 <div class="wrap">
 <section id="config" class="card hidden" aria-hidden="true" style="display:none"></section>
 <section id="login" class="card hidden"><h2>Login Part Weight Management</h2><label>Email</label><input id="email" type="email" autocomplete="username"><label>Password</label><input id="password" type="password" autocomplete="current-password"><button style="width:100%;margin-top:14px" onclick="login()">Login</button><div id="loginMsg"></div></section>
 <section id="app" class="hidden">
-<div class="card dashboard-compact"><div class="topline"><div><div class="tabs"><button class="active" data-tab="delivery" onclick="showTab('delivery')">Entry Data</button><button data-tab="stock" onclick="showTab('stock')">Stock Taking</button><button data-tab="master" onclick="showTab('master')">Master Data</button><button data-tab="archive" onclick="showTab('archive')">Archive</button></div><b id="welcome" class="hidden">Dashboard</b></div></div><span id="dashPallet" class="hidden">0</span><span id="dashDev" class="hidden">0</span></div>
-<div class="dashboard-mode-card" id="dashboardModeCard"><div class="dashboard-mode-title"><span id="dashboardModeIcon">🚚</span><div><strong id="dashboardModeTitle">DASHBOARD DELIVERY</strong><small id="dashboardModeSubtitle">MONITORING BATCH DELIVERY HARI INI</small></div><span class="dashboard-mode-badge" id="dashboardModeBadge">MODE: DELIVERY</span></div></div>
-<div class="card today-batches-card" id="deliveryMonitoringCard"><div class="topline"><div><h2 style="margin:0" id="monitoringHeading">Monitoring Batch Delivery Hari Ini</h2><p class="muted" style="margin:4px 0 0" id="monitoringDescription">Semua batch Delivery (penerimaan barang) yang dibuat hari ini, termasuk yang belum dikirim.</p></div><button class="secondary smallbtn" onclick="loadTodayBatchOverview()">REFRESH</button></div><div id="todayBatchOverview"><p class="muted">Memuat...</p></div></div>
+<div class="card dashboard-compact"><div class="topline"><div><div class="tabs"><button class="active" data-tab="delivery" onclick="showTab('delivery')">Bon Produksi</button><button data-tab="stock" onclick="showTab('stock')">Stock Taking</button><button data-tab="master" onclick="showTab('master')">Master Data</button><button data-tab="archive" onclick="showTab('archive')">Archive</button></div><b id="welcome" class="hidden">Dashboard</b></div></div><span id="dashPallet" class="hidden">0</span><span id="dashDev" class="hidden">0</span></div>
+<div class="dashboard-mode-card" id="dashboardModeCard"><div class="dashboard-mode-title"><span id="dashboardModeIcon">🧱</span><div><strong id="dashboardModeTitle">DASHBOARD BON PRODUKSI</strong><small id="dashboardModeSubtitle">MONITORING BATCH BON PRODUKSI HARI INI</small></div><span class="dashboard-mode-badge" id="dashboardModeBadge">MODE: PRODUKSI</span></div></div>
+<div class="card today-batches-card" id="deliveryMonitoringCard"><div class="topline"><div><h2 style="margin:0" id="monitoringHeading">Monitoring Batch BON Produksi Hari Ini</h2><p class="muted" style="margin:4px 0 0" id="monitoringDescription">Semua batch BON Produksi yang dibuat hari ini, termasuk yang belum dikirim.</p></div><button class="secondary smallbtn" onclick="loadTodayBatchOverview()">REFRESH</button></div><div id="todayBatchOverview"><p class="muted">Memuat...</p></div></div>
 <div class="card today-batches-card hidden" id="stockMonitoringCard"><div class="topline"><div><h2 style="margin:0">Monitoring Stock Taking Hari Ini</h2><p class="muted" style="margin:4px 0 0">Ringkasan hasil scan Stock Taking berdasarkan tanggal hari ini.</p></div><button class="secondary smallbtn" onclick="refreshStockDisplay()">REFRESH</button></div><div id="todayStockOverview"></div></div>
 <div id="reader" class="hidden"></div>
 
 <div id="delivery" class="panel">
-<div class="card" id="deliveryInputCard"><div class="topline"><h2 style="margin:0">Input Delivery</h2><button class="smallbtn" onclick="startNewDeliveryBatch()">＋ BUAT BATCH BARU</button></div>
+<div class="card" id="deliveryInputCard"><div class="topline"><h2 style="margin:0">Input BON Produksi</h2><button class="smallbtn" onclick="startNewDeliveryBatch()">＋ BUAT BATCH BARU</button></div>
 <p class="muted">Pilih tanggal, shift, dan PIC. Gunakan BUAT BATCH BARU jika ingin memulai batch terpisah.</p><div id="activeBatchNotice"></div><div id="dMsg" aria-live="polite"></div>
-<label>Tanggal Delivery</label><input id="dDate" type="date" onchange="cancelPendingBatchIfChanged();renderDeliveryCurrent()">
+<label>Tanggal BON Produksi</label><input id="dDate" type="date" onchange="cancelPendingBatchIfChanged();renderDeliveryCurrent()">
 <div class="row compact-pic-shift"><div><label>Shift</label><select id="dSession" onchange="cancelPendingBatchIfChanged();renderDeliveryCurrent()"><option value="Shift 1">Shift 1</option><option value="Shift 2">Shift 2</option><option value="Shift 3">Shift 3</option></select></div><div><label>PIC Delivery</label><select id="dPic" onfocus="ensurePicsLoaded()" onclick="ensurePicsLoaded()" onchange="this.dataset.lastSelected=this.value;cancelPendingBatchIfChanged();renderDeliveryCurrent()"><option value="">Pilih PIC</option></select></div></div>
 <div class="row model-weight-row"><div><label>Model</label><select id="dModel"></select></div><div><label>Berat (KG)</label><input id="dWeight" type="number" inputmode="decimal" step="0.001" min="0.001" placeholder="25.500"></div></div>
 <label>Barcode / Unique QR Code</label><div class="row"><input id="dQr" placeholder="Scan atau ketik barcode"><button class="secondary" onclick="scan('dQr')">Scan</button></div>
