@@ -1328,10 +1328,15 @@ async function refreshStockDisplay(){
 async function refresh(){let {data:d,error:de}=await sb.from('delivery_records').select('*,part_models(model_code),work_sessions(id,work_date,session_code,pic_name,batch_no)').order('created_at',{ascending:false}).limit(1000);if(de){console.error(de);return}cachedDelivery=d||[];render();if(!$('delivery')?.classList.contains('hidden'))await loadTodayBatchOverview();if(!$('stock')?.classList.contains('hidden'))await refreshStockDisplay()}
 function fmtKg(value){const n=Number(value||0);return n.toFixed(3).replace(/\.?0+$/,'');}
 function render(){const batchGroups=new Map();cachedDelivery.forEach(r=>{const sid=String(r.session_id||'');if(!batchGroups.has(sid))batchGroups.set(sid,{session:r.work_sessions||{},rows:[]});batchGroups.get(sid).rows.push(r)});$('deliverySummary').innerHTML=[...batchGroups.entries()].map(([sid,g])=>{const total=g.rows.reduce((a,r)=>a+Number(r.weight_kg||0),0);const modelGroups=models.map(m=>({m,rows:g.rows.filter(r=>String(r.model_id)===String(m.id))})).filter(x=>x.rows.length);return `<div class="modelbox"><h3>${esc(g.session.work_date||'')} • ${esc(g.session.session_code||'')} • Batch #${g.session.batch_no||1} • ${esc(g.session.pic_name||g.rows[0]?.pic_name||'-')}</h3><div class="total">${fmtKg(total)} KG</div><b>${g.rows.length} PALLET</b>${modelGroups.map(mg=>`<div style="margin-top:10px"><b>${esc(mg.m.model_code)}</b>${mg.rows.map((r,i)=>`<div class="record"><span>${i+1}. ${esc(r.qr_code)}</span><b>${fmtKg(r.weight_kg)} KG</b></div>`).join('')}</div>`).join('')}</div>`}).join('')||'<p class="muted">Belum ada data Delivery.</p>';const todayKey=new Date().toLocaleDateString('en-CA');const todayRows=cachedDelivery.filter(r=>r.work_sessions?.work_date===todayKey);$('dashPallet').textContent=todayRows.length;$('dashDev').textContent='—';$('history').innerHTML=cachedDelivery.slice(0,12).map(r=>`<div class="record"><span>${esc(r.part_models?.model_code)} • ${esc(r.qr_code)}<br><small>${esc(r.work_sessions?.work_date||'')}</small></span><b>${fmtKg(r.weight_kg)} KG</b></div>`).join('')||'Belum ada data.';renderDeliveryCurrent()}
-function showDeliveryLockedPopup(){
+function showDeliveryLockedPopup(batchNo,date,shift,pic){
  if(window.deliveryLockedPopupShown)return;
  window.deliveryLockedPopupShown=true;
- const el=$('deliveryLockedPopup');if(el)el.classList.remove('hidden');
+ const el=$('deliveryLockedPopup');
+ const number=$('deliveryLockedBatchNumber');
+ const detail=$('deliveryLockedBatchDetail');
+ if(number)number.textContent=batchNo==null?'—':'#'+batchNo;
+ if(detail)detail.textContent=[date,shift,pic?'PIC '+pic:''].filter(Boolean).join(' • ');
+ if(el)el.classList.remove('hidden');
 }
 function closeDeliveryLockedPopup(){
  const el=$('deliveryLockedPopup');if(el)el.classList.add('hidden');
@@ -1363,7 +1368,7 @@ async function renderDeliveryCurrent(){
  if(currentBatchLocked && !pendingNewBatchNo){
   if(saveButton){saveButton.disabled=true;saveButton.textContent='BUAT BATCH BARU TERLEBIH DAHULU';}
   if(batchNotice)batchNotice.innerHTML='';
-  showDeliveryLockedPopup();
+  showDeliveryLockedPopup(activeSession?.batch_no, date, shift, pic);
  }else if(pendingNewBatchNo){
   window.deliveryLockedPopupShown=false;
   closeDeliveryLockedPopup();
@@ -2093,7 +2098,8 @@ window.addEventListener('load',async()=>{
   <div class="delivery-locked-body">
    <div class="delivery-locked-illustration">📋📦</div>
    <div>
-    <h3>Batch terakhir sudah <span class="delivery-locked-highlight">SENT / LOCKED.</span></h3>
+    <h3>Batch <span id="deliveryLockedBatchNumber" class="delivery-locked-highlight">—</span> sudah <span class="delivery-locked-highlight">SENT / LOCKED.</span></h3>
+    <p id="deliveryLockedBatchDetail" style="margin:0 0 10px;font-weight:700;color:#31516f"></p>
     <p>Untuk melanjutkan input Delivery, buat batch baru. Data batch sebelumnya tetap aman dan tidak dapat diubah.</p>
    </div>
   </div>
