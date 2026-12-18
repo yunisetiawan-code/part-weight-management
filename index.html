@@ -610,6 +610,31 @@ header small{font-size:13px!important;line-height:1.1!important}
 .saved-popup-bon button{background:#1473bb}
 @media(max-width:360px){.saved-popup-bon h3{font-size:19px}.saved-popup-totals strong{font-size:14px}}
 </style>
+
+<style>
+/* Dashboard batch identity and compact layout */
+#deliveryMonitoringCard{margin-top:8px!important}
+.compact-monitor-head{align-items:center}
+.batch-no-emphasis{display:inline-block;background:#0b8c35;color:#fff;padding:9px 13px;border-radius:12px;font-size:clamp(14px,3.8vw,19px);font-weight:950;letter-spacing:.3px}
+.today-batch-head{align-items:center;gap:8px;flex-wrap:wrap}
+.today-batch-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:900}
+.today-batch-row{border:1px solid #d6e1ed;border-radius:19px;background:#fff;padding:14px;margin-top:12px;box-shadow:0 3px 12px rgba(20,50,80,.06)}
+.batch-no-emphasis{white-space:nowrap}
+.new-batch-popup{width:min(100%,390px);padding:23px 20px 20px;text-align:center}
+.new-batch-check{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;margin:0 auto 12px;background:#e2f8e9;color:#16823c;font-size:40px;font-weight:900;border:3px solid #29a653}
+.new-batch-kicker{font-size:13px;font-weight:900;color:#267344;letter-spacing:.35px}
+.new-batch-number{font-size:clamp(36px,10vw,48px);font-weight:1000;line-height:1.12;color:#fff;background:#118a36;border-radius:15px;padding:13px 8px;margin:10px 0 3px;letter-spacing:1px}
+.new-batch-caption{font-size:11px;font-weight:900;letter-spacing:1.3px;color:#708094}
+.new-batch-info{display:grid;gap:7px;text-align:left;background:#eff5fb;border-radius:13px;padding:12px 14px;margin:15px 0 10px}
+.new-batch-info>div{display:flex;gap:10px;align-items:center;font-size:14px;color:#193b60}
+.new-batch-popup p{font-size:13px;line-height:1.4;color:#687789;margin:10px 0 17px}
+.new-batch-popup button{width:100%;background:#1473bb;color:white;border:0;border-radius:12px;padding:13px;font-weight:900;font-size:15px}
+@media(max-width:390px){
+ .batch-no-emphasis{font-size:13px;padding:8px 10px}
+ .today-batch-row{padding:11px}
+ .new-batch-popup{padding:20px 16px 16px}
+}
+</style>
 </head>
 <body>
 <div id="appTopBar" class="app-topbar hidden"><div id="todayTop"></div><div class="topbar-right"><span class="pill" id="roleBadge">USER</span><button class="secondary smallbtn" onclick="logout()">Keluar</button></div></div>
@@ -949,6 +974,30 @@ function cancelPendingBatchIfChanged(){
   msg('dMsg','Tanggal / Shift / PIC berubah. Batch akan dicari khusus untuk kombinasi pilihan yang baru.');
  }
 }
+function closeNewBatchPopup(){
+ const el=$('newBatchReadyPopup');if(el)el.remove();
+}
+function showNewBatchPopup(batchNo,date,shift,pic){
+ closeNewBatchPopup();
+ const number=String(batchNo).padStart(6,'0');
+ const el=document.createElement('div');
+ el.id='newBatchReadyPopup';
+ el.className='saved-popup-backdrop';
+ el.innerHTML=`<div class="saved-popup new-batch-popup" role="alertdialog" aria-modal="true">
+  <div class="new-batch-check">✓</div>
+  <div class="new-batch-kicker">BATCH BARU BERHASIL DISIAPKAN</div>
+  <div class="new-batch-number">#${number}</div>
+  <div class="new-batch-caption">NOMOR BATCH</div>
+  <div class="new-batch-info">
+   <div><span>📅</span><b>${esc(date)}</b></div>
+   <div><span>🕒</span><b>${esc(shift)}</b></div>
+   <div><span>👤</span><b>${esc(pic)}</b></div>
+  </div>
+  <p>Input berikutnya akan masuk ke batch ini. Batch sebelumnya tetap terkunci.</p>
+  <button type="button" onclick="closeNewBatchPopup()">OK, MENGERTI</button>
+ </div>`;
+ document.body.appendChild(el);
+}
 async function startNewDeliveryBatch(){
  const date=$('dDate').value,shift=$('dSession').value,pic=$('dPic').value;
  if(!date||!shift||!pic){
@@ -966,16 +1015,16 @@ async function startNewDeliveryBatch(){
   $('dEditId').value='';
   $('dWeight').value='';
   $('dQr').value='';
-  $('activeBatchNotice').innerHTML=`<div class="notice" style="border-color:#16834a;background:#eefaf1"><b>BATCH BARU DISIAPKAN: #${pendingNewBatchNo}</b><p class="muted" style="margin:4px 0 0">Tanggal ${esc(date)} • ${esc(shift)} • PIC ${esc(pic)}. Item hanya masuk ke kombinasi tanggal, shift, dan PIC ini.</p></div>`;
-  $('saveDeliveryBtn').disabled=false;$('saveDeliveryBtn').textContent='SAVE KE BATCH BARU';
-  msg('dMsg','Batch baru siap. Input berikutnya akan masuk ke batch #'+pendingNewBatchNo+'.');
+  $('activeBatchNotice').innerHTML='';
+  $('dMsg').innerHTML='';
+  $('saveDeliveryBtn').disabled=false;
+  $('saveDeliveryBtn').textContent='SAVE KE BATCH BARU';
   await showTab('delivery');
   $('dDate').value=date;$('dSession').value=shift;
   await loadPics();
   $('dPic').value=pic;
   $('deliveryInputCard').classList.remove('hidden');
-  $('deliveryInputCard').scrollIntoView({behavior:'smooth',block:'start'});
-  $('dWeight').focus({preventScroll:true});
+  showNewBatchPopup(pendingNewBatchNo,date,shift,pic);
  }catch(e){
   msg('dMsg','Gagal menyiapkan batch baru: '+(e.message||e),true);
  }
@@ -1144,7 +1193,7 @@ async function loadTodayBatchOverview(){
    const transactionDate=session.work_date?new Date(session.work_date+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'}):'-';
    const firstInput=rows.map(r=>r.created_at).filter(Boolean).sort((a,b)=>new Date(a)-new Date(b))[0];
    const transactionTime=firstInput?new Date(firstInput).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false})+' WIB':'-';
-   cards.push(`<div class="today-batch-row"><div class="today-batch-head"><b class="today-batch-title"><span class="shift-label">${esc(session.session_code).toUpperCase()}</span> <span class="batch-separator">•</span> Batch #${session.batch_no||1}</b><span class="pill" style="background:${badge}">${status}</span></div><div class="batch-date-line">▦ &nbsp; DATE TRANSACTION: ${esc(transactionDate)}</div><div class="batch-pic-time-line"><span class="batch-pic-compact">♟ &nbsp; PIC: <b>${esc(pic)}</b></span><span class="batch-pic-time-divider"></span><span class="batch-time-compact">◷ &nbsp; <b>${esc(transactionTime)}</b></span></div><div class="batch-kpis"><div class="batch-kpi weight"><div class="batch-kpi-label">TOTAL BERAT</div><div class="batch-kpi-value">${fmtKg(total)} KG</div></div><div class="batch-kpi pallet"><div class="batch-kpi-label">TOTAL PALLET</div><div class="batch-kpi-value">${rows.length} PALLET</div></div></div><div class="today-batch-actions">${addButton}${pushButton}${detailButton}${deleteButton}</div><div id="batch-detail-${session.id}" class="batch-detail-panel hidden"><div class="batch-detail-heading">DETAIL ITEM</div><table class="batch-detail-table"><thead><tr><th>NO</th><th>BARCODE</th><th>BERAT</th></tr></thead><tbody>${detailRows}</tbody></table></div></div>`);
+   cards.push(`<div class="today-batch-row"><div class="today-batch-head"><div class="today-batch-title"><span class="shift-label">${esc(session.session_code).toUpperCase()}</span><span class="batch-separator">•</span><span class="batch-no-emphasis">BATCH NO: #${String(session.batch_no||1).padStart(6,'0')}</span></div><span class="pill" style="background:${badge}">${status}</span></div><div class="batch-date-line">▦ &nbsp; DATE TRANSACTION: ${esc(transactionDate)}</div><div class="batch-pic-time-line"><span class="batch-pic-compact">♟ &nbsp; PIC: <b>${esc(pic)}</b></span><span class="batch-pic-time-divider"></span><span class="batch-time-compact">◷ &nbsp; <b>${esc(transactionTime)}</b></span></div><div class="batch-kpis"><div class="batch-kpi weight"><div class="batch-kpi-label">TOTAL BERAT</div><div class="batch-kpi-value">${fmtKg(total)} KG</div></div><div class="batch-kpi pallet"><div class="batch-kpi-label">TOTAL PALLET</div><div class="batch-kpi-value">${rows.length} PALLET</div></div></div><div class="today-batch-actions">${addButton}${pushButton}${detailButton}${deleteButton}</div><div id="batch-detail-${session.id}" class="batch-detail-panel hidden"><div class="batch-detail-heading">DETAIL ITEM</div><table class="batch-detail-table"><thead><tr><th>NO</th><th>BARCODE</th><th>BERAT</th></tr></thead><tbody>${detailRows}</tbody></table></div></div>`);
   }
   box.innerHTML=`<div class="batch-overall-summary"><span>${activeSessions.length} BATCH</span><span>${totalPallet} PALLET</span><span>${fmtKg(totalWeight)} KG</span></div>`+cards.join('');
  }catch(e){
