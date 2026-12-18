@@ -16,10 +16,10 @@
 .input-live-status{border-radius:12px;padding:11px 13px;background:#eaf8ef;color:#176b3b;font-weight:700;font-size:13px;margin:8px 0}
 @media(max-width:420px){.compact-pic-shift{grid-template-columns:1fr 1fr;gap:8px}.compact-pic-shift input,.compact-pic-shift select{padding:11px 9px;font-size:15px}}
 
-.dashboard-compact{padding:10px 14px;margin-top:8px;margin-bottom:8px}
+.dashboard-compact{padding:6px 14px;margin-top:0;margin-bottom:6px}
 .dashboard-compact .topline{align-items:center}
 .dashboard-compact .date-top{font-size:14px;font-weight:600;color:#526274;margin:0 0 5px}
-.tabs{gap:6px;margin:8px 0 10px}
+.tabs{gap:6px;margin:2px 0 4px}
 .tabs button{padding:9px 6px;font-size:12px;border-radius:9px;min-height:40px}
 .smallbtn{padding:8px 12px;font-size:12px}
 
@@ -597,6 +597,19 @@ header small{font-size:13px!important;line-height:1.1!important}
  .compact-monitor-actions button{min-width:66px;font-size:11px!important;padding:7px 8px!important}
 }
 </style>
+<style>
+.saved-popup-bon{width:min(100%,390px);padding:24px 20px 20px}
+.saved-popup-bon .saved-popup-icon{width:66px;height:66px;background:#22bd3d;color:#fff;font-size:39px;margin-bottom:16px}
+.saved-popup-bon h3{font-size:22px;line-height:1.22;margin:0 0 18px}
+.saved-popup-totals{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#eef5fc;border-radius:16px;padding:14px 8px;margin:0 0 18px}
+.saved-popup-totals>div{display:grid;grid-template-columns:34px 1fr;column-gap:6px;align-items:center;text-align:left;min-width:0}
+.saved-popup-totals>div+div{border-left:1px solid #c5d4e5;padding-left:8px}
+.saved-popup-symbol{grid-row:span 2;background:#dceafa;color:#164c80;border-radius:9px;padding:7px 3px;text-align:center;font-weight:900;font-size:12px}
+.saved-popup-totals small{font-size:12px;color:#536477}
+.saved-popup-totals strong{font-size:16px;color:#102d50;white-space:nowrap}
+.saved-popup-bon button{background:#1473bb}
+@media(max-width:360px){.saved-popup-bon h3{font-size:19px}.saved-popup-totals strong{font-size:14px}}
+</style>
 </head>
 <body>
 <div id="appTopBar" class="app-topbar hidden"><div id="todayTop"></div><div class="topbar-right"><span class="pill" id="roleBadge">USER</span><button class="secondary smallbtn" onclick="logout()">Keluar</button></div></div>
@@ -606,7 +619,7 @@ header small{font-size:13px!important;line-height:1.1!important}
 <section id="login" class="card hidden"><h2>Login Part Weight Management</h2><label>Email</label><input id="email" type="email" autocomplete="username"><label>Password</label><input id="password" type="password" autocomplete="current-password"><button style="width:100%;margin-top:14px" onclick="login()">Login</button><div id="loginMsg"></div></section>
 <section id="app" class="hidden">
 <div class="card dashboard-compact"><div class="topline"><div><div class="tabs"><button class="active" data-tab="delivery" onclick="showTab('delivery')">Bon Produksi</button><button data-tab="stock" onclick="showTab('stock')">Stock Taking</button><button data-tab="master" onclick="showTab('master')">Master Data</button><button data-tab="archive" onclick="showTab('archive')">Archive</button></div><b id="welcome" class="hidden">Dashboard</b></div></div><span id="dashPallet" class="hidden">0</span><span id="dashDev" class="hidden">0</span></div>
-<div class="card today-batches-card" id="deliveryMonitoringCard"><div class="compact-monitor-head"><div class="compact-monitor-copy"><h2 id="monitoringHeading">Monitoring Batch BON Produksi Hari Ini</h2><p id="monitoringDescription">Batch BON Produksi yang dibuat hari ini.</p></div><div class="compact-monitor-actions"><button class="secondary smallbtn" onclick="showTab('archive')">REKAP</button><button class="secondary smallbtn" onclick="loadTodayBatchOverview()">REFRESH</button></div></div><div id="todayBatchOverview"><p class="muted">Memuat...</p></div></div>
+<div class="card today-batches-card" id="deliveryMonitoringCard"><div class="compact-monitor-head"><div class="compact-monitor-copy"><h2 id="monitoringHeading">Monitoring BON Hari Ini</h2></div><div class="compact-monitor-actions"><button class="secondary smallbtn" onclick="showTab('archive')">REKAP</button><button class="secondary smallbtn" onclick="loadTodayBatchOverview()">REFRESH</button></div></div><div id="todayBatchOverview"><p class="muted">Memuat...</p></div></div>
 <div class="card today-batches-card hidden" id="stockMonitoringCard"><div class="topline"><div><h2 style="margin:0">Monitoring Stock Taking Hari Ini</h2><p class="muted" style="margin:4px 0 0">Ringkasan hasil scan Stock Taking berdasarkan tanggal hari ini.</p></div><button class="secondary smallbtn" onclick="refreshStockDisplay()">REFRESH</button></div><div id="todayStockOverview"></div></div>
 <div id="reader" class="hidden"></div>
 
@@ -718,13 +731,22 @@ function msg(id,t,err=false){
   target.innerHTML='<div class="notice good">'+esc(t)+'</div>';
  }
 }
-function showDeliverySavedOk(){
- const old=$('deliverySavedPopup');
- if(old)old.remove();
+function showDeliverySavedOk(totalQty=0,totalPallet=0){
+ const old=$('deliverySavedPopup');if(old)old.remove();
+ const qty=Number(totalQty||0).toLocaleString('id-ID',{maximumFractionDigits:2});
+ const pallets=Number(totalPallet||0).toLocaleString('id-ID');
  const popup=document.createElement('div');
  popup.id='deliverySavedPopup';
  popup.className='saved-popup-backdrop';
- popup.innerHTML='<div class="saved-popup" role="alertdialog" aria-modal="true"><div class="saved-popup-icon">✓</div><h3>Berhasil Disimpan</h3><p>Data Delivery berhasil disimpan.</p><button type="button" onclick="ackDeliverySaved()">OK</button></div>';
+ popup.innerHTML=`<div class="saved-popup saved-popup-bon" role="alertdialog" aria-modal="true">
+  <div class="saved-popup-icon">✓</div>
+  <h3>Data BON Produksi berhasil diinput!</h3>
+  <div class="saved-popup-totals">
+   <div><span class="saved-popup-symbol">KG</span><small>Total Qty</small><strong>${qty} KG</strong></div>
+   <div><span class="saved-popup-symbol">▤</span><small>Total Pallet</small><strong>${pallets} PALLET</strong></div>
+  </div>
+  <button type="button" onclick="ackDeliverySaved()">OK</button>
+ </div>`;
  document.body.appendChild(popup);
 }
 function ackDeliverySaved(){
@@ -990,7 +1012,14 @@ async function saveDelivery(){
   if(result.error){if(result.error.code==='23505')throw Error('Barcode '+q+' sudah pernah digunakan pada tanggal '+date+', '+shift+', PIC '+pic+'. Barcode boleh digunakan jika tanggal, shift, atau PIC berbeda.');throw result.error;}
   const wasEdit=!!editId;if(!wasEdit){pendingNewBatchNo=null;pendingNewBatchContext=null;$('saveDeliveryBtn').disabled=false;$('saveDeliveryBtn').textContent='SAVE PART DELIVERY';$('activeBatchNotice').innerHTML='';}cancelDeliveryEdit();
   if(!wasEdit){$('dWeight').value='';$('dQr').value='';}
-  if(wasEdit){msg('dMsg','Perubahan delivery berhasil disimpan.');}else{showDeliverySavedOk();}
+  if(wasEdit){msg('dMsg','Perubahan BON Produksi berhasil disimpan.');}else{
+   const {data:savedRows,error:sumError}=await sb.from('delivery_records')
+    .select('id,weight_kg').eq('session_id',sid);
+   if(sumError)throw sumError;
+   const totalQty=(savedRows||[]).reduce((sum,row)=>sum+Number(row.weight_kg||0),0);
+   const totalPallet=(savedRows||[]).length;
+   showDeliverySavedOk(totalQty,totalPallet);
+  }
   $('dMsg').className='input-live-status';
   if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
   await refresh();
