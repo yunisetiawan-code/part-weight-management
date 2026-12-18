@@ -134,7 +134,8 @@ header .pill{display:none!important}
  object-fit:contain!important;
 }
 #reader canvas{max-width:100%!important}
-body.scanner-active #saveDeliveryBtn{
+body.scanner-active #saveDeliveryBtn,
+body.scanner-active #saveStockBtn{
  position:fixed!important;
  left:14px!important;
  right:14px!important;
@@ -544,7 +545,7 @@ body.scanner-active #reader{
 <div class="dashboard-mode-card" id="dashboardModeCard"><div class="dashboard-mode-title"><span id="dashboardModeIcon">🚚</span><div><strong id="dashboardModeTitle">DASHBOARD DELIVERY</strong><small id="dashboardModeSubtitle">MONITORING BATCH DELIVERY HARI INI</small></div><span class="dashboard-mode-badge" id="dashboardModeBadge">MODE: DELIVERY</span></div></div>
 <div class="card today-batches-card" id="deliveryMonitoringCard"><div class="topline"><div><h2 style="margin:0" id="monitoringHeading">Monitoring Batch Delivery Hari Ini</h2><p class="muted" style="margin:4px 0 0" id="monitoringDescription">Semua batch Delivery (penerimaan barang) yang dibuat hari ini, termasuk yang belum dikirim.</p></div><button class="secondary smallbtn" onclick="loadTodayBatchOverview()">REFRESH</button></div><div id="todayBatchOverview"><p class="muted">Memuat...</p></div></div>
 <div class="card today-batches-card hidden" id="stockMonitoringCard"><div class="topline"><div><h2 style="margin:0">Monitoring Stock Taking Hari Ini</h2><p class="muted" style="margin:4px 0 0">Ringkasan hasil scan Stock Taking berdasarkan tanggal hari ini.</p></div><button class="secondary smallbtn" onclick="refreshStockDisplay()">REFRESH</button></div><div id="todayStockOverview"></div></div>
-
+<div id="reader" class="hidden"></div>
 
 <div id="delivery" class="panel">
 <div class="card" id="deliveryInputCard"><div class="topline"><h2 style="margin:0">Input Delivery</h2><button class="smallbtn" onclick="startNewDeliveryBatch()">＋ BUAT BATCH BARU</button></div>
@@ -553,7 +554,7 @@ body.scanner-active #reader{
 <div class="row compact-pic-shift"><div><label>Shift</label><select id="dSession" onchange="cancelPendingBatchIfChanged();renderDeliveryCurrent()"><option value="Shift 1">Shift 1</option><option value="Shift 2">Shift 2</option><option value="Shift 3">Shift 3</option></select></div><div><label>PIC Delivery</label><select id="dPic" onfocus="ensurePicsLoaded()" onclick="ensurePicsLoaded()" onchange="this.dataset.lastSelected=this.value;cancelPendingBatchIfChanged();renderDeliveryCurrent()"><option value="">Pilih PIC</option></select></div></div>
 <div class="row model-weight-row"><div><label>Model</label><select id="dModel"></select></div><div><label>Berat (KG)</label><input id="dWeight" type="number" inputmode="decimal" step="0.001" min="0.001" placeholder="25.500"></div></div>
 <label>Barcode / Unique QR Code</label><div class="row"><input id="dQr" placeholder="Scan atau ketik barcode"><button class="secondary" onclick="scan('dQr')">Scan</button></div>
-<div id="reader" class="hidden"></div><input type="hidden" id="dEditId"><button id="saveDeliveryBtn" style="width:100%;margin-top:14px" onclick="saveDelivery()">SAVE PART DELIVERY</button><button id="cancelEditBtn" class="secondary hidden" style="width:100%;margin-top:8px" onclick="cancelDeliveryEdit()">BATAL EDIT</button></div>
+<input type="hidden" id="dEditId"><button id="saveDeliveryBtn" style="width:100%;margin-top:14px" onclick="saveDelivery()">SAVE PART DELIVERY</button><button id="cancelEditBtn" class="secondary hidden" style="width:100%;margin-top:8px" onclick="cancelDeliveryEdit()">BATAL EDIT</button></div>
 <div id="deliveryCurrent" class="hidden"></div><div id="waPushPanel" class="hidden"></div>
 <div class="card"><h2>Rekap Delivery per Model</h2><div id="deliverySummary"></div></div></div>
 <div id="archive" class="panel hidden">
@@ -1906,10 +1907,11 @@ async function scan(target){
  const reader=$('reader');
  reader.classList.remove('hidden');
  document.body.classList.add('scanner-active');
+ document.body.dataset.scannerTarget=target;
  if(!reader.querySelector('.scanner-close')){
   const close=document.createElement('button');
   close.type='button';close.className='scanner-close';close.textContent='TUTUP KAMERA';
-  close.onclick=async()=>{try{if(qrScanner)await qrScanner.stop()}catch(e){}reader.classList.add('hidden');document.body.classList.remove('scanner-active');};
+  close.onclick=async()=>{try{if(qrScanner)await qrScanner.stop()}catch(e){}reader.classList.add('hidden');document.body.classList.remove('scanner-active');delete document.body.dataset.scannerTarget;};
   reader.prepend(close);
  }
  if(qrScanner){try{await qrScanner.stop()}catch(e){}}
@@ -1919,12 +1921,12 @@ async function scan(target){
    $(target).value=text;
    try{await qrScanner.stop()}catch(e){}
    reader.classList.add('hidden');
-   document.body.classList.remove('scanner-active');
+   document.body.classList.remove('scanner-active');delete document.body.dataset.scannerTarget;
    if(target==='dQr')$('saveDeliveryBtn').scrollIntoView({behavior:'smooth',block:'center'});
   });
   setTimeout(()=>reader.scrollIntoView({behavior:'smooth',block:'start'}),150);
  }catch(e){
-  reader.classList.add('hidden');document.body.classList.remove('scanner-active');
+  reader.classList.add('hidden');document.body.classList.remove('scanner-active');delete document.body.dataset.scannerTarget;
   msg(target==='dQr'?'dMsg':'sMsg','Kamera tidak dapat dibuka. Izinkan akses kamera atau gunakan scanner eksternal.',true);
  }
 }
