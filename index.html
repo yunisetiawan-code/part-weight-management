@@ -533,6 +533,24 @@ body.scanner-active #reader{
 }
 </style>
 
+
+<style>
+.stock-report-menu-wrap{position:relative;flex:1;min-width:150px}
+.stock-report-menu-wrap>.batch-wa{width:100%;height:100%;min-height:48px}
+.stock-report-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:1000;min-width:220px;background:#fff;border:1px solid #d5dfeb;border-radius:12px;box-shadow:0 8px 24px #102a4330;padding:6px}
+.stock-report-menu button{display:block;width:100%;text-align:left;background:#fff;color:#172b45;padding:12px;border-radius:8px;font-size:14px}
+.stock-report-menu button:hover{background:#edf4fb}
+.stock-taking-print{background:#fff;color:#172b45;border:2px solid #173b67;border-radius:10px;padding:16px;max-width:900px;margin:12px auto}
+.stock-taking-print .st-head{background:#12345a;color:white;text-align:center;padding:15px;border-radius:7px}
+.stock-taking-print .st-head h2{margin:0;font-size:21px}
+.stock-taking-print .st-meta{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px;border:1px solid #b9c9da;margin:10px 0}
+.stock-taking-print table{width:100%;border-collapse:collapse;font-size:13px}
+.stock-taking-print th,.stock-taking-print td{border:1px solid #9eb0c2;padding:7px;text-align:center}
+.stock-taking-print th{background:#e4effa}
+.stock-taking-print .st-total{margin-top:10px;background:#fff2b7;border:1px solid #e8ca54;border-radius:7px;padding:12px;font-weight:900;text-align:right}
+.stock-taking-print .st-foot{margin-top:12px;background:#eaf3ff;padding:10px;border-radius:7px;text-align:center}
+@media print{body *{visibility:hidden!important}#stockTakingFormPreview,#stockTakingFormPreview *{visibility:visible!important}#stockTakingFormPreview{position:absolute;left:0;top:0;width:100%;margin:0;border:0}@page{size:A4 portrait;margin:10mm}}
+</style>
 </head>
 <body>
 <div id="appTopBar" class="app-topbar hidden"><div id="todayTop"></div><div class="topbar-right"><span class="pill" id="roleBadge">USER</span><button class="secondary smallbtn" onclick="logout()">Keluar</button></div></div>
@@ -577,7 +595,15 @@ body.scanner-active #reader{
  <label class="stock-select-all"><input type="checkbox" id="stockSelectAll" onchange="toggleAllStockRows(this.checked)"> Pilih semua</label>
  <button class="secondary smallbtn" onclick="deleteSelectedStockRows()">DELETE PILIHAN</button>
  <button class="danger smallbtn" onclick="deleteAllStockRows()">DELETE ALL</button>
- <button class="batch-wa" onclick="shareStockTakingWhatsApp()">WHATSAPP</button>
+ <div class="stock-report-menu-wrap">
+ <button class="batch-wa" id="stockReportMenuBtn" onclick="toggleStockReportMenu()">▣ FORM LAPORAN ▾</button>
+ <div id="stockReportMenu" class="stock-report-menu hidden">
+  <button onclick="viewStockTakingForm()">Lihat Form Laporan</button>
+  <button onclick="printStockTakingForm()">Cetak (PDF)</button>
+  <button onclick="exportStoCurrentCsv()">Download Excel</button>
+  <button onclick="shareStockTakingWhatsApp()">Kirim via WhatsApp</button>
+ </div>
+</div>
 </div>
 <div id="stockHistoryDisplay"></div></div>
 
@@ -1178,21 +1204,98 @@ async function deleteAllStockRows(){
  await refreshStockDisplay();
  showMessagePopup('Seluruh data Stock Taking pada periode ini berhasil dihapus.',false);
 }
-async function shareStockTakingWhatsApp(){
- const rows=getVisibleStockRows();
- if(!rows.length){showMessagePopup('Belum ada data Stock Taking untuk dikirim.',true);return;}
- const date=$('sDate')?.value||localDateKey(),shift=$('sSession')?.value||'';
- const total=rows.reduce((a,r)=>a+Number(r.weight_kg||0),0);
- const dateLabel=new Date(date+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'});
- const lines=['PT KAYABA INDONESIA','SUMMARY STOCK TAKING','Tanggal : '+dateLabel,'Shift : '+shift,'','No | Model | Kode | Berat (KG)'];
- rows.forEach((r,i)=>lines.push((i+1)+' | '+(r.part_models?.model_code||models.find(m=>String(m.id)===String(r.model_id))?.model_code||'-')+' | '+(r.qr_code||'-')+' | '+fmtKg(r.weight_kg)));
- lines.push('','TOTAL SCAN : '+rows.length,'TOTAL WEIGHT : '+fmtKg(total)+' KG','APPROVE DIGITAL');
- const message=lines.join('\n');
- try{
-  if(navigator.share){await navigator.share({title:'Summary Stock Taking',text:message});}
-  else{window.open('https://wa.me/?text='+encodeURIComponent(message),'_blank');}
- }catch(e){if(e?.name!=='AbortError')showMessagePopup('Tidak dapat membuka WhatsApp: '+(e.message||e),true);}
+
+function toggleStockReportMenu(){
+ const m=$('stockReportMenu');if(m)m.classList.toggle('hidden');
 }
+function closeStockReportMenu(){const m=$('stockReportMenu');if(m)m.classList.add('hidden');}
+function getStockTakingFormData(){
+ const rows=getVisibleStockRows();
+ if(!rows.length){showMessagePopup('Belum ada data Stock Taking untuk dibuat laporan.',true);return null;}
+ const date=$('sDate')?.value||localDateKey(),shift=$('sSession')?.value||'-';
+ const grouped=new Map();
+ rows.forEach(r=>{
+  const code=r.part_models?.model_code||models.find(m=>String(m.id)===String(r.model_id))?.model_code||'-';
+  if(!grouped.has(code))grouped.set(code,[]);
+  grouped.get(code).push(r);
+ });
+ return {rows,date,shift,grouped};
+}
+function buildStockTakingFormHtml(d){
+ const dateLabel=new Date(d.date+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'});
+ let sections='';
+ for(const [code,items] of d.grouped){
+  const total=items.reduce((a,r)=>a+Number(r.weight_kg||0),0);
+  sections+=`<h3 style="color:#12345a;margin:16px 0 7px">MODEL: ${esc(code)}</h3><table><thead><tr><th>No</th><th>Kode / QR</th><th>Waktu</th><th>Berat (KG)</th></tr></thead><tbody>${items.map((r,i)=>`<tr><td>${i+1}</td><td><b>${esc(r.qr_code||'-')}</b></td><td>${r.created_at?new Date(r.created_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}):'-'}</td><td>${fmtKg(r.weight_kg)}</td></tr>`).join('')}</tbody></table><div class="st-total">TOTAL BERAT ${esc(code)}: ${fmtKg(total)} KG</div>`;
+ }
+ return `<div class="stock-taking-print" id="stockTakingFormPrintable"><div class="st-head"><h2>STOCK TAKING REPORT</h2><div>PT KAYABA INDONESIA</div><small>LOGISTICS & WAREHOUSE | PART WEIGHT MANAGEMENT CKD-RM 2026</small></div><div class="st-meta"><div><b>Tanggal STO:</b> ${dateLabel}</div><div><b>Shift:</b> ${esc(d.shift)}</div><div><b>Jumlah scan:</b> ${d.rows.length} data</div><div><b>Model:</b> ${[...d.grouped.keys()].map(esc).join(', ')}</div></div>${sections}<div class="st-foot"><b>STOCK TAKING CKD-RM 2026</b><br>Logistics & Warehouse<br><small>Generated from Part Weight Management</small></div></div>`;
+}
+function viewStockTakingForm(){
+ closeStockReportMenu();const d=getStockTakingFormData();if(!d)return;
+ $('stockTakingFormPreview').innerHTML=buildStockTakingFormHtml(d);
+ $('stockTakingFormModal').classList.remove('hidden');
+}
+function closeStockTakingForm(){$('stockTakingFormModal')?.classList.add('hidden');}
+function printStockTakingForm(){
+ closeStockReportMenu();const d=getStockTakingFormData();if(!d)return;
+ $('stockTakingFormPreview').innerHTML=buildStockTakingFormHtml(d);
+ $('stockTakingFormModal').classList.remove('hidden');
+ setTimeout(()=>window.print(),250);
+}
+function exportStoCurrentCsv(){
+ closeStockReportMenu();const d=getStockTakingFormData();if(!d)return;
+ const lines=[['Tanggal','Shift','Model','Kode QR','Waktu','Berat KG']];
+ d.rows.forEach(r=>lines.push([d.date,d.shift,r.part_models?.model_code||models.find(m=>String(m.id)===String(r.model_id))?.model_code||'-',r.qr_code||'',r.created_at||'',r.weight_kg||0]));
+ const csv='\uFEFF'+lines.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='Stock-Taking-'+d.date+'-'+d.shift.replace(/\s+/g,'-')+'.csv';a.click();URL.revokeObjectURL(a.href);
+}
+async function shareStockTakingWhatsApp(){
+ closeStockReportMenu();const d=getStockTakingFormData();if(!d)return;
+ const htmlForm=buildStockTakingFormHtml(d);
+ const temp=document.createElement('div');temp.style.cssText='position:fixed;left:-10000px;top:0;width:900px;background:#fff;padding:12px';temp.innerHTML=htmlForm;document.body.appendChild(temp);
+ try{
+  const node=temp.querySelector('#stockTakingFormPrintable');
+  const canvas=document.createElement('canvas');const ctx=canvas.getContext('2d');
+  const width=1000;const lineH=34;const rowCount=[...d.grouped.values()].reduce((a,x)=>a+x.length,0);
+  const height=390+rowCount*lineH+d.grouped.size*110;
+  canvas.width=width;canvas.height=height;
+  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,width,height);
+  ctx.fillStyle='#12345a';ctx.fillRect(25,25,950,125);
+  ctx.fillStyle='#ffffff';ctx.textAlign='center';ctx.font='bold 34px Arial';ctx.fillText('STOCK TAKING REPORT',500,75);
+  ctx.font='bold 23px Arial';ctx.fillText('PT KAYABA INDONESIA',500,112);
+  ctx.font='18px Arial';ctx.fillText('LOGISTICS & WAREHOUSE | PART WEIGHT MANAGEMENT CKD-RM 2026',500,138);
+  const dateLabel=new Date(d.date+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'});
+  ctx.textAlign='left';ctx.fillStyle='#173b67';ctx.font='bold 23px Arial';
+  ctx.fillText('Tanggal STO: '+dateLabel,45,195);ctx.fillText('Shift: '+d.shift,520,195);
+  ctx.fillText('Jumlah scan: '+d.rows.length+' data',45,235);
+  let y=285;
+  for(const [code,items] of d.grouped){
+   const total=items.reduce((a,r)=>a+Number(r.weight_kg||0),0);
+   ctx.fillStyle='#dcecff';ctx.fillRect(35,y,930,45);ctx.fillStyle='#12345a';ctx.font='bold 24px Arial';ctx.fillText('MODEL: '+code,55,y+31);y+=60;
+   ctx.fillStyle='#12345a';ctx.fillRect(35,y,930,38);ctx.fillStyle='#fff';ctx.font='bold 17px Arial';ctx.fillText('NO',55,y+25);ctx.fillText('KODE / QR',150,y+25);ctx.fillText('WAKTU',650,y+25);ctx.fillText('BERAT (KG)',820,y+25);y+=38;
+   items.forEach((r,i)=>{
+    ctx.fillStyle=i%2?'#f3f7fc':'#ffffff';ctx.fillRect(35,y,930,lineH);
+    ctx.fillStyle='#172b45';ctx.font='18px Arial';
+    const tm=r.created_at?new Date(r.created_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}):'-';
+    ctx.fillText(String(i+1),55,y+23);ctx.fillText(String(r.qr_code||'-').slice(0,36),150,y+23);ctx.fillText(tm,650,y+23);ctx.fillText(fmtKg(r.weight_kg),840,y+23);y+=lineH;
+   });
+   ctx.fillStyle='#fff2b7';ctx.fillRect(35,y,930,48);ctx.fillStyle='#173b67';ctx.font='bold 22px Arial';ctx.fillText('TOTAL BERAT '+code+': '+fmtKg(total)+' KG',55,y+31);y+=68;
+  }
+  ctx.fillStyle='#eaf3ff';ctx.fillRect(35,y,930,65);ctx.fillStyle='#173b67';ctx.textAlign='center';ctx.font='bold 21px Arial';ctx.fillText('STOCK TAKING CKD-RM 2026',500,y+27);ctx.font='17px Arial';ctx.fillText('Logistics & Warehouse',500,y+51);
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+  if(!blob)throw new Error('Gagal membuat gambar laporan.');
+  const file=new File([blob],'Stock-Taking-'+d.date+'.png',{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+   await navigator.share({files:[file],title:'Stock Taking Report',text:'Stock Taking Report – '+dateLabel+' | '+d.shift});
+  }else{
+   const a=document.createElement('a');const url=URL.createObjectURL(blob);a.href=url;a.download=file.name;a.click();
+   showMessagePopup('Gambar laporan sudah diunduh. Buka WhatsApp, pilih lampiran Galeri, lalu kirim gambar Stock Taking.',false);
+   setTimeout(()=>URL.revokeObjectURL(url),30000);
+  }
+ }catch(e){if(e?.name!=='AbortError')showMessagePopup('Gagal membuat/membagikan gambar: '+(e.message||e),true);}
+ finally{temp.remove();}
+}
+
 async function refreshStockDisplay(){
  const box=$('stockHistoryDisplay');if(box)box.innerHTML='<p class="muted">Memuat data Stock Taking...</p>';
  const {data,error}=await sb.from('stock_taking_records').select('*,part_models(model_code),stock_taking_periods(work_sessions(work_date,session_code))').order('created_at',{ascending:false}).limit(1000);
@@ -1943,7 +2046,12 @@ window.addEventListener('load',async()=>{
   showMessagePopup('Koneksi aplikasi ke Supabase gagal: '+(e.message||'Periksa koneksi internet.'),true);
  }
 })
-</script></body></html>
+</script><div id="stockTakingFormModal" class="modal hidden" style="position:fixed;inset:0;z-index:2000;background:#0009;overflow:auto;padding:16px">
+ <div style="max-width:940px;margin:20px auto;background:#f3f6fa;border-radius:14px;padding:12px">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>PREVIEW FORM STOCK TAKING</b><button class="secondary" onclick="closeStockTakingForm()">TUTUP</button></div>
+  <div id="stockTakingFormPreview"></div>
+ </div>
+</div></body></html>
 <style>
 .stock-dashboard-model-summary{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .stock-dashboard-model-summary span{background:#e4effb;color:#17365f;border-radius:10px;padding:8px 11px;font-size:13px;font-weight:800}
