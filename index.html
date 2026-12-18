@@ -302,6 +302,13 @@ body.scanner-active #reader{
 #stockHistoryCard td{padding:10px 7px;border-bottom:1px solid #dce3eb}
 #stockHistoryCard .batch-overall-summary{margin-top:12px}
 
+
+/* Stock Taking: Model Part and Actual Weight side by side */
+.stock-model-weight-row{display:grid;grid-template-columns:1fr 1fr;gap:9px;align-items:end;margin-top:2px}
+.stock-model-weight-row>div{min-width:0}
+.stock-model-weight-row label{margin:12px 0 6px}
+.stock-model-weight-row select,.stock-model-weight-row input{min-width:0;width:100%;padding:13px 10px;font-size:15px}
+@media(max-width:360px){.stock-model-weight-row{gap:6px}.stock-model-weight-row select,.stock-model-weight-row input{padding:11px 7px;font-size:14px}}
 </style>
 <style>
 .stock-save-btn{font-size:18px!important;font-weight:900!important;padding:16px!important;background:#176fae!important;color:#fff!important;border-radius:14px!important}
@@ -673,7 +680,7 @@ header small{font-size:13px!important;line-height:1.1!important}
 <div id="stock" class="panel hidden">
 <div class="card" id="stockInputCard"><div class="topline"><h2 style="margin:0">Entry Stock Taking</h2><span class="pill" style="background:#fff0b8;color:#17365f">MODE: STOCK TAKING</span></div>
 <div class="row"><div><label>Tanggal STO</label><input id="sDate" type="date" onchange="refreshStockDisplay()"></div><div><label>Shift</label><select id="sSession" onchange="refreshStockDisplay()"><option>Shift 1</option><option>Shift 2</option><option>Shift 3</option></select></div></div>
-<label>Model Part</label><select id="sModel"></select><label>Berat aktual (KG)</label><input id="sWeight" type="number" step="0.001" min="0.001" placeholder="Masukkan berat aktual"><label>Unique QR Code</label><div class="row"><input id="sQr" placeholder="Scan / ketik kode QR"><button class="secondary" onclick="scan('sQr')">Scan QR</button></div><button id="saveStockBtn" class="stock-save-btn" style="width:100%;margin-top:14px" onclick="saveStock()">SAVE STOCK TAKING</button></div>
+<div class="model-weight-row stock-model-weight-row"><div><label>Model Part</label><select id="sModel"></select></div><div><label>Berat Aktual (KG)</label><input id="sWeight" type="number" inputmode="decimal" step="0.001" min="0.001" placeholder="Masukkan berat"></div></div><label>Unique QR Code</label><div class="row"><input id="sQr" placeholder="Scan / ketik kode QR"><button class="secondary" onclick="scan('sQr')">Scan QR</button></div><button id="saveStockBtn" class="stock-save-btn" style="width:100%;margin-top:14px" onclick="saveStock()">SAVE STOCK TAKING</button></div>
 <div class="card" id="stockHistoryCard"><div class="topline"><div><h2 style="margin:0">Riwayat Transaksi Stock Taking</h2><p class="muted" style="margin:4px 0 0">Hanya data Stock Taking sesuai tanggal dan shift yang dipilih.</p></div><button class="secondary smallbtn" onclick="refreshStockDisplay()">REFRESH</button></div><div class="stock-history-toolbar">
  <label class="stock-select-all"><input type="checkbox" id="stockSelectAll" onchange="toggleAllStockRows(this.checked)"> Pilih semua</label>
  <button class="secondary smallbtn" onclick="deleteSelectedStockRows()">DELETE PILIHAN</button>
