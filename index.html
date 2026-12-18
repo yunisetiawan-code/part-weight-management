@@ -760,6 +760,8 @@ function updateDashboardMode(t){
 }
 
 async function showTab(t){
+ // Tutup scanner setiap user berpindah menu agar kamera tidak tetap aktif di halaman lain.
+ await stopActiveScanner();
  if(t==='master'&&appRole!=='admin'){alert('Menu Master Data hanya dapat diakses Admin.');return}
  document.querySelectorAll('.panel').forEach(x=>x.classList.add('hidden'));
  const target=$(t);
@@ -2042,6 +2044,17 @@ async function submitStockTakingWhatsApp(){
 
 async function saveBaan(pid,mid){if(appRole!=='admin'){alert('Hanya Admin yang dapat mengubah saldo BAAN.');return}let v=Number($('baan_'+mid).value);if(!Number.isFinite(v)||v<0){alert('Isi saldo BAAN yang valid');return}let {error}=await sb.from('stock_baan_balances').upsert({period_id:pid,model_id:mid,baan_weight_kg:v,updated_by:user.id},{onConflict:'period_id,model_id'});if(error){alert(error.message);return}await refresh()}
 function exportCsv(){let lines=[['Module','Date','Shift','PIC','Model','Unique QR','Weight KG']];cachedDelivery.forEach(r=>lines.push(['Delivery',r.work_sessions?.work_date,r.work_sessions?.session_code,r.pic_name,r.part_models?.model_code,r.qr_code,r.weight_kg]));cachedStock.forEach(r=>lines.push(['Stock Taking',r.stock_taking_periods?.work_sessions?.work_date,r.stock_taking_periods?.work_sessions?.session_code,'',r.part_models?.model_code,r.qr_code,r.weight_kg]));let csv=lines.map(a=>a.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');let blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='part-weight-report.csv';a.click();URL.revokeObjectURL(a.href)}
+async function stopActiveScanner(){
+ const reader=$('reader');
+ if(qrScanner){
+  try{if(qrScanner.isScanning)await qrScanner.stop()}catch(e){console.warn('Stop kamera:',e)}
+  try{await qrScanner.clear()}catch(e){}
+  qrScanner=null;
+ }
+ if(reader)reader.classList.add('hidden');
+ document.body.classList.remove('scanner-active');
+ delete document.body.dataset.scannerTarget;
+}
 async function scan(target){
  const reader=$('reader');
  reader.classList.remove('hidden');
@@ -2050,7 +2063,7 @@ async function scan(target){
  if(!reader.querySelector('.scanner-close')){
   const close=document.createElement('button');
   close.type='button';close.className='scanner-close';close.textContent='TUTUP KAMERA';
-  close.onclick=async()=>{try{if(qrScanner)await qrScanner.stop()}catch(e){}reader.classList.add('hidden');document.body.classList.remove('scanner-active');delete document.body.dataset.scannerTarget;};
+  close.onclick=stopActiveScanner;
   reader.prepend(close);
  }
  if(qrScanner){try{await qrScanner.stop()}catch(e){}}
@@ -2058,14 +2071,12 @@ async function scan(target){
  try{
   await qrScanner.start({facingMode:'environment'},{fps:10,qrbox:{width:230,height:230}},async text=>{
    $(target).value=text;
-   try{await qrScanner.stop()}catch(e){}
-   reader.classList.add('hidden');
-   document.body.classList.remove('scanner-active');delete document.body.dataset.scannerTarget;
+   await stopActiveScanner();
    if(target==='dQr')$('saveDeliveryBtn').scrollIntoView({behavior:'smooth',block:'center'});
   });
   setTimeout(()=>reader.scrollIntoView({behavior:'smooth',block:'start'}),150);
  }catch(e){
-  reader.classList.add('hidden');document.body.classList.remove('scanner-active');delete document.body.dataset.scannerTarget;
+  await stopActiveScanner();
   msg(target==='dQr'?'dMsg':'sMsg','Kamera tidak dapat dibuka. Izinkan akses kamera atau gunakan scanner eksternal.',true);
  }
 }
