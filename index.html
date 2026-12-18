@@ -644,29 +644,29 @@ header small{font-size:13px!important;line-height:1.1!important}
 </style>
 
 <style>
-/* Stock Taking save confirmation: anchored visually around the SAVE button area */
+/* Compact Stock Taking confirmation: small card just above SAVE button, without a full-screen dark layer */
 #stockSavedPopup.stock-save-confirm-backdrop{
- position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;
- display:block!important;overflow-y:auto!important;box-sizing:border-box!important;padding:12px!important;margin:0!important;
- z-index:2147483646!important;background:rgba(12,25,42,.58)!important;
+ position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;
+ display:block!important;overflow:visible!important;box-sizing:border-box!important;padding:0!important;margin:0!important;
+ z-index:2147483646!important;background:transparent!important;pointer-events:none!important;
 }
 #stockSavedPopup .stock-save-confirm{
- position:absolute!important;left:50%!important;top:50%;transform:translateX(-50%)!important;
- width:min(100%,390px)!important;max-height:calc(100dvh - 24px)!important;overflow-y:auto!important;
- box-sizing:border-box!important;margin:0!important;padding:25px 20px 20px!important;border-radius:25px!important;
- box-shadow:0 18px 55px rgba(0,0,0,.3)!important;text-align:center!important;
+ position:fixed!important;left:50%!important;top:12px;transform:translateX(-50%)!important;
+ width:min(calc(100vw - 32px),420px)!important;max-height:calc(100dvh - 24px)!important;overflow-y:auto!important;
+ box-sizing:border-box!important;margin:0!important;padding:13px 15px 12px!important;border-radius:17px!important;
+ box-shadow:0 8px 28px rgba(0,0,0,.22)!important;text-align:left!important;pointer-events:auto!important;
+ border:1px solid #a9dfbb!important;
 }
-#stockSavedPopup .stock-confirm-close{position:absolute;right:12px;top:10px;width:34px;height:34px;border:0;border-radius:50%;background:#f0f4f8;color:#24364b;font-size:25px;line-height:1}
-#stockSavedPopup .saved-popup-icon{width:66px;height:66px;background:#159447;color:#fff;font-size:40px;margin:0 auto 14px}
-#stockSavedPopup .stock-save-confirm h3{font-size:21px;line-height:1.25;color:#102b50;margin:0 0 18px}
-#stockSavedPopup .stock-confirm-summary{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#edf5fd;border-radius:15px;padding:14px 8px;margin-bottom:12px}
-#stockSavedPopup .stock-confirm-summary>div{display:flex;flex-direction:column;gap:5px;min-width:0}
-#stockSavedPopup .stock-confirm-summary>div+div{border-left:1px solid #c5d4e5}
-#stockSavedPopup .stock-confirm-summary small{font-size:11px;color:#62758a;font-weight:800}
-#stockSavedPopup .stock-confirm-summary b{font-size:16px;color:#153e6b;overflow-wrap:anywhere}
-#stockSavedPopup .stock-confirm-code{margin:8px 0 18px;color:#1d3554;font-size:15px}
-#stockSavedPopup .stock-confirm-ok{width:100%;padding:14px!important;background:#118b42!important;color:white!important;border:0!important;border-radius:13px!important;font-size:17px!important;font-weight:900!important}
-@media(max-width:360px){#stockSavedPopup .stock-save-confirm{padding:22px 14px 16px!important}#stockSavedPopup .stock-confirm-summary b{font-size:14px}}
+#stockSavedPopup .stock-confirm-close{position:absolute;right:8px;top:7px;width:27px;height:27px;border:0;border-radius:50%;background:#edf5ef;color:#24364b;font-size:20px;line-height:1}
+#stockSavedPopup .saved-popup-icon{display:none!important}
+#stockSavedPopup .stock-save-confirm h3{font-size:15px;line-height:1.2;color:#11643a;margin:0 28px 8px 0;text-align:left}
+#stockSavedPopup .stock-confirm-summary{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#eff8f1;border-radius:10px;padding:8px 9px;margin:0 0 7px}
+#stockSavedPopup .stock-confirm-summary>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+#stockSavedPopup .stock-confirm-summary>div+div{border-left:1px solid #c5d4e5;padding-left:8px}
+#stockSavedPopup .stock-confirm-summary small{font-size:9px;color:#62758a;font-weight:800}
+#stockSavedPopup .stock-confirm-summary b{font-size:13px;color:#153e6b;overflow-wrap:anywhere}
+#stockSavedPopup .stock-confirm-code{margin:0 0 8px;color:#1d3554;font-size:11px}
+#stockSavedPopup .stock-confirm-ok{width:auto!important;min-width:88px!important;padding:7px 18px!important;background:#118b42!important;color:white!important;border:0!important;border-radius:9px!important;font-size:13px!important;font-weight:900!important;display:block!important;margin-left:auto!important}
 </style>
 
 </head>
@@ -832,16 +832,17 @@ function showStockSavedPopup(model,weight,qr){
   <button type="button" class="stock-confirm-ok" onclick="ackStockSaved()">OK</button>
  </div>`;
  document.body.appendChild(popup);
- // Let the confirmation sit over the SAVE area, not at the top of a long mobile page.
+ // Compact confirmation is anchored just above the SAVE button and does not dim/cover the page.
  requestAnimationFrame(()=>{
-  const card=$('stockInputCard'),save=$('saveStockBtn'),dialog=popup.querySelector('.stock-save-confirm');
-  if(!card||!save||!dialog)return;
-  const cardRect=card.getBoundingClientRect(),saveRect=save.getBoundingClientRect();
+  const save=$('saveStockBtn'),dialog=popup.querySelector('.stock-save-confirm');
+  if(!save||!dialog)return;
+  const saveRect=save.getBoundingClientRect();
   const dialogHeight=dialog.getBoundingClientRect().height;
-  const preferred=saveRect.top+saveRect.height/2-dialogHeight/2;
-  const minTop= Math.max(12, Math.min(cardRect.top+12, window.innerHeight-dialogHeight-12));
-  const maxTop= Math.max(minTop, Math.min(window.innerHeight-dialogHeight-12, cardRect.bottom-dialogHeight-12));
-  dialog.style.top=Math.max(minTop,Math.min(preferred,maxTop))+'px';
+  const gap=8;
+  let top=saveRect.top-dialogHeight-gap;
+  if(top<8) top=Math.min( saveRect.bottom+gap, window.innerHeight-dialogHeight-8 );
+  top=Math.max(8,Math.min(top,window.innerHeight-dialogHeight-8));
+  dialog.style.top=top+'px';
  });
 }
 function ackStockSaved(){
