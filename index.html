@@ -551,6 +551,24 @@ body.scanner-active #reader{
 .stock-taking-print .st-foot{margin-top:12px;background:#eaf3ff;padding:10px;border-radius:7px;text-align:center}
 @media print{body *{visibility:hidden!important}#stockTakingFormPreview,#stockTakingFormPreview *{visibility:visible!important}#stockTakingFormPreview{position:absolute;left:0;top:0;width:100%;margin:0;border:0}@page{size:A4 portrait;margin:10mm}}
 </style>
+
+<style>
+.delivery-locked-overlay{position:fixed;inset:0;z-index:5000;background:rgba(8,22,40,.58);display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box}
+.delivery-locked-overlay.hidden{display:none!important}
+.delivery-locked-dialog{width:min(100%,560px);background:#fff;border:3px solid #e8eef5;border-radius:26px;overflow:hidden;box-shadow:0 18px 55px #0005;color:#122c4b}
+.delivery-locked-head{background:linear-gradient(110deg,#075da7,#0877c8);color:white;padding:18px 20px;display:flex;align-items:center;gap:14px}
+.delivery-locked-check{width:54px;height:54px;flex:0 0 54px;border-radius:50%;background:#28b879;border:5px solid white;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:900}
+.delivery-locked-head strong{font-size:clamp(20px,5vw,29px);line-height:1.15;flex:1}
+.delivery-locked-close{border:0;background:transparent;color:#fff;font-size:32px;padding:0 4px}
+.delivery-locked-body{padding:22px;display:grid;grid-template-columns: minmax(100px, .8fr) 1.2fr;gap:16px;align-items:center}
+.delivery-locked-illustration{font-size:76px;text-align:center;line-height:1.25}
+.delivery-locked-body h3{font-size:clamp(19px,4.5vw,25px);margin:0 0 12px}
+.delivery-locked-body p{font-size:clamp(15px,3.8vw,19px);line-height:1.45;margin:0}
+.delivery-locked-highlight{display:inline-block;background:#dceeff;padding:2px 8px;border-radius:9px;font-weight:900}
+.delivery-locked-action{padding:0 22px 22px}
+.delivery-locked-action button{width:100%;background:#0870c6;color:white;border:0;border-radius:15px;padding:16px 10px;font-size:clamp(17px,4.5vw,22px);font-weight:900}
+@media(max-width:390px){.delivery-locked-body{grid-template-columns:1fr;gap:5px}.delivery-locked-illustration{font-size:54px}.delivery-locked-body{text-align:center}}
+</style>
 </head>
 <body>
 <div id="appTopBar" class="app-topbar hidden"><div id="todayTop"></div><div class="topbar-right"><span class="pill" id="roleBadge">USER</span><button class="secondary smallbtn" onclick="logout()">Keluar</button></div></div>
@@ -1310,6 +1328,14 @@ async function refreshStockDisplay(){
 async function refresh(){let {data:d,error:de}=await sb.from('delivery_records').select('*,part_models(model_code),work_sessions(id,work_date,session_code,pic_name,batch_no)').order('created_at',{ascending:false}).limit(1000);if(de){console.error(de);return}cachedDelivery=d||[];render();if(!$('delivery')?.classList.contains('hidden'))await loadTodayBatchOverview();if(!$('stock')?.classList.contains('hidden'))await refreshStockDisplay()}
 function fmtKg(value){const n=Number(value||0);return n.toFixed(3).replace(/\.?0+$/,'');}
 function render(){const batchGroups=new Map();cachedDelivery.forEach(r=>{const sid=String(r.session_id||'');if(!batchGroups.has(sid))batchGroups.set(sid,{session:r.work_sessions||{},rows:[]});batchGroups.get(sid).rows.push(r)});$('deliverySummary').innerHTML=[...batchGroups.entries()].map(([sid,g])=>{const total=g.rows.reduce((a,r)=>a+Number(r.weight_kg||0),0);const modelGroups=models.map(m=>({m,rows:g.rows.filter(r=>String(r.model_id)===String(m.id))})).filter(x=>x.rows.length);return `<div class="modelbox"><h3>${esc(g.session.work_date||'')} • ${esc(g.session.session_code||'')} • Batch #${g.session.batch_no||1} • ${esc(g.session.pic_name||g.rows[0]?.pic_name||'-')}</h3><div class="total">${fmtKg(total)} KG</div><b>${g.rows.length} PALLET</b>${modelGroups.map(mg=>`<div style="margin-top:10px"><b>${esc(mg.m.model_code)}</b>${mg.rows.map((r,i)=>`<div class="record"><span>${i+1}. ${esc(r.qr_code)}</span><b>${fmtKg(r.weight_kg)} KG</b></div>`).join('')}</div>`).join('')}</div>`}).join('')||'<p class="muted">Belum ada data Delivery.</p>';const todayKey=new Date().toLocaleDateString('en-CA');const todayRows=cachedDelivery.filter(r=>r.work_sessions?.work_date===todayKey);$('dashPallet').textContent=todayRows.length;$('dashDev').textContent='—';$('history').innerHTML=cachedDelivery.slice(0,12).map(r=>`<div class="record"><span>${esc(r.part_models?.model_code)} • ${esc(r.qr_code)}<br><small>${esc(r.work_sessions?.work_date||'')}</small></span><b>${fmtKg(r.weight_kg)} KG</b></div>`).join('')||'Belum ada data.';renderDeliveryCurrent()}
+function showDeliveryLockedPopup(){
+ if(window.deliveryLockedPopupShown)return;
+ window.deliveryLockedPopupShown=true;
+ const el=$('deliveryLockedPopup');if(el)el.classList.remove('hidden');
+}
+function closeDeliveryLockedPopup(){
+ const el=$('deliveryLockedPopup');if(el)el.classList.add('hidden');
+}
 async function renderDeliveryCurrent(){
  const date=$('dDate')?.value,shift=$('dSession')?.value,pic=$('dPic')?.value,box=$('deliveryCurrent');
  if(!box||!date||!shift)return;
@@ -1336,11 +1362,16 @@ async function renderDeliveryCurrent(){
  const batchNotice=$('activeBatchNotice');
  if(currentBatchLocked && !pendingNewBatchNo){
   if(saveButton){saveButton.disabled=true;saveButton.textContent='BUAT BATCH BARU TERLEBIH DAHULU';}
-  if(batchNotice)batchNotice.innerHTML='<div class="notice" style="border-color:#16834a;background:#eefaf1"><b>Batch terakhir sudah SENT / LOCKED.</b><p class="muted">Tekan tombol BUAT BATCH BARU untuk melanjutkan input tanpa mengubah batch lama.</p></div>';
+  if(batchNotice)batchNotice.innerHTML='';
+  showDeliveryLockedPopup();
  }else if(pendingNewBatchNo){
+  window.deliveryLockedPopupShown=false;
+  closeDeliveryLockedPopup();
   if(saveButton){saveButton.disabled=false;saveButton.textContent='SAVE KE BATCH BARU';}
   if(batchNotice)batchNotice.innerHTML='<div class="notice" style="border-color:#16834a;background:#eefaf1"><b>BATCH BARU DISIAPKAN: #'+pendingNewBatchNo+'</b><p class="muted">Input berikutnya akan masuk ke batch baru. Batch lama tetap terkunci.</p></div>';
  }else{
+  window.deliveryLockedPopupShown=false;
+  closeDeliveryLockedPopup();
   if(saveButton){saveButton.disabled=false;saveButton.textContent='SAVE PART DELIVERY';}
   if(batchNotice)batchNotice.innerHTML='';
  }
@@ -2051,7 +2082,25 @@ window.addEventListener('load',async()=>{
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>PREVIEW FORM STOCK TAKING</b><button class="secondary" onclick="closeStockTakingForm()">TUTUP</button></div>
   <div id="stockTakingFormPreview"></div>
  </div>
-</div></body></html>
+</div>
+<div id="deliveryLockedPopup" class="delivery-locked-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="deliveryLockedTitle">
+ <div class="delivery-locked-dialog">
+  <div class="delivery-locked-head">
+   <div class="delivery-locked-check">✓</div>
+   <strong id="deliveryLockedTitle">Batch Sudah Dikirim</strong>
+   <button class="delivery-locked-close" aria-label="Tutup" onclick="closeDeliveryLockedPopup()">×</button>
+  </div>
+  <div class="delivery-locked-body">
+   <div class="delivery-locked-illustration">📋📦</div>
+   <div>
+    <h3>Batch terakhir sudah <span class="delivery-locked-highlight">SENT / LOCKED.</span></h3>
+    <p>Untuk melanjutkan input Delivery, buat batch baru. Data batch sebelumnya tetap aman dan tidak dapat diubah.</p>
+   </div>
+  </div>
+  <div class="delivery-locked-action"><button onclick="startNewDeliveryBatch()">＋ BUAT BATCH BARU</button></div>
+ </div>
+</div>
+</body></html>
 <style>
 .stock-dashboard-model-summary{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .stock-dashboard-model-summary span{background:#e4effb;color:#17365f;border-radius:10px;padding:8px 11px;font-size:13px;font-weight:800}
