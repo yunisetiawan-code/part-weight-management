@@ -2392,7 +2392,22 @@ async function swLoadHistory(){
  $('swHistory').innerHTML=(data||[]).map(c=>{const lots=c.supplier_weight_check_lots||[],ok=lots.filter(x=>x.status==='OK').length,warning=lots.filter(x=>x.status==='WARNING').length,major=lots.filter(x=>x.status==='MAJOR').length,ng=lots.filter(x=>x.status==='NG').length,ready=c.status==='COMPLETED'&&lots.length===Number(c.target_lots);
  return `<div class="card"><b>${esc(c.supplier_name)}</b><div class="muted">${esc(c.check_date)} · PIC ${esc(c.pic_name)} · ${lots.length}/${c.target_lots} lot · ${esc(c.status)}</div><div>OK ${ok} | Warning ${warning} | Major ${major} | NG ${ng}</div>
  ${c.status==='OPEN'?`<button class="secondary smallbtn" onclick="swResumeCheck('${c.id}')">LANJUTKAN DRAFT</button>`:''}
- <div style="margin-top:10px"><label style="display:block;font-weight:700;margin-bottom:5px">KIRIM / CETAK LAPORAN</label><select class="sw-report-action" style="width:100%;padding:12px 14px;border:1px solid #cbd5e1;border-radius:12px;background:#f1f7ff;color:#17365f;font-weight:700;appearance:auto;box-shadow:0 2px 6px #17365f12" ${ready?'':'disabled'} onchange="swReportAction('${c.id}',this.value);this.value=''"><option value="">⚡ Pilih tindakan laporan...</option><option value="png">🖼️ Download laporan gambar (PNG)</option><option value="pdf">📄 Cetak / Simpan PDF</option><option value="wa">💬 Bagikan ke WhatsApp</option><option value="email">✉️ Kirim melalui Email</option><option value="print">🖨️ Print langsung</option><option value="csv">📊 Download CSV / Excel</option></select>${ready?'':'<div class="muted" style="margin-top:5px">Laporan aktif setelah seluruh sampling selesai.</div>'}</div></div>`}).join('')||'<p class="muted">Belum ada riwayat pemeriksaan.</p>';
+ <div style="margin-top:10px"><label style="display:block;font-weight:700;margin-bottom:5px">KIRIM / CETAK LAPORAN</label><select class="sw-report-action" style="width:100%;padding:12px 14px;border:1px solid #cbd5e1;border-radius:12px;background:#f1f7ff;color:#17365f;font-weight:700;appearance:auto;box-shadow:0 2px 6px #17365f12" ${ready?'':'disabled'} onchange="swReportAction('${c.id}',this.value);this.value=''"><option value="">⚡ Pilih tindakan laporan...</option><option value="png">🖼️ Download laporan gambar (PNG)</option><option value="pdf">📄 Cetak / Simpan PDF</option><option value="wa">💬 Bagikan ke WhatsApp</option><option value="email">✉️ Kirim melalui Email</option><option value="print">🖨️ Print langsung</option><option value="csv">📊 Download CSV / Excel</option></select>${ready?'':'<div class="muted" style="margin-top:5px">Laporan aktif setelah seluruh sampling selesai.</div>'}</div>${appRole==='admin'?`<button class="danger smallbtn" style="width:100%;margin-top:10px" onclick="swDeleteSession('${c.id}')">🗑 HAPUS SESSION</button>`:''}</div>`}).join('')||'<p class="muted">Belum ada riwayat pemeriksaan.</p>';
+}
+
+async function swDeleteSession(id){
+ if(appRole!=='admin'){alert('Hanya Admin yang boleh menghapus session.');return;}
+ const c=await swFetchCheck(id);
+ const lots=c.supplier_weight_check_lots||[];
+ const label=`Supplier: ${c.supplier_name}\nTanggal: ${c.check_date}\nStatus: ${c.status}\nJumlah lot: ${lots.length}`;
+ if(!confirm(`HAPUS SESSION INI?\n\n${label}\n\nSeluruh detail lot dan session akan dihapus permanen. Tindakan ini tidak dapat dibatalkan.`))return;
+ const child=await sb.from('supplier_weight_check_lots').delete().eq('check_id',id);
+ if(child.error){alert('Gagal menghapus detail lot: '+child.error.message);return;}
+ const head=await sb.from('supplier_weight_checks').delete().eq('id',id);
+ if(head.error){alert('Detail lot terhapus, tetapi session gagal dihapus: '+head.error.message);await swLoadHistory();return;}
+ if(swActive?.id===id){swActive=null;swLots=[];swEditingLotId=null;$('swOperator')?.classList.add('hidden');$('swAdminSetup')?.classList.remove('hidden');}
+ alert('Session dan seluruh detail lot berhasil dihapus.');
+ await swLoadHistory();await swLoadOpenChecks();
 }
 
 async function swOpenPhoto(path){const {data,error}=await sb.storage.from('supplier-weight-evidence').createSignedUrl(path,300);if(error){alert(error.message);return;}window.open(data.signedUrl,'_blank');}
