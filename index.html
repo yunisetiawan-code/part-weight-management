@@ -708,6 +708,28 @@ header small{font-size:13px!important;line-height:1.1!important}
 }
 </style>
 
+
+<style id="sw-mobile-visual-refresh">
+/* Supplier weighing: clearer mobile-first hierarchy */
+#supplier .card:has(> h2:first-child){padding:18px 14px}
+#supplier .card>h2{font-size:clamp(22px,5.5vw,29px);line-height:1.2;color:#102d50;margin:4px 0 8px;font-weight:900}
+#supplier .card>p.muted{font-size:16px;line-height:1.45;margin:0 0 16px}
+#swCurrentInfo{display:block!important;background:linear-gradient(135deg,#e9f9ef,#d9f3e2)!important;border:2px solid #65bd82!important;border-radius:18px!important;padding:16px!important;margin:12px 0 16px!important;color:#145b32!important;font-size:16px!important;line-height:1.45!important;font-weight:800!important;box-shadow:0 3px 10px #145b3210}
+#swCurrentInfo .sw-info-name{font-size:clamp(19px,5vw,24px);font-weight:950;line-height:1.25;margin-bottom:10px;color:#07552a}
+#swCurrentInfo .sw-info-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
+#swCurrentInfo .sw-info-item{background:#ffffffb8;border-radius:11px;padding:9px 10px;color:#183653;font-size:14px;font-weight:800;overflow-wrap:anywhere}
+#swOperator>.row{gap:10px!important;align-items:stretch!important;margin:12px 0 16px!important}
+#swOperator>.row button{min-height:58px!important;font-size:14px!important;font-weight:900!important;line-height:1.25!important;border-radius:14px!important;flex:1 1 0;}
+#swOperator .sw-sampling-banner{border:2px solid #9bd9b1!important;background:linear-gradient(120deg,#e6f8ed,#d3f1df)!important;color:#087437!important;border-radius:17px!important;padding:18px 10px!important;margin:12px 0 20px!important;font-size:clamp(20px,5.3vw,26px)!important;font-weight:950!important;text-align:center!important;line-height:1.2}
+#swOperator label{display:block;font-size:16px!important;font-weight:900!important;color:#142d4b!important;margin:16px 0 8px!important;line-height:1.3}
+#swOperator input:not([type=file]),#swOperator select{min-height:58px!important;font-size:18px!important;border:1.7px solid #b8c7d5!important;border-radius:14px!important;padding:13px 15px!important;width:100%;box-sizing:border-box}
+#swOperator .row{gap:10px!important;align-items:stretch}
+#swOperator .row button{min-height:58px!important;font-size:16px!important;font-weight:900!important;border-radius:14px!important;white-space:nowrap}
+#swOperator #swSaveLotBtn,#swOperator #swFinishBtn{min-height:60px!important;font-size:17px!important;font-weight:950!important;border-radius:15px!important}
+#swProgress{background:#f7fafc;border:1px solid #d9e3ec;border-radius:16px;padding:14px!important}
+@media(max-width:420px){#swCurrentInfo .sw-info-grid{grid-template-columns:1fr}#swOperator>.row button{font-size:12px!important;padding:10px 7px!important}#swOperator .row:has(#swBarcode){display:grid!important;grid-template-columns:minmax(0,1fr) 118px!important}#swOperator .row:has(#swSupplierWeight){display:grid!important;grid-template-columns:1fr 1fr!important}}
+</style>
+
 </head>
 <body>
 <div id="appTopBar" class="app-topbar hidden"><div id="todayTop"></div><div class="topbar-right"><span class="pill" id="roleBadge">USER</span><button class="secondary smallbtn" onclick="logout()">Keluar</button></div></div>
@@ -2447,7 +2469,7 @@ function swPartChanged(){const o=$('swPart').selectedOptions[0];$('swModelDispla
 async function swDeleteMasterSupplier(id){if(appRole!=='admin'){alert('Hanya Admin yang dapat menghapus master supplier.');return;}const item=await sb.from('supplier_weight_masters').select('supplier_name').eq('id',id).maybeSingle();if(item.error){alert('Gagal membaca supplier: '+item.error.message);return;}if(!item.data){alert('Supplier tidak ditemukan.');return;}if(!confirm('NONAKTIFKAN MASTER SUPPLIER INI?\n\n'+item.data.supplier_name+'\n\nSupplier akan hilang dari pilihan Entry Data. Riwayat sampling lama tetap aman dan tidak dihapus.'))return;const {error}=await sb.from('supplier_weight_masters').update({is_active:false,updated_by:user.id}).eq('id',id);if(error){alert('Gagal menghapus supplier: '+error.message);return;}msg('swMasterMsg','Master supplier '+item.data.supplier_name+' berhasil dihapus dari daftar aktif.');await swLoadMasterSuppliers();}
 async function swSaveMasterSupplier(){if(appRole!=='admin')return;const name=$('swMasterSupplierName').value.trim(),target=Number($('swMasterTarget').value),tol=Number($('swMasterTolerance').value);if(!name||!Number.isFinite(tol)||tol<0){msg('swMasterMsg','Isi nama supplier dan toleransi yang valid.',true);return;}const {error}=await sb.from('supplier_weight_masters').upsert({supplier_name:name,target_lots:target,ok_tolerance_pct:tol,is_active:true,updated_by:user.id},{onConflict:'supplier_name'});if(error){msg('swMasterMsg',error.message,true);return;}$('swMasterSupplierName').value='';msg('swMasterMsg','Master supplier tersimpan.');await swLoadMasterSuppliers();}
 $('swSupplier')?.addEventListener('change',()=>{const o=$('swSupplier').selectedOptions[0];$('swMasterInfo').textContent=o&&o.value?`Target sampling: ${o.dataset.target} lot | Batas OK: ${o.dataset.tol}%`:'Pilih supplier dari Master Supplier.';});
-function swShowActive(){$('swCurrentInfo').textContent=`${swActive.supplier_name} | ${swActive.check_date} | PIC: ${swActive.pic_name} | Target: ${swActive.target_lots} lot | OK ≤ ${swActive.ok_tolerance_pct}%`;$('swAdminSetup').classList.add('hidden');$('swOperator').classList.remove('hidden');swRenderProgress();}
+function swShowActive(){const info=$('swCurrentInfo');info.innerHTML=`<div class="sw-info-name">🏭 ${esc(swActive.supplier_name||'-')}</div><div class="sw-info-grid"><div class="sw-info-item">📅 Tanggal<br>${esc(swActive.check_date||'-')}</div><div class="sw-info-item">👤 PIC Pemeriksa<br>${esc(swActive.pic_name||'-')}</div><div class="sw-info-item">🎯 Target Sampling<br>${Number(swActive.target_lots||0)} Lot</div><div class="sw-info-item">✅ Toleransi OK<br>≤ ${Number(swActive.ok_tolerance_pct||0)}%</div></div>`;$('swAdminSetup').classList.add('hidden');$('swOperator').classList.remove('hidden');swRenderProgress();}
 async function swCreateCheck(){if(appRole!=='admin')return;const opt=$('swSupplier').selectedOptions[0],supplier=opt?.textContent||'',supplierId=$('swSupplier').value,date=$('swDate').value,pic=$('swPic').value,target=Number(opt?.dataset.target),tol=Number(opt?.dataset.tol);if(!supplierId||!date||!pic){msg('swAdminMsg','Pilih supplier, tanggal, dan PIC.',true);return;}const {data,error}=await sb.from('supplier_weight_checks').insert({supplier_master_id:supplierId,supplier_name:supplier,check_date:date,pic_name:pic,target_lots:target,ok_tolerance_pct:tol,created_by:user.id,status:'OPEN'}).select().single();if(error){msg('swAdminMsg','Gagal memulai pemeriksaan: '+error.message,true);return;}swActive=data;swLots=[];swEditingLotId=null;swShowActive();}
 let swPendingLotSave=null;
 function swSaveLot(){
