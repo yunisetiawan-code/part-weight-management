@@ -2084,30 +2084,86 @@ async function loadStoBodReport(){
  }
 }
 
+async function buildStoBodPeriodImage(report){
+ const entries=report.entries||[];
+ const ids=[...new Set(entries.map(x=>String(x.modelId)))];
+ const modelsSummary=ids.map(id=>{
+  const list=entries.filter(x=>String(x.modelId)===id);
+  const latest=[...list].reverse().find(x=>x.baan!==null)||list[list.length-1];
+  return {code:latest.modelCode,latest};
+ });
+ const totalActual=modelsSummary.reduce((a,m)=>a+Number(m.latest.actual||0),0);
+ const totalBaan=modelsSummary.every(m=>m.latest.baan!==null)?modelsSummary.reduce((a,m)=>a+Number(m.latest.baan||0),0):null;
+ const totalDiff=totalBaan===null?null:totalActual-totalBaan;
+ const width=1080,pad=48,rowH=62,detailH=entries.length*rowH;
+ const height=650+modelsSummary.length*190+detailH+100;
+ const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+ const c=canvas.getContext('2d');
+ const rounded=(x,y,w,h,r,fill,stroke)=>{c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=fill;c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=2;c.stroke();}};
+ const text=(v,x,y,size=24,color='#17365f',weight='600',align='left')=>{c.fillStyle=color;c.font=weight+' '+size+'px Arial';c.textAlign=align;c.fillText(String(v),x,y);};
+ const kg=v=>fmtKg(v)+' KG';
+ c.fillStyle='#f1f5fa';c.fillRect(0,0,width,height);
+ c.fillStyle='#102b50';c.fillRect(0,0,width,190);c.fillStyle='#f4c542';c.fillRect(0,184,width,7);
+ text('PT KAYABA INDONESIA',pad,55,27,'#d8eaff','700');
+ text('BOD REPORT',pad,116,52,'#ffffff','800');
+ text('DAILY STOCK TAKING vs BAAN',pad,158,27,'#d8eaff','700');
+ let y=220;
+ rounded(pad,y,width-pad*2,104,18,'#ffffff','#cfdae7');
+ text('PERIODE',pad+24,y+38,18,'#718096','700');
+ text(stoDateLabel(report.from)+' s.d. '+stoDateLabel(report.to),pad+24,y+76,27,'#17365f','800');
+ y+=135;
+ const summaryStatus=totalDiff===null?'BELUM LENGKAP':Math.abs(totalDiff)<0.001?'OK':'NG';
+ rounded(pad,y,width-pad*2,145,18,'#e8f1fb','#cbd9e8');
+ const metricW=(width-pad*2)/3;
+ const metrics=[['TOTAL ACTUAL',kg(totalActual)],['TOTAL BAAN',totalBaan===null?'BELUM INPUT':kg(totalBaan)],['TOTAL SELISIH',totalDiff===null?'-':(totalDiff>0?'+':'')+kg(totalDiff)]];
+ metrics.forEach((m,i)=>{let x=pad+i*metricW;if(i){c.strokeStyle='#cbd7e5';c.beginPath();c.moveTo(x,y+22);c.lineTo(x,y+123);c.stroke();}text(m[0],x+20,y+48,17,'#61748b','700');text(m[1],x+20,y+91,25,'#17365f','800');});
+ y+=184;
+ rounded(pad,y,width-pad*2,58,12,'#123e70');text('SUMMARY PER MODEL',pad+22,y+38,24,'#ffffff','800');y+=58;
+ modelsSummary.forEach(m=>{
+  const g=m.latest,st=g.status,stColor=st==='OK'?'#168044':st==='NG'?'#c62828':'#a66a00';
+  rounded(pad,y,width-pad*2,158,14,'#ffffff','#d5dfeb');
+  text('MODEL: '+m.code,pad+22,y+38,26,'#123e70','800');
+  text('Tanggal terakhir: '+stoDateLabel(g.date)+' | Shift '+g.shift,pad+22,y+72,19,'#5d6b7b','600');
+  text('Actual: '+kg(g.actual),pad+22,y+111,21,'#17365f','700');
+  text('BAAN: '+(g.baan===null?'Belum input':kg(g.baan)),pad+350,y+111,21,'#17365f','700');
+  text('Selisih: '+(g.variance===null?'-':(g.variance>0?'+':'')+kg(g.variance)),pad+660,y+111,20,'#17365f','700');
+  rounded(width-pad-150,y+22,120,42,20,st==='OK'?'#dcfce7':st==='NG'?'#fee2e2':'#fff1cc');
+  text(st,width-pad-90,y+51,19,stColor,'800','center');
+  y+=174;
+ });
+ y+=8;rounded(pad,y,width-pad*2,58,12,'#123e70');text('DETAIL HARIAN – ACTUAL vs BAAN',pad+22,y+38,23,'#ffffff','800');y+=58;
+ const x=[pad,pad+185,pad+300,pad+455,pad+630,pad+805,width-pad];
+ rounded(pad,y,width-pad*2,48,0,'#dce8f5');
+ ['TANGGAL','SHIFT','MODEL','ACTUAL','BAAN','SELISIH'].forEach((v,i)=>text(v,(x[i]+x[i+1])/2,y+31,16,'#23466f','800','center'));
+ y+=48;
+ entries.forEach((g,i)=>{
+  c.fillStyle=i%2?'#f7faff':'#ffffff';c.fillRect(pad,y,width-pad*2,rowH);c.strokeStyle='#dce5ef';c.strokeRect(pad,y,width-pad*2,rowH);
+  const vals=[stoDateLabel(g.date),g.shift,g.modelCode,kg(g.actual),g.baan===null?'-':kg(g.baan),g.variance===null?'-':(g.variance>0?'+':'')+kg(g.variance)];
+  vals.forEach((v,j)=>text(v,(x[j]+x[j+1])/2,y+38,j===0?16:17,'#17365f','600','center'));
+  y+=rowH;
+ });
+ y+=28;rounded(pad,y,width-pad*2,70,14,summaryStatus==='OK'?'#e2f6e9':'#fff1d6',summaryStatus==='OK'?'#b7e3c5':'#f0d7a5');
+ text((summaryStatus==='OK'?'✓ ':'')+'KESIMPULAN: '+summaryStatus,pad+22,y+44,25,summaryStatus==='OK'?'#16733d':'#9a6500','800');
+ text('Part Weight Management CKD-RM 2026 | Logistics & Warehouse',pad,y+104,17,'#64748b','600');
+ return await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+}
+
 async function shareStoBodReport(){
  const report=window._stoBodReport;
  if(!report?.entries?.length){showMessagePopup('Tampilkan laporan terlebih dahulu.',true);return}
- const lines=['PT KAYABA INDONESIA','BOD REPORT – DAILY STOCK TAKING vs BAAN',
-  'Periode: '+stoDateLabel(report.from)+' s.d. '+stoDateLabel(report.to),''];
- const ids=[...new Set(report.entries.map(x=>x.modelId))];
- ids.forEach(id=>{
-  const list=report.entries.filter(x=>x.modelId===id);
-  const g=[...list].reverse().find(x=>x.baan!==null)||list[list.length-1];
-  lines.push('MODEL: '+g.modelCode);
-  lines.push('Tanggal terakhir: '+stoDateLabel(g.date)+' | '+g.shift);
-  lines.push('Actual: '+fmtKg(g.actual)+' KG');
-  lines.push('BAAN: '+(g.baan===null?'Belum input':fmtKg(g.baan)+' KG'));
-  lines.push('Selisih: '+(g.variance===null?'-':(g.variance>0?'+':'')+fmtKg(g.variance)+' KG'));
-  lines.push('Status: '+g.status,'');
- });
- lines.push('DETAIL HARIAN');
- report.entries.forEach(g=>lines.push(stoDateLabel(g.date)+' | '+g.shift+' | '+g.modelCode+' | Actual '+fmtKg(g.actual)+' KG | BAAN '+(g.baan===null?'-':fmtKg(g.baan)+' KG')+' | Selisih '+(g.variance===null?'-':(g.variance>0?'+':'')+fmtKg(g.variance)+' KG')+' | '+g.status));
- lines.push('','Part Weight Management CKD-RM 2026');
- const text=lines.join('\n');
  try{
-  if(navigator.share)await navigator.share({title:'BOD Stock Taking Report',text});
-  else window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank');
- }catch(e){if(e?.name!=='AbortError')showMessagePopup('Gagal membuka menu berbagi: '+(e.message||e),true)}
+  const blob=await buildStoBodPeriodImage(report);
+  if(!blob)throw new Error('Gagal membuat gambar laporan.');
+  const file=new File([blob],'BOD-Stock-Taking-'+report.from+'-to-'+report.to+'.png',{type:'image/png'});
+  const caption='PT KAYABA INDONESIA – BOD REPORT DAILY STOCK TAKING vs BAAN\nPeriode: '+stoDateLabel(report.from)+' s.d. '+stoDateLabel(report.to)+'\nLaporan visual Actual vs BAAN terlampir.';
+  if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]}))){
+   await navigator.share({title:'BOD Stock Taking Report',text:caption,files:[file]});
+  }else{
+   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+   window.open('https://wa.me/?text='+encodeURIComponent(caption),'_blank');
+   showMessagePopup('Gambar laporan berhasil diunduh. Di WhatsApp, lampirkan file PNG dari folder Download.',false);
+  }
+ }catch(e){if(e?.name!=='AbortError')showMessagePopup('Gagal membuat/membagikan laporan: '+(e.message||e),true)}
 }
 function exportStoBodCsv(){
  const report=window._stoBodReport;
