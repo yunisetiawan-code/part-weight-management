@@ -804,10 +804,16 @@ header small{font-size:13px!important;line-height:1.1!important}
   <div id="swOperator" class="hidden"><div class="notice good" id="swCurrentInfo"></div>
    <div class="row" style="margin:8px 0"><button class="secondary smallbtn" onclick="swBackToSetup()">GANTI SUPPLIER / PEMERIKSAAN</button><button class="danger smallbtn" onclick="swDeleteDraft()">HAPUS DRAFT</button></div>
    <div id="swSamplingNumber" class="sw-sampling-banner">SAMPLING KE-1 DARI 5</div>
+   <div class="card" style="background:#eef8f3;border:1px solid #b9e4cf;margin:10px 0;padding:12px">
+    <h3 style="margin:0 0 6px;color:#087443">📷 FOTO LABEL ASN – ISI OTOMATIS</h3>
+    <p class="muted" style="margin:0 0 8px">Foto label pada box. Sistem OCR membaca ASN, part/model, QTY sebagai berat ASN (KG), box, supplier, dan tanggal.</p>
+    <input id="swLabelPhoto" type="file" accept="image/*" capture="environment" onchange="swOcrLabel(this)">
+    <div id="swOcrStatus" class="muted" style="margin-top:8px">Belum ada foto label.</div>
+   </div>
    <label>Part Number / Model</label><select id="swPart" onchange="swPartChanged()"><option value="">Pilih Part / Model</option></select>
    <input id="swModelDisplay" type="hidden">
-   <label>Scan Barcode ASN / Kode Unik Lot</label><div class="row"><input id="swBarcode" placeholder="Scan atau ketik barcode ASN"><button class="secondary" onclick="scan('swBarcode')">Scan</button></div>
-   <label>Berat ASN (kg)</label><input id="swAsnLotWeight" type="number" min="0.001" step="0.001" placeholder="Berat pada label ASN KYB"><div class="row"><div><label>Berat Supplier (hasil timbang) — KG</label><input id="swSupplierWeight" type="number" min="0.001" step="0.001" placeholder="Berat timbang supplier"></div><div><label>Berat KYB (hasil timbang) — KG</label><input id="swKybWeight" type="number" min="0.001" step="0.001" placeholder="Berat timbang KYB"></div></div>
+   <label>ASN / Kode Unik Label</label><div class="row"><input id="swBarcode" placeholder="Hasil OCR ASN atau scan QR"><button class="secondary" onclick="scan('swBarcode')">Scan QR</button></div>
+   <label>Berat ASN Supplier (QTY pada label) — KG</label><input id="swAsnLotWeight" type="number" min="0.001" step="0.001" placeholder="Contoh: 512"><div class="row"><div><label>Berat Supplier (hasil timbang) — KG</label><input id="swSupplierWeight" type="number" min="0.001" step="0.001" placeholder="Berat timbang supplier"></div><div><label>Berat KYB (hasil timbang) — KG</label><input id="swKybWeight" type="number" min="0.001" step="0.001" placeholder="Berat timbang KYB"></div></div>
    <label>Foto bukti display timbangan KYB</label><input id="swPhoto" type="file" accept="image/*" capture="environment">
    <button id="swSaveLotBtn" style="width:100%;margin-top:12px" onclick="swSaveLot()">SIMPAN HASIL LOT</button><div id="swLotMsg"></div>
    <div id="swProgress" style="margin-top:12px"></div>
@@ -2388,6 +2394,31 @@ async function swLoadPartMaster(){await loadModels();const sel=$('swNewPartModel
 async function swSavePartMaster(){if(appRole!=='admin')return;const part=$('swNewPartNo').value.trim().toUpperCase(),model=$('swNewPartModel').value;if(!part||!model){msg('swPartMasterMsg','Isi part number dan pilih model.',true);return;}const {error}=await sb.from('supplier_weight_part_masters').upsert({part_number:part,model_id:model,is_active:true,updated_by:user.id},{onConflict:'part_number'});if(error){msg('swPartMasterMsg',error.message,true);return;}$('swNewPartNo').value='';msg('swPartMasterMsg','Master part berhasil disimpan.');await swLoadPartMaster();await swLoadPartOptions();}
 async function swLoadPartOptions(){const sel=$('swPart');if(!sel)return;await loadModels();sel.innerHTML='<option value="">Pilih Part / Model</option>'+(models||[]).map(m=>`<option value="${esc(m.model_code)}" data-model="${esc(m.model_code)}">${esc(m.model_code)}${m.model_name&&m.model_name!==m.model_code?' — '+esc(m.model_name):''}</option>`).join('');}
 function swPartChanged(){const o=$('swPart').selectedOptions[0];$('swModelDisplay').value=o?.dataset.model||'';}
+let swOcrWorkerPromise=null;
+async function swGetOcrWorker(){
+ if(!window.Tesseract){await new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';sc.onload=resolve;sc.onerror=()=>reject(new Error('Library OCR gagal dimuat. Periksa koneksi internet.'));document.head.appendChild(sc);});}
+ if(!swOcrWorkerPromise)swOcrWorkerPromise=window.Tesseract.createWorker('eng',1,{logger:m=>{if(m.status==='recognizing text'){$('swOcrStatus').textContent='Membaca label: '+Math.round((m.progress||0)*100)+'%';}}});
+ return swOcrWorkerPromise;
+}
+function swNormOcr(v){return String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');}
+async function swOcrLabel(input){
+ const file=input?.files?.[0];if(!file)return;const status=$('swOcrStatus');status.textContent='Memproses foto label…';
+ try{
+  const worker=await swGetOcrWorker();const result=await worker.recognize(file);const raw=result.data.text||'';const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);const flat=lines.join(' ').toUpperCase();
+  const asn=(flat.match(/\b[A-Z]{2,5}\s*\d{8,16}\b/)||[])[0]?.replace(/\s/g,'')||'';
+  const qtyMatch=flat.match(/QTY\s*[:：]?\s*([0-9]{1,7}(?:[.,][0-9]{1,3})?)/i);const qty=qtyMatch?qtyMatch[1].replace(',','.'):'';
+  const box=(flat.match(/BOX\s*NO\.?\s*[:：]?\s*([A-Z0-9-]+)/i)||[])[1]||'';
+  const date=(flat.match(/(?:DELIVERY\s*DATE|DATE)\s*[:：]?\s*(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})/i)||[]);const deliveryDate=date.length?`${date[1]}-${String(date[2]).padStart(2,'0')}-${String(date[3]).padStart(2,'0')}`:'';
+  const partLine=lines.find(x=>/INGOT|AC2B|AC\s*2B/i.test(x))||'';let part=(partLine.match(/(?:INGOT\s*)?([A-Z0-9-]*AC\s*2B\s*-?\s*[A-Z0-9-]*)/i)||[])[1]||'';part=part.replace(/^INGOT\s*/i,'').replace(/\s+/g,'').replace(/-+/g,'');
+  const supplierLine=lines.find(x=>/^PT\.?\s*/i.test(x))||'';const supplier=supplierLine.replace(/^PT\.?\s*/i,'').trim();
+  if(asn)$('swBarcode').value=asn;if(qty)$('swAsnLotWeight').value=qty;
+  if(part){const wanted=swNormOcr(part);const options=[...$('swPart').options];let found=options.find(o=>swNormOcr(o.value)===wanted||swNormOcr(o.textContent).includes(wanted)||wanted.includes(swNormOcr(o.value))&&o.value);if(found){$('swPart').value=found.value;swPartChanged();}}
+  const sessionSupplier=swNormOcr(swActive?.supplier_name);const readSupplier=swNormOcr(supplier);const supplierMatch=!supplier||!sessionSupplier||sessionSupplier.includes(readSupplier)||readSupplier.includes(sessionSupplier);
+  const missing=[];if(!asn)missing.push('ASN');if(!qty)missing.push('QTY/berat ASN');if(!part||!$('swPart').value)missing.push('Part/Model (periksa Master Model)');
+  status.innerHTML=`<b style="color:${missing.length?'#b45309':'#087443'}">${missing.length?'Periksa hasil OCR':'Pembacaan selesai'}</b><br>Supplier label: ${esc(supplier||'Tidak terbaca')} ${supplierMatch?'':'<br><b style="color:#b42318">PERINGATAN: supplier label berbeda dari supplier pemeriksaan.</b>'}<br>ASN: ${esc(asn||'Tidak terbaca')} · Berat ASN: ${esc(qty||'Tidak terbaca')} KG · Part: ${esc(part||'Tidak terbaca')} · Box: ${esc(box||'-')} · Delivery: ${esc(deliveryDate||'-')}<br><span class="muted">Periksa dan koreksi semua field sebelum menyimpan.</span>`;
+  if(!supplierMatch)msg('swLotMsg','Supplier pada label berbeda dengan supplier pemeriksaan aktif. Pastikan pemeriksaan yang dipilih benar.',true);
+ }catch(e){status.textContent='OCR gagal: '+e.message;}
+}
 async function swSaveMasterSupplier(){if(appRole!=='admin')return;const name=$('swMasterSupplierName').value.trim(),target=Number($('swMasterTarget').value),tol=Number($('swMasterTolerance').value);if(!name||!Number.isFinite(tol)||tol<0){msg('swMasterMsg','Isi nama supplier dan toleransi yang valid.',true);return;}const {error}=await sb.from('supplier_weight_masters').upsert({supplier_name:name,target_lots:target,ok_tolerance_pct:tol,is_active:true,updated_by:user.id},{onConflict:'supplier_name'});if(error){msg('swMasterMsg',error.message,true);return;}$('swMasterSupplierName').value='';msg('swMasterMsg','Master supplier tersimpan.');await swLoadMasterSuppliers();}
 $('swSupplier')?.addEventListener('change',()=>{const o=$('swSupplier').selectedOptions[0];$('swMasterInfo').textContent=o&&o.value?`Target sampling: ${o.dataset.target} lot | Batas OK: ${o.dataset.tol}%`:'Pilih supplier dari Master Supplier.';});
 function swShowActive(){$('swCurrentInfo').textContent=`${swActive.supplier_name} | ${swActive.check_date} | PIC: ${swActive.pic_name} | Target: ${swActive.target_lots} lot | OK ≤ ${swActive.ok_tolerance_pct}%`;$('swAdminSetup').classList.add('hidden');$('swOperator').classList.remove('hidden');swRenderProgress();}
