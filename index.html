@@ -2512,21 +2512,15 @@ async function swBuildPeriodReport(){
 }
 function swPeriodRows(){const lots=swPeriodData.flatMap(c=>(c.supplier_weight_check_lots||[]).map((l,i)=>[c.check_date,c.supplier_name,c.pic_name,i+1,l.asn_barcode,l.part_number,l.model_code,l.asn_lot_weight_kg,l.supplier_weight_kg,l.kyb_weight_kg,l.deviation_pct,l.status]));return [['Tanggal','Supplier','PIC','Sampling ke','Barcode ASN','Part Number','Model','Berat ASN (kg)','Berat Supplier (kg)','Berat KYB (kg)','Deviasi KYB vs Supplier (%)','Status'],...lots];}
 function swPeriodExportCsv(){if(!swPeriodData.length)return;const csv=swPeriodRows().map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Laporan-Periode-Sampling.csv';a.click();URL.revokeObjectURL(a.href);}
-function swPeriodPrint(){const el=$('swPeriodPrintable');if(!el)return;const w=window.open('','_blank');if(!w){alert('Izinkan pop-up untuk mencetak laporan.');return;}w.document.write('<html><head><title>Laporan Periode Sampling</title><style>body{font:12px Arial;color:#17365f;padding:20px}table{border-collapse:collapse;width:100%;font-size:10px;margin-bottom:18px}th,td{border:1px solid #ccd5df;padding:6px;text-align:left}th{background:#e7eff5}h3{margin-top:22px}.notice,.record{padding:10px;background:#f1f7f5;margin:6px 0;border-radius:8px}</style></head><body>'+el.innerHTML+'
-<style>
-/* Supplier Weight: clearer measurement inputs on mobile */
-#supplier #swOperator .sw-entry-field label{font-size:16px!important;font-weight:900!important;line-height:1.3!important;color:#102f55!important}
-#supplier #swOperator #swAsnLotWeight,
-#supplier #swOperator #swSupplierWeight,
-#supplier #swOperator #swKybWeight{font-size:20px!important;font-weight:800!important;min-height:54px;padding:13px 12px!important;color:#10243d}
-#supplier #swOperator #swBarcode{font-size:17px!important;min-height:54px}
-#supplier #swOperator .sw-asn-control button{font-size:15px!important;font-weight:900;min-height:54px}
-#supplier .sw-report-buttons .sw-report-wa{font-size:17px!important;min-height:54px;font-weight:900}
-#supplier .sw-report-buttons .sw-report-pdf{font-size:17px!important;min-height:54px;font-weight:900}
-@media(max-width:360px){#supplier #swOperator .sw-entry-field label{font-size:14px!important}#supplier #swOperator #swAsnLotWeight,#supplier #swOperator #swSupplierWeight,#supplier #swOperator #swKybWeight{font-size:18px!important}}
-</style>
-
-</body></html>');w.document.close();w.onload=()=>w.print();}
+function swPeriodPrint(){
+ const el=$('swPeriodPrintable');
+ if(!el)return;
+ const w=window.open('','_blank');
+ if(!w){alert('Izinkan pop-up untuk mencetak laporan.');return;}
+ w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Laporan Periode Sampling</title><style>body{font:12px Arial;color:#17365f;padding:20px}table{border-collapse:collapse;width:100%;font-size:10px;margin-bottom:18px}th,td{border:1px solid #ccd5df;padding:6px;text-align:left}th{background:#e7eff5}h3{margin-top:22px}.notice,.record{padding:10px;background:#f1f7f5;margin:6px 0;border-radius:8px}</style></head><body>${el.innerHTML}</body></html>`);
+ w.document.close();
+ w.onload=()=>w.print();
+}
 function swPeriodWhatsApp(){if(!swPeriodData.length)return;const start=$('swPeriodStart').value,end=$('swPeriodEnd').value,supplier=$('swPeriodSupplier').value||'Semua Supplier';const lots=swPeriodData.flatMap(c=>c.supplier_weight_check_lots||[]),cnt=s=>lots.filter(l=>l.status===s).length;const msgText=`LAPORAN PERIODIK SUPPLIER WEIGHT VERIFICATION\nPeriode: ${start} s.d. ${end}\nSupplier: ${supplier}\nJumlah sampling: ${swPeriodData.length}\nTotal lot: ${lots.length}\nOK: ${cnt('OK')} | Warning: ${cnt('WARNING')} | Major: ${cnt('MAJOR')} | NG: ${cnt('NG')}\nDetail lengkap tersedia melalui export CSV/PDF.`;window.open('https://wa.me/?text='+encodeURIComponent(msgText),'_blank');}
 async function swLoadPartMaster(){await loadModels();const sel=$('swNewPartModel');if(sel)sel.innerHTML='<option value="">Pilih model</option>'+models.map(m=>`<option value="${m.id}">${esc(m.model_code)}</option>`).join('');const {data,error}=await sb.from('supplier_weight_part_masters').select('*,part_models(model_code)').eq('is_active',true).order('part_number');if(error){$('swPartMasterList').innerHTML='<p class="bad">'+esc(error.message)+'</p>';return;}$('swPartMasterList').innerHTML=(data||[]).map(x=>`<div class="record"><span>${esc(x.part_number)} · Model ${esc(x.part_models?.model_code||'-')}</span></div>`).join('')||'<p class="muted">Belum ada Master Part.</p>';}
 async function swSavePartMaster(){if(appRole!=='admin')return;const part=$('swNewPartNo').value.trim().toUpperCase(),model=$('swNewPartModel').value;if(!part||!model){msg('swPartMasterMsg','Isi part number dan pilih model.',true);return;}const {error}=await sb.from('supplier_weight_part_masters').upsert({part_number:part,model_id:model,is_active:true,updated_by:user.id},{onConflict:'part_number'});if(error){msg('swPartMasterMsg',error.message,true);return;}$('swNewPartNo').value='';msg('swPartMasterMsg','Master part berhasil disimpan.');await swLoadPartMaster();await swLoadPartOptions();}
@@ -2760,44 +2754,29 @@ async function swMakePng(c,share=false){
  if(share)showMessagePopup('Gambar laporan berhasil diunduh. Buka WhatsApp, pilih lampiran, lalu kirim file PNG tersebut.',false);
 }
 async function swExportCsv(c){const lots=c.supplier_weight_check_lots||[],rows=[['Supplier','Tanggal','PIC','Sampling Ke','Barcode ASN','Part Number','Model','Berat ASN KG','Berat Supplier KG','Berat KYB KG','Deviasi Supplier vs ASN %','Deviasi KYB vs ASN %','Deviasi KYB vs Supplier %','Status'],...lots.map((l,i)=>[c.supplier_name,c.check_date,c.pic_name,i+1,l.asn_barcode,l.part_number,l.model_code,l.asn_lot_weight_kg,l.supplier_weight_kg,l.kyb_weight_kg,Number(l.asn_lot_weight_kg)>0?((Number(l.supplier_weight_kg)-Number(l.asn_lot_weight_kg))/Number(l.asn_lot_weight_kg)*100).toFixed(4):'',Number(l.asn_lot_weight_kg)>0?((Number(l.kyb_weight_kg)-Number(l.asn_lot_weight_kg))/Number(l.asn_lot_weight_kg)*100).toFixed(4):'',Number(l.supplier_weight_kg)>0?((Number(l.kyb_weight_kg)-Number(l.supplier_weight_kg))/Number(l.supplier_weight_kg)*100).toFixed(4):'',l.status])];const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`Detail-Timbangan-${c.check_date}.csv`;a.click();URL.revokeObjectURL(a.href);}
-async function swExportPdf(c){const canvas=await swCanvasReport(c),img=canvas.toDataURL('image/png'),w=window.open('','_blank');if(!w){alert('Izinkan pop-up untuk membuat PDF.');return;}w.document.write(`<html><head><title>Laporan Timbangan</title><style>@page{size:A4 landscape;margin:6mm}body{margin:0}img{width:100%;height:auto}</style></head><body><img src="${img}"><script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script>
-<div id="swConfirmModal" class="modal hidden" style="position:fixed;inset:0;z-index:5000;background:rgba(8,20,38,.68);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto">
- <div style="width:100%;max-width:520px;background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 18px 55px #0005;color:#172b45">
-  <div style="background:linear-gradient(135deg,#17365f,#176eaa);color:#fff;padding:18px 20px"><div style="font-size:20px;font-weight:900">KONFIRMASI HASIL TIMBANG</div><div style="font-size:13px;opacity:.9;margin-top:4px">Periksa kembali detail input sebelum disimpan</div></div>
-  <div id="swConfirmDetails" style="padding:18px 20px;max-height:60vh;overflow:auto"></div>
-  <div style="display:flex;gap:10px;padding:0 20px 20px"><button type="button" class="secondary" style="flex:1" onclick="swCancelConfirm()">BATAL</button><button id="swConfirmSaveBtn" type="button" style="flex:1;background:#1475b8;color:#fff" onclick="swConfirmSaveLot()">OK, SIMPAN</button></div>
- </div>
-</div>
-<style>
-#swConfirmModal:not(.hidden){display:flex!important}#swConfirmModal .sw-confirm-row{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-bottom:1px solid #e8edf3;font-size:14px}#swConfirmModal .sw-confirm-row span{color:#718096}#swConfirmModal .sw-confirm-row b{text-align:right;overflow-wrap:anywhere}#swConfirmModal .sw-confirm-photo{margin-top:12px;padding:11px;border-radius:10px;background:#e9f8ef;color:#167347;font-weight:700;font-size:13px}#swConfirmModal .good-text{color:#16834a}#swConfirmModal .bad-text{color:#bd3535}
-</style>
-
-
-<style>
-/* Supplier Weight: clearer measurement inputs on mobile */
-#supplier #swOperator .sw-entry-field label{font-size:16px!important;font-weight:900!important;line-height:1.3!important;color:#102f55!important}
-#supplier #swOperator #swAsnLotWeight,
-#supplier #swOperator #swSupplierWeight,
-#supplier #swOperator #swKybWeight{font-size:20px!important;font-weight:800!important;min-height:54px;padding:13px 12px!important;color:#10243d}
-#supplier #swOperator #swBarcode{font-size:17px!important;min-height:54px}
-#supplier #swOperator .sw-asn-control button{font-size:15px!important;font-weight:900;min-height:54px}
-#supplier .sw-report-buttons .sw-report-wa{font-size:17px!important;min-height:54px;font-weight:900}
-#supplier .sw-report-buttons .sw-report-pdf{font-size:17px!important;min-height:54px;font-weight:900}
-@media(max-width:360px){#supplier #swOperator .sw-entry-field label{font-size:14px!important}#supplier #swOperator #swAsnLotWeight,#supplier #swOperator #swSupplierWeight,#supplier #swOperator #swKybWeight{font-size:18px!important}}
-</style>
-
-</body></html>`);w.document.close();}
+async function swExportPdf(c){
+ const canvas=await swCanvasReport(c);
+ const pdfBlob=await swBuildPdfBlob(canvas);
+ const fileName=`Laporan-Supplier-Weight-${c.check_date||'report'}.pdf`;
+ const url=URL.createObjectURL(pdfBlob),a=document.createElement('a');
+ a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
 async function swBuildPdfBlob(canvas){
- const jpegData=canvas.toDataURL('image/jpeg',0.94).split(',')[1],bin=atob(jpegData),img=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)img[i]=bin.charCodeAt(i);
+ const jpegData=canvas.toDataURL('image/jpeg',0.94).split(',')[1],bin=atob(jpegData),img=new Uint8Array(bin.length);
+ for(let i=0;i<bin.length;i++)img[i]=bin.charCodeAt(i);
  const W=595.28,H=W*canvas.height/canvas.width,enc=new TextEncoder(),parts=[],offsets=[0];let length=0;
- const add=(v)=>{const a=typeof v==='string'?enc.encode(v):v;parts.push(a);length+=a.length;};
+ const add=v=>{const a=typeof v==='string'?enc.encode(v):v;parts.push(a);length+=a.length;};
  add('%PDF-1.4\n%âãÏÓ\n');
  const obj=(n,body)=>{offsets[n]=length;add(`${n} 0 obj\n${body}\nendobj\n`);};
- obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+ obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+ obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
  obj(3,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W.toFixed(2)} ${H.toFixed(2)}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
  offsets[4]=length;add(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>\nstream\n`);add(img);add('\nendstream\nendobj\n');
- const content=`q\n${W.toFixed(2)} 0 0 ${H.toFixed(2)} 0 0 cm\n/Im0 Do\nQ\n`,cb=enc.encode(content);offsets[5]=length;add(`5 0 obj\n<< /Length ${cb.length} >>\nstream\n`);add(cb);add('endstream\nendobj\n');
- const xref=length;add(`xref\n0 6\n0000000000 65535 f \n`);for(let i=1;i<=5;i++)add(`${String(offsets[i]).padStart(10,'0')} 00000 n \n`);add(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+ const content=`q\n${W.toFixed(2)} 0 0 ${H.toFixed(2)} 0 0 cm\n/Im0 Do\nQ\n`,cb=enc.encode(content);
+ offsets[5]=length;add(`5 0 obj\n<< /Length ${cb.length} >>\nstream\n`);add(cb);add('endstream\nendobj\n');
+ const xref=length;add(`xref\n0 6\n0000000000 65535 f \n`);for(let i=1;i<=5;i++)add(`${String(offsets[i]).padStart(10,'0')} 00000 n \n`);
+ add(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
  return new Blob(parts,{type:'application/pdf'});
 }
 async function swReportAction(id,action){
