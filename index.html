@@ -908,7 +908,7 @@ function appConfirm(message, options={}){
   const title=options.title||'Konfirmasi Tindakan';
   const warning=options.warning||'Pastikan informasi sudah benar sebelum melanjutkan.';
   const popup=document.createElement('div');popup.id='appConfirmPopup';
-  popup.innerHTML=`<div class="confirm-card" role="alertdialog" aria-modal="true"><div class="confirm-head"><span class="confirm-icon">!</span><strong>${esc(title)}</strong><button class="confirm-close" type="button" aria-label="Tutup">×</button></div><div class="confirm-body"><h3>Apakah Anda yakin ingin melanjutkan?</h3><div class="confirm-message">${esc(message)}</div><div class="confirm-warning">⚠️ ${esc(warning)}</div><div class="confirm-actions"><button type="button" class="confirm-cancel">Batal</button><button type="button" class="confirm-ok">${esc(options.confirmText||'Ya, Lanjutkan')}</button></div></div></div>`;
+  popup.innerHTML=`<div class="confirm-card" role="alertdialog" aria-modal="true"><div class="confirm-head"><span class="confirm-icon">!</span><strong>${esc(title)}</strong><button class="confirm-close" type="button" aria-label="Tutup">×</button></div><div class="confirm-body"><h3>Apakah Anda yakin ingin melanjutkan?</h3><div class="confirm-message">${options.contentHtml||esc(message)}</div><div class="confirm-warning">⚠️ ${esc(warning)}</div><div class="confirm-actions"><button type="button" class="confirm-cancel">Batal</button><button type="button" class="confirm-ok">${esc(options.confirmText||'Ya, Lanjutkan')}</button></div></div></div>`;
   document.body.appendChild(popup);
   const finish=value=>{popup.remove();resolve(value)};
   popup.querySelector('.confirm-cancel').onclick=()=>finish(false);
@@ -2497,8 +2497,13 @@ async function swPreviewBundleSelection(){
  const {data,error}=await sb.from('supplier_bundle_checks').select('*').eq('id',id).single();
  if(error||!data){msg('swAdminMsg','Data bundel tidak dapat dibaca. Periksa koneksi.',true);sel.value='';return;}
  const stamp=data.created_at?new Date(data.created_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',dateStyle:'long',timeStyle:'medium'}):'-';
- const detail=`Supplier: ${data.supplier_name}\nTanggal: ${data.check_date||'-'}\nPIC: ${data.pic_name||'-'}\nWaktu cek bundel: ${stamp} WIB\nJumlah bundel: ${data.actual_bundle_qty}/${data.sj_bundle_qty} · ${data.status}\nFoto truck dan foto bundel: ${data.truck_photo_path?'tersimpan':'tidak tersedia'} / ${data.photo_path?'tersimpan':'tidak tersedia'}\n\nData truck ini yang akan dilanjutkan untuk verifikasi timbang?`;
- const yes=await appConfirm(detail,{title:'Konfirmasi Truck untuk Timbang',confirmText:'YA, LANJUTKAN TIMBANG',warning:'Pastikan supplier, tanggal, PIC, dan foto truck sudah benar.'});
+ let truckPhotoHtml='<div style="padding:14px;border:1px dashed #9aaec3;border-radius:12px;text-align:center;color:#64748b;background:#f8fafc;margin:0 0 14px">Foto truck belum tersedia</div>';
+ if(data.truck_photo_path){
+  const {data:photoData,error:photoError}=await sb.storage.from('supplier-weight-evidence').createSignedUrl(data.truck_photo_path,300);
+  if(!photoError&&photoData?.signedUrl)truckPhotoHtml=`<div style="margin:0 0 14px"><div style="font-weight:800;color:#17365f;margin-bottom:7px">FOTO TRUCK</div><img src="${photoData.signedUrl}" alt="Foto truck supplier" style="display:block;width:100%;max-height:220px;object-fit:contain;background:#eef2f7;border:1px solid #d7e0ea;border-radius:12px"></div>`;
+ }
+ const contentHtml=`${truckPhotoHtml}<div style="line-height:1.65">Supplier: <b>${esc(data.supplier_name)}</b><br>Tanggal: <b>${esc(data.check_date||'-')}</b><br>PIC: <b>${esc(data.pic_name||'-')}</b><br>Waktu cek bundel: <b>${esc(stamp)} WIB</b><br>Jumlah bundel: <b>${Number(data.actual_bundle_qty)}/${Number(data.sj_bundle_qty)} · ${esc(data.status)}</b><br>Foto bundel: <b>${data.photo_path?'Tersimpan':'Tidak tersedia'}</b><hr style="border:0;border-top:1px solid #d9e2ef;margin:12px 0">Data truck ini yang akan dilanjutkan untuk verifikasi timbang?</div>`;
+ const yes=await appConfirm('',{title:'Konfirmasi Truck untuk Timbang',confirmText:'YA, LANJUTKAN TIMBANG',warning:'Pastikan foto truck dan data pemeriksaan sudah benar.',contentHtml});
  if(!yes){sel.value='';return;}
  await swCreateCheck(id);
 }
