@@ -2426,9 +2426,27 @@ async function swLoadBundleOptions(){
  const box=$('swBundleHistory'),sel=$('swBundleLink');
  if(error){if(box)box.innerHTML='<div class="notice bad">Tabel pemeriksaan bundel belum disiapkan. Jalankan SQL setup yang disertakan bersama script.</div>';return;}
  const rows=data||[];
- if(box)box.innerHTML=rows.slice(0,8).map(x=>`<div class="record"><b>${esc(x.supplier_name)} · Foto truck · ${esc(x.check_date||'')}</b><br>${Number(x.actual_bundle_qty)}/${Number(x.sj_bundle_qty)} bundel · <b class="${x.status==='MATCH'?'good-text':'bad-text'}">${esc(x.status)}</b><br><small>${new Date(x.created_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})} WIB</small></div>`).join('')||'<p class="muted">Belum ada pemeriksaan bundel.</p>';
+ if(box)box.innerHTML=rows.slice(0,8).map(x=>`<div class="record" style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><div style="flex:1;min-width:180px"><b>${esc(x.supplier_name)} · Foto truck · ${esc(x.check_date||'')}</b><br>${Number(x.actual_bundle_qty)}/${Number(x.sj_bundle_qty)} bundel · <b class="${x.status==='MATCH'?'good-text':'bad-text'}">${esc(x.status)}</b><br><small>${new Date(x.created_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})} WIB</small></div>${appRole==='admin'?`<button type="button" class="danger smallbtn" onclick="swDeleteBundleCheck('${x.id}')">HAPUS</button>`:''}</div>`).join('')||'<p class="muted">Belum ada pemeriksaan bundel.</p>';
  if(sel){const keep=sel.value;sel.innerHTML='<option value="">Pilih data bundel tersimpan</option>'+rows.map(x=>{const time=x.created_at?new Date(x.created_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}):'Jam tidak tersedia';return `<option value="${esc(x.id)}">${esc(x.supplier_name)} · ${esc(x.check_date||'')} ${time} WIB · ${x.actual_bundle_qty}/${x.sj_bundle_qty} · ${esc(x.status)}</option>`;}).join('');if(rows.some(x=>x.id===keep))sel.value=keep;swPreviewBundleSelection();}
 }
+
+async function swDeleteBundleCheck(id){
+ if(appRole!=='admin'){msg('swBundleMsg','Hanya Admin yang boleh menghapus data cek bundel.',true);return;}
+ const {data:row,error:readErr}=await sb.from('supplier_bundle_checks').select('id,supplier_name,check_date,sj_bundle_qty,actual_bundle_qty,truck_photo_path,photo_path').eq('id',id).single();
+ if(readErr||!row){msg('swBundleMsg','Data bundel tidak ditemukan atau gagal dibaca: '+(readErr?.message||''),true);return;}
+ const {count,error:countErr}=await sb.from('supplier_weight_checks').select('id',{count:'exact',head:true}).eq('bundle_check_id',id);
+ if(countErr){msg('swBundleMsg','Gagal memeriksa hubungan data timbang: '+countErr.message,true);return;}
+ const warning=count>0?`\n\nData ini sudah terhubung ke ${count} pemeriksaan berat. Jika dihapus, hubungan bundel pada pemeriksaan tersebut akan dikosongkan; data timbang tetap ada.`:'';
+ if(!await appConfirm(`HAPUS DATA CEK BUNDEL?\n\nSupplier: ${row.supplier_name}\nTanggal: ${row.check_date}\nJumlah: ${row.actual_bundle_qty}/${row.sj_bundle_qty} bundel${warning}\n\nFoto bukti terkait juga akan dihapus permanen.`))return;
+ const {error}=await sb.from('supplier_bundle_checks').delete().eq('id',id);
+ if(error){msg('swBundleMsg','Gagal menghapus data bundel: '+error.message,true);return;}
+ const paths=[row.truck_photo_path,row.photo_path].filter(Boolean);
+ if(paths.length){const rm=await sb.storage.from('supplier-weight-evidence').remove(paths);if(rm.error)console.warn('Data bundel terhapus, tetapi file foto gagal dibersihkan:',rm.error.message);}
+ if($('swBundleLink')?.value===id){$('swBundleLink').value='';$('swBundleSelectedInfo').textContent='Pilih data bundel tersimpan.';}
+ msg('swBundleMsg','Data cek bundel berhasil dihapus.');
+ await swLoadBundleOptions();
+}
+
 async function swSaveBundleCheck(){
  const supplier=$('swSupplier').selectedOptions[0]?.textContent||'',date=$('swDate').value,pic=$('swPic').value,sjQty=Number($('swBundleSjQty').value),actual=Number($('swBundleActualQty').value),truckFile=$('swTruckPhoto').files?.[0],bundleFile=$('swBundlePhoto').files?.[0];
  if(!date||!pic||!supplier||!Number.isInteger(sjQty)||sjQty<0||!Number.isInteger(actual)||actual<0){msg('swBundleMsg','Lengkapi tanggal, PIC, supplier, jumlah bundel SJ, dan jumlah aktual.',true);return;}
