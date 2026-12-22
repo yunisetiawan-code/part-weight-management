@@ -2571,7 +2571,7 @@ async function swLoadHistory(){
    </div>
    <div class="sw-history-actions">
     ${c.status==='OPEN'?`<button class="sw-resume" onclick="swResumeCheck('${c.id}')">▶ LANJUTKAN DRAFT</button>`:''}
-    <div class="sw-history-report"><label>KIRIM / CETAK LAPORAN</label><div class="sw-report-buttons"><button type="button" class="sw-report-wa" ${ready?'':'disabled'} onclick="swReportAction('${c.id}','wa')">🟢 WhatsApp</button><button type="button" class="sw-report-pdf" ${ready?'':'disabled'} onclick="swReportAction('${c.id}','pdf')">📄 PDF</button></div>${ready?'<div class="muted">Sampling lengkap. Laporan siap dibagikan atau dicetak.</div>':'<div class="muted">Tombol aktif setelah sampling lengkap ('+lots.length+'/'+Number(c.target_lots)+' lot).</div>'}</div>
+    <div class="sw-history-report"><label>KIRIM / CETAK LAPORAN</label><div class="sw-report-buttons"><button type="button" class="sw-report-wa" ${ready?'':'disabled'} id="swWaBtn_${c.id}" onclick="swReportAction('${c.id}','wa')">🟢 WhatsApp JPG</button><button type="button" class="sw-report-pdf" ${ready?'':'disabled'} onclick="swReportAction('${c.id}','pdf')">📄 PDF</button></div>${ready?'<div class="muted">Sampling lengkap. Laporan siap dibagikan atau dicetak.</div>':'<div class="muted">Tombol aktif setelah sampling lengkap ('+lots.length+'/'+Number(c.target_lots)+' lot).</div>'}</div>
     ${appRole==='admin'?`<button class="sw-delete" onclick="swDeleteSession('${c.id}')">🗑 HAPUS SESSION</button>`:''}
    </div>
   </div>`;
@@ -2700,7 +2700,23 @@ async function swBuildPdfBlob(canvas){
 }
 async function swReportAction(id,action){
  if(!action)return;
+ const btn=action==='wa'?document.getElementById(`swWaBtn_${id}`):null;
  try{
+  // Klik kedua: file sudah siap. Panggil Web Share langsung dari interaksi pengguna.
+  if(action==='wa' && window.__swPreparedShare && window.__swPreparedShare.id===id){
+   const file=window.__swPreparedShare.file;
+   if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
+    if(btn){btn.disabled=true;btn.textContent='MEMBUKA MENU BERBAGI...';}
+    try{await navigator.share({files:[file],title:'Supplier Weight Verification'});}
+    finally{if(btn){btn.disabled=false;btn.textContent='🟢 WhatsApp JPG';}}
+    return;
+   }
+   const u=URL.createObjectURL(file),a=document.createElement('a');a.href=u;a.download=file.name;
+   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);
+   alert('JPG laporan diunduh. Buka WhatsApp, pilih kontak/grup, lalu lampirkan JPG dari folder Download.');
+   return;
+  }
+  if(btn){btn.disabled=true;btn.textContent=action==='wa'?'MENYIAPKAN JPG...':'MEMPROSES...';}
   const c=await swFetchCheck(id),lots=c.supplier_weight_check_lots||[];
   if(c.status!=='COMPLETED'||lots.length!==Number(c.target_lots)){
    alert(`Laporan belum dapat dibuat. Sampling baru ${lots.length}/${c.target_lots} lot.`);return;
@@ -2711,27 +2727,16 @@ async function swReportAction(id,action){
    c.bundle_record=b.data||null;
   }
   if(action==='wa'){
-   // Jangan membuka wa.me dengan teks. WhatsApp hanya menerima file melalui Web Share API.
-   // Buat satu JPG laporan penuh, lalu tampilkan native share sheet Android.
    const reportCanvas=await swCanvasReport(c);
    const jpgBlob=await new Promise(resolve=>reportCanvas.toBlob(resolve,'image/jpeg',0.94));
    if(!jpgBlob)throw new Error('Gagal membuat gambar JPG laporan.');
-   const fileName=`Laporan-Supplier-Weight-${c.check_date||'report'}.jpg`;
-   const jpgFile=new File([jpgBlob],fileName,{type:'image/jpeg'});
-   if(navigator.share && navigator.canShare && navigator.canShare({files:[jpgFile]})){
-    try{
-     await navigator.share({files:[jpgFile],title:'Supplier Weight Verification'});
-     return;
-    }catch(shareErr){
-     if(shareErr?.name==='AbortError')return;
-     console.warn('Native file share gagal:',shareErr);
-    }
-   }
-   // Fallback: unduh JPG saja. Jangan arahkan ke wa.me karena itu hanya mengirim teks.
-   const url=URL.createObjectURL(jpgBlob),a=document.createElement('a');
-   a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();
-   setTimeout(()=>URL.revokeObjectURL(url),30000);
-   alert('JPG laporan sudah diunduh. Browser/perangkat ini belum mendukung berbagi file langsung. Buka WhatsApp, tekan ikon lampiran, lalu pilih Galeri atau Dokumen dan pilih JPG tersebut.');
+   const file=new File([jpgBlob],`Laporan-Supplier-Weight-${c.check_date||'report'}.jpg`,{type:'image/jpeg'});
+   window.__swPreparedShare={id,file};
+   // Unduh sebagai cadangan. Klik tombol sekali lagi untuk membuka native share sheet.
+   const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=file.name;
+   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+   if(btn){btn.disabled=false;btn.textContent='KIRIM JPG VIA WHATSAPP';}
+   alert('JPG laporan A4 sudah dibuat dan diunduh. Tekan tombol KIRIM JPG VIA WHATSAPP sekali lagi, lalu pilih WhatsApp pada menu berbagi Android.');
    return;
   }
   if(action==='pdf'){
@@ -2739,6 +2744,7 @@ async function swReportAction(id,action){
    const url=URL.createObjectURL(pdfBlob),a=document.createElement('a');a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);return;
   }
  }catch(e){alert('Gagal memproses laporan: '+(e?.message||e));}
+ finally{if(btn){btn.disabled=false;if(btn.textContent==='MENYIAPKAN JPG...')btn.textContent='🟢 WhatsApp JPG';}}
 }
 async function swShare(id){return swReportAction(id,'png');}
 </script><div id="stockTakingFormModal" class="modal hidden" style="position:fixed;inset:0;z-index:2000;background:#0009;overflow:auto;padding:16px">
