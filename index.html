@@ -825,7 +825,7 @@ header small{font-size:13px!important;line-height:1.1!important}
    <p class="muted">Isi tanggal dan PIC pemeriksa di awal. Sistem otomatis mencatat waktu penyimpanan.</p>
    <label>Tanggal Pemeriksaan</label><input id="swDate" type="date">
    <label>PIC Pemeriksa</label><select id="swPic"><option value="">Pilih PIC</option></select>
-   <label>Nama Supplier</label><select id="swBundleSupplier"><option value="">Pilih Supplier</option></select>
+   <label>Nama Supplier</label><select id="swSupplier" onchange="swLoadBundleOptions()"><option value="">Pilih Supplier</option></select>
    <label>Nomor Truck</label><input id="swBundleTruck" placeholder="Masukkan nomor polisi truck">
    <div class="sw-entry-grid">
     <div class="sw-entry-field"><label>Jumlah Bundel di SJ</label><input id="swBundleSjQty" type="number" min="0" step="1" placeholder="Contoh: 12"></div>
@@ -837,9 +837,9 @@ header small{font-size:13px!important;line-height:1.1!important}
    <div id="swBundleHistory" style="margin-top:12px"></div>
   </div>
   <div id="swAdminSetup" class="card" style="background:#f2f6fb">
-   <h3>Mulai Pemeriksaan Berat</h3><label>Nama Supplier</label><select id="swSupplier"><option value="">Pilih Supplier</option></select>
+   <h3>Mulai Pemeriksaan Berat</h3><div class="notice">Supplier, tanggal pemeriksaan, dan PIC mengikuti data yang dipilih pada tahap verifikasi bundel.</div>
    <div class="notice" id="swMasterInfo">Target sampling dan toleransi otomatis mengikuti Master Supplier.</div>
-   <label>Hubungkan dengan pemeriksaan bundel (Nomor Truck)</label><select id="swBundleLink"><option value="">Pilih SJ yang sudah dicek (opsional)</option></select>
+   <label>Hubungkan dengan cek bundel (Nomor Truck)</label><select id="swBundleLink"><option value="">Pilih nomor truck yang sudah dicek (opsional)</option></select>
    <button style="width:100%;margin-top:12px" onclick="swCreateCheck()">MULAI PEMERIKSAAN BARU</button><div id="swAdminMsg"></div>
    <div class="modelbox"><h3>Draft pemeriksaan yang belum selesai</h3><select id="swDraftSelect"><option value="">Pilih draft untuk dilanjutkan</option></select><button class="secondary" style="width:100%;margin-top:8px" onclick="swResumeSelected()">LANJUTKAN DRAFT</button></div>
   </div>
@@ -2400,13 +2400,16 @@ async function swResumeSelected(){const id=$('swDraftSelect')?.value;if(!id){msg
 async function swResumeCheck(id){const {data,error}=await sb.from('supplier_weight_checks').select('*').eq('id',id).single();if(error){msg('swAdminMsg','Draft gagal dibuka: '+error.message,true);return;}if(data.status!=='OPEN'){msg('swAdminMsg','Pemeriksaan ini sudah selesai.',true);return;}const {data:lots,error:lotErr}=await sb.from('supplier_weight_check_lots').select('*').eq('check_id',id).order('created_at');if(lotErr){msg('swAdminMsg','Detail lot gagal dimuat: '+lotErr.message,true);return;}swActive=data;swLots=lots||[];swEditingLotId=null;swShowActive();const entry=$('swOperator');if(entry){entry.scrollIntoView({behavior:'smooth',block:'start'});setTimeout(()=>{$('swPart')?.focus({preventScroll:true});},350);}}
 function swBackToSetup(){if(!swActive)return;swActive=null;swLots=[];swEditingLotId=null;$('swOperator').classList.add('hidden');$('swAdminSetup').classList.remove('hidden');$('swLotMsg').innerHTML='';swLoadOpenChecks();}
 async function swDeleteDraft(){if(!swActive)return;if(appRole!=='admin'){msg('swLotMsg','Hanya Admin yang boleh menghapus seluruh draft pemeriksaan.',true);return;}if(!await appConfirm('Hapus draft pemeriksaan ini beserta seluruh lot? Data yang dihapus tidak dapat dikembalikan.'))return;const id=swActive.id;const child=await sb.from('supplier_weight_check_lots').delete().eq('check_id',id);if(child.error){msg('swLotMsg','Gagal menghapus detail lot: '+child.error.message,true);return;}const head=await sb.from('supplier_weight_checks').delete().eq('id',id);if(head.error){msg('swLotMsg','Detail lot terhapus, tetapi draft gagal dihapus: '+head.error.message,true);await swReloadLots();swRenderProgress();return;}swActive=null;swLots=[];swEditingLotId=null;$('swOperator').classList.add('hidden');$('swAdminSetup').classList.remove('hidden');msg('swAdminMsg','Draft pemeriksaan dan lot terkait berhasil dihapus.');await swLoadOpenChecks();await swLoadHistory();}
-async function swLoadMasterSuppliers(){const sel=$('swSupplier');const {data,error}=await sb.from('supplier_weight_masters').select('*').eq('is_active',true).order('supplier_name');if(error){if($('swMasterList'))$('swMasterList').innerHTML='<p class="bad">'+esc(error.message)+'</p>';return;}if(sel)sel.innerHTML='<option value="">Pilih Supplier</option>'+(data||[]).map(x=>`<option value="${esc(x.id)}" data-target="${x.target_lots}" data-tol="${x.ok_tolerance_pct}">${esc(x.supplier_name)}</option>`).join('');const bs=$('swBundleSupplier');if(bs)bs.innerHTML='<option value="">Pilih Supplier</option>'+(data||[]).map(x=>`<option value="${esc(x.supplier_name)}">${esc(x.supplier_name)}</option>`).join('');if($('swMasterList'))$('swMasterList').innerHTML=(data||[]).map(x=>`<div class="record" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><span><b>${esc(x.supplier_name)}</b><br><small>${x.target_lots} lot · OK ≤ ${x.ok_tolerance_pct}%</small></span><button type="button" class="danger smallbtn" onclick="swDeleteMasterSupplier('${esc(x.id)}')">HAPUS</button></div>`).join('')||'<p class="muted">Belum ada supplier.</p>';}
+async function swLoadMasterSuppliers(){const sel=$('swSupplier');const {data,error}=await sb.from('supplier_weight_masters').select('*').eq('is_active',true).order('supplier_name');if(error){if($('swMasterList'))$('swMasterList').innerHTML='<p class="bad">'+esc(error.message)+'</p>';return;}if(sel)sel.innerHTML='<option value="">Pilih Supplier</option>'+(data||[]).map(x=>`<option value="${esc(x.id)}" data-target="${x.target_lots}" data-tol="${x.ok_tolerance_pct}">${esc(x.supplier_name)}</option>`).join('');if($('swMasterList'))$('swMasterList').innerHTML=(data||[]).map(x=>`<div class="record" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><span><b>${esc(x.supplier_name)}</b><br><small>${x.target_lots} lot · OK ≤ ${x.ok_tolerance_pct}%</small></span><button type="button" class="danger smallbtn" onclick="swDeleteMasterSupplier('${esc(x.id)}')">HAPUS</button></div>`).join('')||'<p class="muted">Belum ada supplier.</p>';}
 async function swDeleteMasterSupplier(id){if(appRole!=='admin')return;if(!await appConfirm('Hapus supplier ini dari daftar aktif? Data pemeriksaan lama tetap tersimpan.'))return;const {error}=await sb.from('supplier_weight_masters').update({is_active:false,updated_by:user.id}).eq('id',id);if(error){msg('swMasterMsg','Supplier gagal dihapus: '+error.message,true);return;}msg('swMasterMsg','Supplier berhasil dihapus dari daftar aktif. Riwayat pemeriksaan tetap aman.');await swLoadMasterSuppliers();}
 
 
 // Bundle count verification: separate timestamped step linked to weighing by SJ.
 async function swLoadBundleOptions(){
- const {data,error}=await sb.from('supplier_bundle_checks').select('*').order('created_at',{ascending:false}).limit(100);
+ const selectedSupplier=$('swSupplier')?.selectedOptions?.[0]?.textContent||'';
+ let bundleQuery=sb.from('supplier_bundle_checks').select('*').order('created_at',{ascending:false}).limit(100);
+ if(selectedSupplier&&selectedSupplier!=='Pilih Supplier')bundleQuery=bundleQuery.eq('supplier_name',selectedSupplier);
+ const {data,error}=await bundleQuery;
  const box=$('swBundleHistory'),sel=$('swBundleLink');
  if(error){if(box)box.innerHTML='<div class="notice bad">Tabel pemeriksaan bundel belum disiapkan. Jalankan SQL setup yang disertakan bersama script.</div>';return;}
  const rows=data||[];
@@ -2414,7 +2417,7 @@ async function swLoadBundleOptions(){
  if(sel)sel.innerHTML='<option value="">Tanpa menghubungkan SJ</option>'+rows.map(x=>`<option value="${esc(x.id)}">${esc(x.supplier_name)} · Truck ${esc(x.truck_number)} · ${x.actual_bundle_qty}/${x.sj_bundle_qty} · ${esc(x.status)}</option>`).join('');
 }
 async function swSaveBundleCheck(){
- const supplier=$('swBundleSupplier').value,truck=$('swBundleTruck').value.trim(),date=$('swDate').value,pic=$('swPic').value,sjQty=Number($('swBundleSjQty').value),actual=Number($('swBundleActualQty').value),file=$('swBundlePhoto').files?.[0];
+ const supplier=$('swSupplier').selectedOptions[0]?.textContent||'',truck=$('swBundleTruck').value.trim(),date=$('swDate').value,pic=$('swPic').value,sjQty=Number($('swBundleSjQty').value),actual=Number($('swBundleActualQty').value),file=$('swBundlePhoto').files?.[0];
  if(!date||!pic||!supplier||!truck||!Number.isInteger(sjQty)||sjQty<0||!Number.isInteger(actual)||actual<0){msg('swBundleMsg','Lengkapi tanggal, PIC, supplier, nomor truck, jumlah bundel SJ, dan jumlah aktual.',true);return;}
  if(!file){msg('swBundleMsg','Foto bukti bundel wajib dilampirkan.',true);return;}
  const status=sjQty===actual?'MATCH':'MISMATCH';
