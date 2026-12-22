@@ -2499,7 +2499,7 @@ async function swLoadHistory(){
    </div>
    <div class="sw-history-actions">
     ${c.status==='OPEN'?`<button class="sw-resume" onclick="swResumeCheck('${c.id}')">▶ LANJUTKAN DRAFT</button>`:''}
-    <div class="sw-history-report"><label>KIRIM / CETAK LAPORAN</label><select ${ready?'':'disabled'} onchange="swReportAction('${c.id}',this.value);this.value=''"><option value="">⚡ Pilih tindakan laporan...</option><option value="png">🖼️ Download laporan gambar (PNG)</option><option value="pdf">📄 Cetak / Simpan PDF</option><option value="wa">💬 Bagikan ke WhatsApp</option><option value="email">✉️ Kirim melalui Email</option><option value="print">🖨️ Print langsung</option><option value="csv">📊 Download CSV / Excel</option></select>${ready?'':'<div class="muted">Laporan aktif setelah seluruh sampling selesai.</div>'}</div>
+    <div class="sw-history-report"><label>KIRIM / CETAK LAPORAN</label><select ${ready?'':'disabled'} onchange="swReportAction('${c.id}',this.value);this.value=''"><option value="">⚡ Pilih cara laporan...</option><option value="wa">🟢 Kirim laporan PDF ke WhatsApp</option><option value="pdf">🔵 Print / Simpan PDF</option></select>${ready?'':'<div class="muted">Laporan aktif setelah seluruh sampling selesai.</div>'}</div>
     ${appRole==='admin'?`<button class="sw-delete" onclick="swDeleteSession('${c.id}')">🗑 HAPUS SESSION</button>`:''}
    </div>
   </div>`;
@@ -2546,7 +2546,23 @@ async function swExportPdf(c){const canvas=swCanvasReport(c),img=canvas.toDataUR
 </style>
 
 </body></html>`);w.document.close();}
-async function swReportAction(id,action){if(!action)return;try{const c=await swFetchCheck(id),lots=c.supplier_weight_check_lots||[];if(c.status!=='COMPLETED'||lots.length!==Number(c.target_lots)){alert('Laporan belum dapat dibuat. Sampling belum lengkap.');return;}if(action==='png'){await swMakePng(c,false);return;}if(action==='pdf'){await swExportPdf(c);return;}if(action==='csv'){await swExportCsv(c);return;}if(action==='print'){const canvas=swCanvasReport(c),img=canvas.toDataURL('image/png'),w=window.open('','_blank');if(!w){alert('Izinkan pop-up untuk mencetak laporan.');return;}w.document.write(`<html><head><title>Print Laporan Timbangan</title><style>@page{size:A4 portrait;margin:8mm}body{margin:0}img{width:100%;height:auto}</style></head><body><img src="${img}"><script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`);w.document.close();return;}if(action==='wa'){const canvas=swCanvasReport(c),blob=await new Promise(r=>canvas.toBlob(r,'image/png')),file=new File([blob],`Laporan-Timbangan-${c.check_date}.png`,{type:'image/png'}),txt=`Laporan Cek Timbangan Supplier\nSupplier: ${c.supplier_name}\nTanggal: ${c.check_date}\nPIC: ${c.pic_name}\nSampling: ${lots.length}/${c.target_lots} lot`;if(navigator.canShare?.({files:[file]})){await navigator.share({title:'Laporan Cek Timbangan Supplier',text:txt,files:[file]});}else{await swMakePng(c,false);window.open('https://wa.me/?text='+encodeURIComponent(txt+'\nFile PNG sudah diunduh, silakan lampirkan.'),'_blank');}return;}if(action==='email'){const subject=`Laporan Cek Timbangan Supplier - ${c.supplier_name} - ${c.check_date}`,body=`Supplier: ${c.supplier_name}\nTanggal: ${c.check_date}\nPIC: ${c.pic_name}\nSampling: ${lots.length}/${c.target_lots} lot\n\nLampirkan file laporan PNG/PDF/CSV yang telah diunduh.`;await swMakePng(c,false);window.location.href=`mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;return;}}catch(e){alert('Gagal memproses laporan: '+e.message);}}
+async function swBuildPdfBlob(canvas){
+ const jpegData=canvas.toDataURL('image/jpeg',0.94).split(',')[1],bin=atob(jpegData),img=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)img[i]=bin.charCodeAt(i);
+ const W=595.28,H=W*canvas.height/canvas.width,enc=new TextEncoder(),parts=[],offsets=[0];let length=0;
+ const add=(v)=>{const a=typeof v==='string'?enc.encode(v):v;parts.push(a);length+=a.length;};
+ add('%PDF-1.4\n%âãÏÓ\n');
+ const obj=(n,body)=>{offsets[n]=length;add(`${n} 0 obj\n${body}\nendobj\n`);};
+ obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+ obj(3,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W.toFixed(2)} ${H.toFixed(2)}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
+ offsets[4]=length;add(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>\nstream\n`);add(img);add('\nendstream\nendobj\n');
+ const content=`q\n${W.toFixed(2)} 0 0 ${H.toFixed(2)} 0 0 cm\n/Im0 Do\nQ\n`,cb=enc.encode(content);offsets[5]=length;add(`5 0 obj\n<< /Length ${cb.length} >>\nstream\n`);add(cb);add('endstream\nendobj\n');
+ const xref=length;add(`xref\n0 6\n0000000000 65535 f \n`);for(let i=1;i<=5;i++)add(`${String(offsets[i]).padStart(10,'0')} 00000 n \n`);add(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+ return new Blob(parts,{type:'application/pdf'});
+}
+async function swReportAction(id,action){if(!action)return;try{const c=await swFetchCheck(id),lots=c.supplier_weight_check_lots||[];if(c.status!=='COMPLETED'||lots.length!==Number(c.target_lots)){alert('Laporan belum dapat dibuat. Sampling belum lengkap.');return;}const canvas=swCanvasReport(c),pdfBlob=await swBuildPdfBlob(canvas),file=new File([pdfBlob],`Laporan-Timbangan-${c.check_date}.pdf`,{type:'application/pdf'}),txt=`Laporan Supplier Weight Verification\nSupplier: ${c.supplier_name}\nTanggal: ${c.check_date}\nPIC: ${c.pic_name}\nSampling: ${lots.length}/${c.target_lots} lot`;
+ if(action==='pdf'){const url=URL.createObjectURL(pdfBlob),a=document.createElement('a');a.href=url;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);return;}
+ if(action==='wa'){if(navigator.canShare?.({files:[file]})){await navigator.share({title:'Laporan Supplier Weight Verification',text:txt,files:[file]});}else{const url=URL.createObjectURL(pdfBlob),a=document.createElement('a');a.href=url;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);window.open('https://wa.me/?text='+encodeURIComponent(txt+'\nFile PDF sudah diunduh. Silakan lampirkan file tersebut di WhatsApp.'),'_blank');}return;}
+ }catch(e){alert('Gagal memproses laporan: '+e.message);}}
 async function swShare(id){return swReportAction(id,'png');}
 </script><div id="stockTakingFormModal" class="modal hidden" style="position:fixed;inset:0;z-index:2000;background:#0009;overflow:auto;padding:16px">
  <div style="max-width:940px;margin:20px auto;background:#f3f6fa;border-radius:14px;padding:12px">
