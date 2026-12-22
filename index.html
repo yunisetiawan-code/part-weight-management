@@ -342,18 +342,17 @@ body.scanner-active #reader{
 @media(max-width:360px){.sw-part-qty-grid{grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:7px}.sw-part-qty-grid select,.sw-part-qty-grid input{font-size:14px;padding:11px 7px}}
 
 /* Supplier Weight active truck / draft card cleanup */
-.sw-active-truck{display:grid;grid-template-columns:112px minmax(0,1fr);gap:13px;align-items:center;padding:12px;margin:8px 0 14px;border:1px solid #bfd4ea;border-radius:16px;background:linear-gradient(135deg,#eaf3fc,#f5f8fc);color:#173b60}
-.sw-active-truck .sw-truck-photo-placeholder{width:112px;height:96px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:#dce7f2;color:#55718d;font-size:12px;font-weight:900;text-align:center}.sw-active-truck img{width:112px;height:96px;object-fit:cover;border-radius:12px;border:2px solid #fff;box-shadow:0 2px 8px #183b5c20;background:#dce7f2}
-.sw-active-truck .sw-truck-title{font-size:16px;font-weight:900;line-height:1.25;margin-bottom:5px}
-.sw-active-truck .sw-truck-meta{font-size:13px;line-height:1.55;color:#38536e;overflow-wrap:anywhere}
-.sw-active-truck .sw-truck-badge{display:inline-block;margin-top:6px;padding:4px 9px;border-radius:20px;background:#dff4e7;color:#176b3b;font-size:11px;font-weight:900}
+.sw-active-truck{display:block;padding:13px 14px;margin:8px 0 14px;border:1px solid #bfd4ea;border-radius:14px;background:linear-gradient(135deg,#eaf3fc,#f5f8fc);color:#173b60;line-height:1.45}
+.sw-active-truck .sw-truck-title{font-size:16px;font-weight:900;line-height:1.25;margin-bottom:7px}
+.sw-active-truck .sw-truck-meta{font-size:13px;line-height:1.6;color:#38536e;overflow-wrap:anywhere}
+.sw-active-truck .sw-truck-badge{display:inline-block;margin-top:8px;padding:4px 9px;border-radius:20px;background:#dff4e7;color:#176b3b;font-size:11px;font-weight:900}
 #swOperator>.row{gap:8px;align-items:stretch}
 #swOperator>.row button{flex:1;min-width:0;padding:11px 8px;border-radius:12px;font-size:13px;font-weight:900}
 #swOperator .sw-entry-grid{background:#f4f8fd;border:1px solid #dce7f2;border-radius:15px;padding:12px;margin-top:10px}
 #swOperator>label{display:block;margin-top:14px;font-weight:900;color:#173b60}
 #swOperator input,#swOperator select{border-radius:12px}
 #swOperator #swPhoto{background:#f3f7fc;padding:12px;border:1px dashed #9bb4ce}
-@media(max-width:380px){.sw-active-truck{grid-template-columns:92px minmax(0,1fr);gap:9px;padding:10px}.sw-active-truck img,.sw-active-truck .sw-truck-photo-placeholder{width:92px;height:86px}.sw-active-truck .sw-truck-title{font-size:14px}.sw-active-truck .sw-truck-meta{font-size:12px}}
+@media(max-width:380px){.sw-active-truck{padding:11px}.sw-active-truck .sw-truck-title{font-size:14px}.sw-active-truck .sw-truck-meta{font-size:12px}}
 
 /* Supplier Weight history - polished mobile cards */
 .sw-history-card{padding:16px;border:1px solid #dbe5ef;border-radius:20px;background:linear-gradient(180deg,#fff 0%,#fbfdff 100%);box-shadow:0 7px 22px rgba(16,36,58,.07);margin:14px 0}
@@ -2506,10 +2505,9 @@ async function swSaveMasterSupplier(){if(appRole!=='admin')return;const name=$('
 $('swSupplier')?.addEventListener('change',()=>{const o=$('swSupplier').selectedOptions[0];$('swMasterInfo').textContent=o&&o.value?`Target sampling: ${o.dataset.target} lot | Batas OK: ${o.dataset.tol}%`:'Pilih supplier dari Master Supplier.';});
 function swShowActive(){
  const b=swActiveBundle;const target=Number(swActive.target_lots||0);
- $('swCurrentInfo').innerHTML=`<div class="sw-truck-photo-wrap"><div class="sw-truck-photo-placeholder">FOTO TRUCK</div></div><div><div class="sw-truck-title">${esc(swActive.supplier_name||'-')}</div><div class="sw-truck-meta">Tanggal: ${esc(swActive.check_date||'-')}<br>PIC: ${esc(swActive.pic_name||'-')}<br>Bundel: ${b?`${b.actual_bundle_qty}/${b.sj_bundle_qty} · ${esc(b.status)}`:'-' }<br>Target: ${target} lot · Batas OK: ${swActive.ok_tolerance_pct}%</div><span class="sw-truck-badge">DATA TRUCK TERSAMBUNG</span></div>`;
+ $('swCurrentInfo').className='sw-active-truck';
+ $('swCurrentInfo').innerHTML=`<div class="sw-truck-title">${esc(swActive.supplier_name||'-')}</div><div class="sw-truck-meta">Tanggal: <b>${esc(swActive.check_date||'-')}</b><br>PIC: <b>${esc(swActive.pic_name||'-')}</b><br>Jumlah bundel: <b>${b?`${b.actual_bundle_qty}/${b.sj_bundle_qty} · ${esc(b.status)}`:'-'}</b><br>Target sampling: <b>${target} lot</b> · Batas OK: <b>${swActive.ok_tolerance_pct}%</b></div><span class="sw-truck-badge">DATA TRUCK TERSAMBUNG</span>`;
  $('swAdminSetup').classList.add('hidden');$('swOperator').classList.remove('hidden');
- const path=b?.truck_photo_path;
- if(path){sb.storage.from('supplier-weight-evidence').createSignedUrl(path,300).then(({data,error})=>{if(!error&&data?.signedUrl){const wrap=$('swCurrentInfo')?.querySelector('.sw-truck-photo-wrap');if(wrap)wrap.innerHTML=`<img src="${data.signedUrl}" alt="Foto truck">`;}}).catch(()=>{});}
  swRenderProgress();
 }
 async function swPreviewBundleSelection(){
