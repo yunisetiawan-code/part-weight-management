@@ -832,13 +832,14 @@ header small{font-size:13px!important;line-height:1.1!important}
 <div id="master" class="panel hidden"><div class="card"><div class="topline"><h2 style="margin:0">Pengaturan Master Data</h2><button class="secondary smallbtn" onclick="showTab('delivery')">KEMBALI</button></div><p class="muted">Halaman khusus Admin. Pengaturan PIC dan Model terpisah dari halaman Entry Data.</p><div class="subtabs"><button class="active" data-master="pic" onclick="showMasterPage('pic')">Master PIC</button><button data-master="supplier" onclick="showMasterPage('supplier')">Master Supplier</button><button data-master="model" onclick="showMasterPage('model')">Master Model</button><button data-master="users" onclick="showMasterPage('users')">Pengguna</button><button data-master="whatsapp" onclick="showMasterPage('whatsapp')">WhatsApp</button></div></div><div id="masterPicPage" class="master-page"><div class="card"><h2>Master PIC Delivery</h2><p class="muted">Tambahkan nama PIC satu kali. Operator memilih nama yang tersedia saat Entry Data.</p><label>Nama PIC</label><input id="newPic" placeholder="Contoh: Budi Santoso"><button style="width:100%;margin-top:12px" onclick="addPic()">Tambah PIC</button><div id="picMsg"></div><div id="picList"></div></div></div><div id="masterSupplierPage" class="master-page hidden"><div class="card"><h2>Master Supplier Timbangan</h2><p class="muted">Atur target sampling dan toleransi per supplier. Operator hanya memilih supplier; target terisi otomatis.</p><label>Nama Supplier</label><input id="swMasterSupplierName" placeholder="Nama supplier"><label>Target Sampling (lot)</label><select id="swMasterTarget"><option value="2">2 Lot</option><option value="3">3 Lot</option><option value="5" selected>5 Lot</option><option value="10">10 Lot</option></select><label>Batas OK / Toleransi (%)</label><input id="swMasterTolerance" type="number" min="0" max="5" step="0.1" value="0.5"><button style="width:100%;margin-top:12px" onclick="swSaveMasterSupplier()">SIMPAN MASTER SUPPLIER</button><div id="swMasterMsg"></div><div id="swMasterList"></div></div></div><div id="masterPartPage" class="master-page hidden"><div class="card"><h2>Master Part Number Timbangan</h2><p class="muted">Daftarkan part number dan hubungkan ke model. Operator memilih part; model terisi otomatis.</p><label>Part Number</label><input id="swNewPartNo" placeholder="Contoh: 12345-ABC"><label>Model</label><select id="swNewPartModel"><option value="">Pilih model</option></select><button style="width:100%;margin-top:12px" onclick="swSavePartMaster()">SIMPAN MASTER PART</button><div id="swPartMasterMsg"></div><div id="swPartMasterList"></div></div></div>
 <div id="masterModelPage" class="master-page hidden"><div class="card"><h2>Master Part Model</h2><label>Kode model baru</label><input id="newModel" placeholder="Contoh: AC6XY"><label>Nama model (opsional)</label><input id="newName" placeholder="Nama model"><button style="width:100%;margin-top:12px" onclick="addModel()">Tambah Model</button><div id="mMsg"></div><div id="modelList"></div></div></div><div id="masterUsersPage" class="master-page hidden"><div class="card"><h2>Manajemen Pengguna</h2><p class="muted">Buat akun terlebih dahulu melalui Supabase Authentication → Users. Setelah itu masukkan email pengguna di sini untuk menentukan role.</p><label>Email pengguna</label><input id="roleEmail" type="email" placeholder="operator@perusahaan.com"><label>Role</label><select id="roleValue"><option value="user">USER / OPERATOR</option><option value="admin">ADMIN</option></select><button style="width:100%;margin-top:12px" onclick="setUserRole()">Simpan Role Pengguna</button><div id="roleMsg"></div><div id="roleList"></div></div></div></div><div id="masterWhatsappPage" class="master-page hidden"><div class="card"><h2>Pengaturan WhatsApp Customer</h2><p class="muted">Admin mengatur nama grup dan link undangan satu kali. Anggota menggunakan tombol Push untuk menyiapkan laporan dan memilih grup di WhatsApp.</p><label>Nama grup WhatsApp</label><input id="waGroupName" placeholder="Contoh: Delivery Customer KYB"><label>Link undangan grup WhatsApp (opsional)</label><input id="waGroupLink" type="url" placeholder="https://chat.whatsapp.com/..."><button style="width:100%;margin-top:12px" onclick="saveWhatsAppSettings()">Simpan Pengaturan WhatsApp</button><div id="waSettingsMsg"></div><p class="muted">Catatan: WhatsApp tidak mengizinkan aplikasi web memilih grup tertentu secara otomatis. Saat Push, WhatsApp membuka pilihan berbagi; PIC memilih grup yang sudah ditetapkan. Link grup dapat dibuka melalui tombol di bawah.</p><button class="secondary" style="width:100%" onclick="openConfiguredWhatsAppGroup()">BUKA LINK GRUP</button></div></div>
 <div id="supplier" class="panel hidden">
- <div class="card"><h2>CEK TIMBANGAN SUPPLIER</h2><p class="muted">Verifikasi berat supplier dibandingkan hasil timbang aktual KYB.</p>
+ <div class="card"><h2>CEK TIMBANGAN SUPPLIER</h2>
   <div class="card" id="swBundleCard" style="border:1px solid #cbd5e1;background:#f8fbff">
-   <h3>TAHAP 1 · VERIFIKASI JUMLAH BUNDEL</h3>
-   <p class="muted">Isi tanggal dan PIC pemeriksa di awal. Sistem otomatis mencatat waktu penyimpanan.</p>
-   <label>Tanggal Pemeriksaan</label><input id="swDate" type="date">
-   <label>PIC Pemeriksa</label><select id="swPic"><option value="">Pilih PIC</option></select>
-   <label>Nama Supplier</label><select id="swSupplier" onchange="swLoadBundleOptions()"><option value="">Pilih Supplier</option></select>
+   <h3>VERIFIKASI BUNDEL</h3>
+   <div class="sw-entry-grid">
+    <div class="sw-entry-field"><label>Tanggal</label><input id="swDate" type="date"></div>
+    <div class="sw-entry-field"><label>PIC</label><select id="swPic"><option value="">Pilih PIC</option></select></div>
+    <div class="sw-entry-field sw-entry-full"><label>Supplier</label><select id="swSupplier" onchange="swLoadBundleOptions()"><option value="">Pilih Supplier</option></select></div>
+   </div>
    <div class="sw-entry-grid">
     <div class="sw-entry-field"><label>Foto Truck (plat nomor terlihat)</label><input id="swTruckPhoto" type="file" accept="image/*" capture="environment"></div>
     <div class="sw-entry-field"><label>Foto Bundel di Dalam Truck</label><input id="swBundlePhoto" type="file" accept="image/*" capture="environment"></div>
@@ -852,13 +853,12 @@ header small{font-size:13px!important;line-height:1.1!important}
    <div id="swBundleHistory" style="margin-top:12px"></div>
   </div>
   <div id="swAdminSetup" class="card" style="background:#f2f6fb">
-   <h3>Mulai Pemeriksaan Berat</h3><div class="notice" id="swMasterInfo">Target sampling dan toleransi mengikuti Master Supplier.</div>
-   <label>Pilih data verifikasi bundel (foto truck)</label><select id="swBundleLink" onchange="swPreviewBundleSelection()"><option value="">Pilih data bundel tersimpan</option></select><div id="swBundleSelectedInfo" class="notice" style="margin-top:8px">Pilih data bundel tersimpan.</div>
+   <h3>PEMERIKSAAN BERAT</h3><label>Data Truck / Bundel</label><select id="swBundleLink" onchange="swPreviewBundleSelection()"><option value="">Pilih data bundel tersimpan</option></select><div id="swBundleSelectedInfo" class="notice hidden" style="margin-top:8px"></div>
    <button type="button" style="width:100%;margin-top:12px" onclick="swCreateCheck()">LANJUTKAN PEMERIKSAAN BERAT</button><div id="swAdminMsg"></div>
-   <div class="modelbox"><h3>Draft pemeriksaan yang belum selesai</h3><select id="swDraftSelect"><option value="">Pilih draft untuk dilanjutkan</option></select><button class="secondary" style="width:100%;margin-top:8px" onclick="swResumeSelected()">LANJUTKAN DRAFT</button></div>
+   <div class="modelbox"><h3>Draft Belum Selesai</h3><select id="swDraftSelect"><option value="">Pilih draft untuk dilanjutkan</option></select><button class="secondary" style="width:100%;margin-top:8px" onclick="swResumeSelected()">LANJUTKAN DRAFT</button></div>
   </div>
-  <div id="swOperator" class="hidden"><div class="notice good" id="swCurrentInfo"></div>
-   <div class="row" style="margin:8px 0"><button class="secondary smallbtn" onclick="swBackToSetup()">GANTI SUPPLIER / PEMERIKSAAN</button><button class="danger smallbtn" onclick="swDeleteDraft()">HAPUS DRAFT</button></div>
+  <div id="swOperator" class="hidden"><div class="sw-active-truck" id="swCurrentInfo"></div>
+   <div class="row" style="margin:8px 0"><button class="secondary smallbtn" onclick="swBackToSetup()">GANTI DATA TRUCK</button><button class="danger smallbtn" onclick="swDeleteDraft()">HAPUS DRAFT</button></div>
    <div class="sw-entry-grid">
     <div class="sw-entry-field sw-entry-full"><label>Model / Part</label><select id="swPart" onchange="swPartChanged()"><option value="">Pilih Model / Part</option></select><input id="swModelDisplay" type="hidden"></div>
     <div class="sw-entry-field"><label>ASN / Kode Label</label><div class="sw-asn-control"><input id="swBarcode" placeholder="Masukkan ASN"><button class="secondary" type="button" onclick="scan('swBarcode')">Scan</button></div></div>
@@ -867,7 +867,7 @@ header small{font-size:13px!important;line-height:1.1!important}
     <div class="sw-entry-field"><label>Berat KYB (KG)</label><input id="swKybWeight" type="number" min="0.001" step="0.001" placeholder="Hasil timbang"></div>
    </div>
    <label>Foto Timbangan KYB</label><input id="swPhoto" type="file" accept="image/*" capture="environment">
-   <button id="swSaveLotBtn" style="width:100%;margin-top:12px" onclick="swSaveLot()">SIMPAN HASIL LOT</button><div id="swLotMsg"></div>
+   <button id="swSaveLotBtn" style="width:100%;margin-top:12px" onclick="swSaveLot()">SIMPAN HASIL TIMBANG</button><div id="swLotMsg"></div>
    <div id="swProgress" style="margin-top:12px"></div>
    <button id="swFinishBtn" class="secondary" style="width:100%;margin-top:10px" onclick="swFinishCheck()" disabled>SELESAIKAN SAMPLING (LENGKAPI TARGET)</button>
   </div>
@@ -2576,7 +2576,7 @@ async function swConfirmSaveLot(){
  const payload={check_id:swActive.id,asn_barcode:d.barcode,part_number:d.part,model_code:d.model,qty:d.qty,asn_lot_weight_kg:d.asn,supplier_weight_kg:d.sup,kyb_weight_kg:d.kyb,deviation_pct:Number(d.deviation.toFixed(4)),status:d.status,photo_path:path,created_by:user.id};
  let error;if(d.editingId){({error}=await sb.from('supplier_weight_check_lots').update(payload).eq('id',d.editingId));}else{({error}=await sb.from('supplier_weight_check_lots').insert(payload));}
  btn.disabled=false;btn.textContent='OK, SIMPAN';if(error){msg('swLotMsg','Gagal menyimpan lot: '+error.message,true);return;}
- swEditingLotId=null;swPendingLotSave=null;$('swConfirmModal').classList.add('hidden');await swReloadLots();['swBarcode','swPart','swModelDisplay','swAsnLotWeight','swSupplierWeight','swKybWeight','swPhoto'].forEach(id=>$(id).value='');$('swSaveLotBtn')?.replaceChildren(document.createTextNode('SIMPAN HASIL LOT'));msg('swLotMsg',`Lot berhasil disimpan. Deviasi ${d.deviation>=0?'+':''}${d.deviation.toFixed(3)}% — ${d.status}`);swRenderProgress();
+ swEditingLotId=null;swPendingLotSave=null;$('swConfirmModal').classList.add('hidden');await swReloadLots();['swBarcode','swPart','swModelDisplay','swAsnLotWeight','swSupplierWeight','swKybWeight','swPhoto'].forEach(id=>$(id).value='');$('swSaveLotBtn')?.replaceChildren(document.createTextNode('SIMPAN HASIL TIMBANG'));msg('swLotMsg',`Lot berhasil disimpan. Deviasi ${d.deviation>=0?'+':''}${d.deviation.toFixed(3)}% — ${d.status}`);swRenderProgress();
 }
 async function swReloadLots(){if(!swActive)return;const {data,error}=await sb.from('supplier_weight_check_lots').select('*').eq('check_id',swActive.id).order('created_at');if(error){msg('swLotMsg','Gagal memuat ulang daftar lot: '+error.message,true);return;}swLots=data||[];}
 async function swEditLot(id){const x=swLots.find(l=>l.id===id);if(!x)return;swEditingLotId=id;$('swBarcode').value=x.asn_barcode||'';$('swPart').value=x.part_number||'';swPartChanged();$('swAsnLotWeight').value=x.asn_lot_weight_kg||'';$('swSupplierWeight').value=x.supplier_weight_kg||'';$('swKybWeight').value=x.kyb_weight_kg||'';$('swPhoto').value='';const b=$('swSaveLotBtn');if(b)b.textContent='SIMPAN PERUBAHAN LOT';msg('swLotMsg','Mode edit aktif. Foto lama tetap dipakai jika tidak memilih foto baru.');$('swBarcode').scrollIntoView({behavior:'smooth',block:'center'});}
@@ -2819,7 +2819,18 @@ async function swShare(id){return swReportAction(id,'png');}
 </style>
 
 <style>
-
+/* Supplier verification: compact operator-first layout */
+#supplier #swBundleCard .sw-entry-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+#supplier #swBundleCard .sw-entry-field{min-width:0}
+#supplier #swBundleCard .sw-entry-full{grid-column:1/-1}
+#supplier #swBundleCard .sw-entry-field label{display:block;font-size:13px;font-weight:800;margin:0 0 5px;color:#17365f}
+#supplier #swBundleCard .sw-entry-field input,#supplier #swBundleCard .sw-entry-field select{width:100%;min-width:0;box-sizing:border-box;font-size:15px;padding:11px 9px;border:1px solid #cbd5e1;border-radius:11px;background:#fff}
+#supplier #swBundleCard>p{display:none}
+#supplier #swAdminSetup>.notice{display:none}
+#supplier #swOperator .sw-active-truck{padding:12px 14px;margin:8px 0;background:#eaf3fc;border:1px solid #cbdced;border-radius:13px}
+#supplier #swOperator .sw-active-truck .sw-truck-title{font-size:16px;font-weight:900;color:#12365d}
+#supplier #swOperator .sw-active-truck .sw-truck-meta{font-size:12px;line-height:1.45;color:#34465b;margin-top:5px}
+#supplier #swOperator .sw-active-truck .sw-truck-badge{display:inline-block;margin-top:7px;padding:4px 8px;border-radius:20px;background:#d9f3e4;color:#176b3b;font-size:10px;font-weight:900}
 /* Supplier weight entry: compact two-column mobile layout */
 #supplier #swOperator .sw-entry-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 14px;margin:14px 0 10px}
 #supplier #swOperator .sw-entry-field{min-width:0}
