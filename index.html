@@ -2785,29 +2785,26 @@ async function swReportAction(id,action){
  try{
   const c=await swFetchCheck(id),lots=c.supplier_weight_check_lots||[];
   if(c.status!=='COMPLETED'||lots.length!==Number(c.target_lots)){
-   alert(`Laporan belum dapat dibuat. Sampling baru ${lots.length}/${c.target_lots} lot.`);return;
+   showMessagePopup(`Laporan belum dapat dibuat. Sampling baru ${lots.length}/${c.target_lots} lot.`,true);return;
   }
   c.bundle_record=null;
   if(c.bundle_check_id){
    const b=await sb.from('supplier_bundle_checks').select('*').eq('id',c.bundle_check_id).maybeSingle();
-   c.bundle_record=b.data||null;
+   if(!b.error)c.bundle_record=b.data||null;
+   else console.warn('Data bundel tidak dapat dimuat untuk laporan:',b.error.message);
   }
   if(action==='wa'){
-   // Ikuti pola Stock Taking: buat file gambar, lalu buka Android native share sheet.
+   // Sama persis dengan Stock Taking: buat PNG, lalu buka native Android share sheet.
    const reportCanvas=await swCanvasReport(c);
    const pngBlob=await new Promise(resolve=>reportCanvas.toBlob(resolve,'image/png'));
    if(!pngBlob)throw new Error('Gagal membuat gambar laporan PNG.');
-   const fileName=`Laporan-Supplier-Weight-${c.check_date||'report'}.png`;
-   const reportFile=new File([pngBlob],fileName,{type:'image/png'});
-   const shareText=`PT KAYABA INDONESIA\nSUPPLIER WEIGHT VERIFICATION\nSupplier: ${c.supplier_name||'-'}\nTanggal: ${c.check_date||'-'}\nLaporan gambar terlampir.`;
-   // Samakan alur dengan Stock Taking / Bon: bagikan file PNG melalui native share sheet Android.
-   if(navigator.canShare&&navigator.canShare({files:[reportFile]})&&navigator.share){
-    await navigator.share({title:'Supplier Weight Verification',text:shareText,files:[reportFile]});
+   const file=new File([pngBlob],`Supplier-Weight-${c.check_date||'report'}.png`,{type:'image/png'});
+   if(navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
+    await navigator.share({files:[file],title:'Supplier Weight Verification',text:'Supplier Weight Verification – '+(c.supplier_name||'-')+' | '+(c.check_date||'-')});
    }else{
-    const url=URL.createObjectURL(pngBlob);
-    const a=document.createElement('a');a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),15000);
-    showMessagePopup('Gambar laporan berhasil dibuat dan diunduh. Silakan lampirkan gambar tersebut ke WhatsApp.',false);
+    const url=URL.createObjectURL(pngBlob),a=document.createElement('a');a.href=url;a.download=file.name;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+    showMessagePopup('Gambar laporan sudah diunduh. Buka WhatsApp, pilih lampiran Galeri, lalu kirim gambar Supplier Weight Verification.',false);
    }
    return;
   }
@@ -2815,7 +2812,7 @@ async function swReportAction(id,action){
    const canvas=await swCanvasReport(c),pdfBlob=await swBuildPdfBlob(canvas),fileName=`Laporan-Supplier-Weight-${c.check_date||'report'}.pdf`;
    const url=URL.createObjectURL(pdfBlob),a=document.createElement('a');a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);return;
   }
- }catch(e){if(e?.name!=='AbortError')showMessagePopup(e?.message||'Gagal memproses laporan Supplier Weight Verification.',true);}
+ }catch(e){if(e?.name!=='AbortError')showMessagePopup('Gagal membuat / membuka WhatsApp: '+(e?.message||'Periksa koneksi dan izin file.'),true);}
 }
 async function swShare(id){return swReportAction(id,'png');}
 </script><div id="stockTakingFormModal" class="modal hidden" style="position:fixed;inset:0;z-index:2000;background:#0009;overflow:auto;padding:16px">
