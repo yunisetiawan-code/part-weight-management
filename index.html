@@ -340,6 +340,32 @@ body.scanner-active #reader{
 .sw-part-qty-grid label{margin:5px 0 6px;font-size:12px;line-height:1.25}
 .sw-part-qty-grid select,.sw-part-qty-grid input{min-width:0;padding:12px 9px;font-size:15px}
 @media(max-width:360px){.sw-part-qty-grid{grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:7px}.sw-part-qty-grid select,.sw-part-qty-grid input{font-size:14px;padding:11px 7px}}
+
+/* Supplier Weight history - polished mobile cards */
+.sw-history-card{padding:16px;border:1px solid #dbe5ef;border-radius:20px;background:linear-gradient(180deg,#fff 0%,#fbfdff 100%);box-shadow:0 7px 22px rgba(16,36,58,.07);margin:14px 0}
+.sw-history-title{font-size:18px;font-weight:900;color:#102b4a;line-height:1.25;overflow-wrap:anywhere}
+.sw-history-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+.sw-history-date,.sw-history-time{display:inline-flex;align-items:center;gap:6px;padding:8px 10px;border-radius:11px;background:#eef5fc;color:#294765;font-size:12px;font-weight:800}
+.sw-history-time{background:#e7f7ed;color:#176b3b;font-size:14px;letter-spacing:.25px}
+.sw-history-info{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px;color:#64748b;font-size:12px}
+.sw-history-status{display:inline-flex;align-items:center;padding:5px 10px;border-radius:20px;font-size:11px;font-weight:900;letter-spacing:.4px;background:#fff3d8;color:#946200}
+.sw-history-status.completed{background:#e5f7eb;color:#14733b}
+.sw-history-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:14px}
+.sw-history-kpi{border-radius:12px;padding:10px 4px;text-align:center;border:1px solid transparent;min-width:0}
+.sw-history-kpi b{display:block;font-size:22px;line-height:1.1;font-weight:950}
+.sw-history-kpi span{display:block;font-size:10px;font-weight:800;margin-top:5px;overflow-wrap:anywhere}
+.sw-history-kpi.ok{background:#e8f8ed;border-color:#ccebd5;color:#16713b}
+.sw-history-kpi.warning{background:#fff7df;border-color:#f4e4a8;color:#916400}
+.sw-history-kpi.major{background:#fff0e5;border-color:#f5d3b8;color:#a34d13}
+.sw-history-kpi.ng{background:#ffeded;border-color:#f4caca;color:#b42332}
+.sw-history-actions{display:grid;grid-template-columns:1fr;gap:9px;margin-top:14px}
+.sw-history-actions .sw-resume{width:100%;background:#e8f2fc;color:#174c7b;border:1px solid #cfe1f3;border-radius:12px;padding:12px;font-weight:900}
+.sw-history-report label{margin:0 0 6px;font-size:12px;color:#334b63}
+.sw-history-report select{border-radius:13px;background:#f3f8fe;border:1px solid #d2e0ee;color:#173b60;font-weight:800;padding:13px 12px;font-size:14px}
+.sw-history-report .muted{margin-top:6px;line-height:1.4}
+.sw-history-actions .sw-delete{width:100%;border-radius:12px;padding:11px;background:#fff0f0;color:#b8323b;font-weight:900}
+@media(max-width:360px){.sw-history-card{padding:13px}.sw-history-kpis{gap:5px}.sw-history-kpi b{font-size:19px}.sw-history-kpi span{font-size:9px}.sw-history-time{font-size:13px}}
+
 </style>
 <style>
 .stock-save-btn{font-size:18px!important;font-weight:900!important;padding:16px!important;background:#176fae!important;color:#fff!important;border-radius:14px!important}
@@ -2455,10 +2481,29 @@ async function swLoadHistory(){
  let q=sb.from('supplier_weight_checks').select('*,supplier_weight_check_lots(*)').order('created_at',{ascending:false}).limit(100);
  if(supplier)q=q.ilike('supplier_name',`%${supplier}%`);if(date)q=q.eq('check_date',date);
  const {data,error}=await q;if(error){$('swHistory').innerHTML=`<p class="muted">Riwayat belum dapat dimuat: ${esc(error.message)}</p>`;return;}
- $('swHistory').innerHTML=(data||[]).map(c=>{const lots=c.supplier_weight_check_lots||[],ok=lots.filter(x=>x.status==='OK').length,warning=lots.filter(x=>x.status==='WARNING').length,major=lots.filter(x=>x.status==='MAJOR').length,ng=lots.filter(x=>x.status==='NG').length,ready=c.status==='COMPLETED'&&lots.length===Number(c.target_lots);
- return `<div class="card"><b>${esc(c.supplier_name)}</b><div class="muted">${esc(c.check_date)} · PIC ${esc(c.pic_name)} · ${lots.length}/${c.target_lots} lot · ${esc(c.status)}</div><div>OK ${ok} | Warning ${warning} | Major ${major} | NG ${ng}</div>
- ${c.status==='OPEN'?`<button class="secondary smallbtn" onclick="swResumeCheck('${c.id}')">LANJUTKAN DRAFT</button>`:''}
- <div style="margin-top:10px"><label style="display:block;font-weight:700;margin-bottom:5px">KIRIM / CETAK LAPORAN</label><select class="sw-report-action" style="width:100%;padding:12px 14px;border:1px solid #cbd5e1;border-radius:12px;background:#f1f7ff;color:#17365f;font-weight:700;appearance:auto;box-shadow:0 2px 6px #17365f12" ${ready?'':'disabled'} onchange="swReportAction('${c.id}',this.value);this.value=''"><option value="">⚡ Pilih tindakan laporan...</option><option value="png">🖼️ Download laporan gambar (PNG)</option><option value="pdf">📄 Cetak / Simpan PDF</option><option value="wa">💬 Bagikan ke WhatsApp</option><option value="email">✉️ Kirim melalui Email</option><option value="print">🖨️ Print langsung</option><option value="csv">📊 Download CSV / Excel</option></select>${ready?'':'<div class="muted" style="margin-top:5px">Laporan aktif setelah seluruh sampling selesai.</div>'}</div>${appRole==='admin'?`<button class="danger smallbtn" style="width:100%;margin-top:10px" onclick="swDeleteSession('${c.id}')">🗑 HAPUS SESSION</button>`:''}</div>`}).join('')||'<p class="muted">Belum ada riwayat pemeriksaan.</p>';
+ $('swHistory').innerHTML=(data||[]).map(c=>{
+  const lots=c.supplier_weight_check_lots||[],ok=lots.filter(x=>x.status==='OK').length,warning=lots.filter(x=>x.status==='WARNING').length,major=lots.filter(x=>x.status==='MAJOR').length,ng=lots.filter(x=>x.status==='NG').length,ready=c.status==='COMPLETED'&&lots.length===Number(c.target_lots);
+  const createdAt=c.created_at?new Date(c.created_at):null;
+  const createdTime=createdAt&&!Number.isNaN(createdAt.getTime())?createdAt.toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})+' WIB':'Jam tidak tersedia';
+  const dateLabel=c.check_date?new Date(c.check_date+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'}):'-';
+  const statusClass=c.status==='COMPLETED'?'completed':'';
+  return `<div class="sw-history-card">
+   <div class="sw-history-title">${esc(c.supplier_name)}</div>
+   <div class="sw-history-meta"><span class="sw-history-date">📅 ${esc(dateLabel)}</span><span class="sw-history-time">◷ ${createdTime}</span></div>
+   <div class="sw-history-info"><span>👤 PIC: <b>${esc(c.pic_name)}</b></span><span>·</span><span>📦 ${lots.length}/${c.target_lots} lot</span><span class="sw-history-status ${statusClass}">${esc(c.status)}</span></div>
+   <div class="sw-history-kpis">
+    <div class="sw-history-kpi ok"><b>${ok}</b><span>OK</span></div>
+    <div class="sw-history-kpi warning"><b>${warning}</b><span>WARNING</span></div>
+    <div class="sw-history-kpi major"><b>${major}</b><span>MAJOR</span></div>
+    <div class="sw-history-kpi ng"><b>${ng}</b><span>NG</span></div>
+   </div>
+   <div class="sw-history-actions">
+    ${c.status==='OPEN'?`<button class="sw-resume" onclick="swResumeCheck('${c.id}')">▶ LANJUTKAN DRAFT</button>`:''}
+    <div class="sw-history-report"><label>KIRIM / CETAK LAPORAN</label><select ${ready?'':'disabled'} onchange="swReportAction('${c.id}',this.value);this.value=''"><option value="">⚡ Pilih tindakan laporan...</option><option value="png">🖼️ Download laporan gambar (PNG)</option><option value="pdf">📄 Cetak / Simpan PDF</option><option value="wa">💬 Bagikan ke WhatsApp</option><option value="email">✉️ Kirim melalui Email</option><option value="print">🖨️ Print langsung</option><option value="csv">📊 Download CSV / Excel</option></select>${ready?'':'<div class="muted">Laporan aktif setelah seluruh sampling selesai.</div>'}</div>
+    ${appRole==='admin'?`<button class="sw-delete" onclick="swDeleteSession('${c.id}')">🗑 HAPUS SESSION</button>`:''}
+   </div>
+  </div>`;
+ }).join('')||'<p class="muted">Belum ada riwayat pemeriksaan.</p>';
 }
 
 async function swDeleteSession(id){
