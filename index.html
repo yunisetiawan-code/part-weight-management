@@ -2650,6 +2650,12 @@ async function swBuildPdfBlob(canvas){
 }
 async function swReportAction(id,action){
  if(!action)return;
+ // Buka WhatsApp secara sinkron saat tap masih memiliki user activation di browser HP.
+ let waWindow=null;
+ if(action==='wa'){
+  const waText='Laporan Supplier Weight Verification siap dikirim. Silakan lampirkan JPG laporan yang baru diunduh.';
+  waWindow=window.open('https://wa.me/?text='+encodeURIComponent(waText),'_blank');
+ }
  try{
   const c=await swFetchCheck(id),lots=c.supplier_weight_check_lots||[];
   if(c.status!=='COMPLETED'||lots.length!==Number(c.target_lots)){
@@ -2669,11 +2675,13 @@ async function swReportAction(id,action){
    const jpgBlob=await new Promise(resolve=>summaryCanvas.toBlob(resolve,'image/jpeg',0.94));
    if(!jpgBlob)throw new Error('Gagal membuat gambar JPG.');
    const jpgFile=new File([jpgBlob],`Summary-Timbangan-${c.check_date}.jpg`,{type:'image/jpeg'});
+   // Simpan JPG ke Download; WhatsApp sudah dibuka di awal agar tidak diblokir popup blocker.
+   const url=URL.createObjectURL(jpgBlob),a=document.createElement('a');a.href=url;a.download=jpgFile.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
    if(navigator.canShare?.({files:[jpgFile]})){
-    await navigator.share({files:[jpgFile],title:'Summary Supplier Weight Verification'});
+    try{await navigator.share({files:[jpgFile],title:'Summary Supplier Weight Verification'});}
+    catch(shareErr){if(shareErr?.name!=='AbortError')alert('JPG sudah diunduh. Jika menu berbagi tidak muncul, lampirkan file dari folder Download di WhatsApp.');}
    }else{
-    const url=URL.createObjectURL(jpgBlob),a=document.createElement('a');a.href=url;a.download=jpgFile.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
-    alert('Gambar JPG summary sudah diunduh. Buka WhatsApp, pilih kontak/grup, lalu lampirkan JPG dari folder Download.');
+    alert('JPG laporan sudah diunduh. WhatsApp sudah dibuka. Pilih kontak/grup, lalu lampirkan JPG dari folder Download.');
    }
    return;
   }
