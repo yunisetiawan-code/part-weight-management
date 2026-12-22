@@ -2700,44 +2700,43 @@ async function swBuildPdfBlob(canvas){
 }
 async function swReportAction(id,action){
  if(!action)return;
- // Buka WhatsApp secara sinkron saat tap masih memiliki user activation di browser HP.
- let waWindow=null;
- if(action==='wa'){
-  const waText='Laporan Supplier Weight Verification siap dikirim. Silakan lampirkan JPG laporan yang baru diunduh.';
-  waWindow=window.open('https://wa.me/?text='+encodeURIComponent(waText),'_blank');
- }
  try{
   const c=await swFetchCheck(id),lots=c.supplier_weight_check_lots||[];
   if(c.status!=='COMPLETED'||lots.length!==Number(c.target_lots)){
    alert(`Laporan belum dapat dibuat. Sampling baru ${lots.length}/${c.target_lots} lot.`);return;
   }
-  const ok=lots.filter(x=>x.status==='OK').length,warning=lots.filter(x=>x.status==='WARNING').length,major=lots.filter(x=>x.status==='MAJOR').length,ng=lots.filter(x=>x.status==='NG').length;
-  const dateLabel=c.check_date?new Date(c.check_date+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'}):'-';
-  c.bundle_record=null;if(c.bundle_check_id){const b=await sb.from('supplier_bundle_checks').select('*').eq('id',c.bundle_check_id).maybeSingle();c.bundle_record=b.data||null;}
-  const detail=lots.map((l,i)=>{
-   const dev=Number(l.supplier_weight_kg)>0?((Number(l.kyb_weight_kg)-Number(l.supplier_weight_kg))/Number(l.supplier_weight_kg)*100):0;
-   return `${i+1}. ${l.part_number||'-'} | ASN: ${l.asn_barcode||'-'} | Qty: ${l.qty??'-'} pcs\n   Supplier: ${Number(l.supplier_weight_kg||0).toFixed(3)} kg | KYB: ${Number(l.kyb_weight_kg||0).toFixed(3)} kg | Deviasi: ${dev>=0?'+':''}${dev.toFixed(3)}% | ${l.status||'-'}`;
-  }).join('\n');
-  const txt=`📊 LAPORAN SUPPLIER WEIGHT VERIFICATION\n\n🚚 Identitas truck: foto truck terlampir\n🏭 Supplier: ${c.supplier_name}\n📅 Tanggal: ${dateLabel}\n🕒 Waktu: ${c.created_at?new Date(c.created_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false})+' WIB':'-'}\n👤 PIC: ${c.pic_name||'-'}\n📦 Sampling: ${lots.length}/${c.target_lots} lot\n\n📌 HASIL PEMERIKSAAN\n🟢 OK: ${ok}\n🟡 Warning: ${warning}\n🟠 Major: ${major}\n🔴 NG: ${ng}\n\n🧾 DETAIL SAMPLING\n${detail}\n\nManagement Ingot CKD – Logistics & Warehouse`;
+  c.bundle_record=null;
+  if(c.bundle_check_id){
+   const b=await sb.from('supplier_bundle_checks').select('*').eq('id',c.bundle_check_id).maybeSingle();
+   c.bundle_record=b.data||null;
+  }
   if(action==='wa'){
-   // Gunakan canvas laporan yang sama persis dengan PDF agar isi dan detail JPG identik.
-   const summaryCanvas=await swCanvasReport(c);
-   const jpgBlob=await new Promise(resolve=>summaryCanvas.toBlob(resolve,'image/jpeg',0.94));
-   if(!jpgBlob)throw new Error('Gagal membuat gambar JPG.');
-   const jpgFile=new File([jpgBlob],`Summary-Timbangan-${c.check_date}.jpg`,{type:'image/jpeg'});
-   // Simpan JPG ke Download; WhatsApp sudah dibuka di awal agar tidak diblokir popup blocker.
-   const url=URL.createObjectURL(jpgBlob),a=document.createElement('a');a.href=url;a.download=jpgFile.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
-   if(navigator.canShare?.({files:[jpgFile]})){
-    try{await navigator.share({files:[jpgFile],title:'Supplier Weight Verification'});}
-    catch(shareErr){if(shareErr?.name!=='AbortError')alert('JPG laporan sudah diunduh. Buka WhatsApp dan lampirkan file JPG tersebut.');}
-   }else{
-    alert('JPG laporan sudah diunduh. Buka WhatsApp, pilih kontak/grup, lalu lampirkan JPG dari folder Download.');
+   // Jangan membuka wa.me dengan teks. WhatsApp hanya menerima file melalui Web Share API.
+   // Buat satu JPG laporan penuh, lalu tampilkan native share sheet Android.
+   const reportCanvas=await swCanvasReport(c);
+   const jpgBlob=await new Promise(resolve=>reportCanvas.toBlob(resolve,'image/jpeg',0.94));
+   if(!jpgBlob)throw new Error('Gagal membuat gambar JPG laporan.');
+   const fileName=`Laporan-Supplier-Weight-${c.check_date||'report'}.jpg`;
+   const jpgFile=new File([jpgBlob],fileName,{type:'image/jpeg'});
+   if(navigator.share && navigator.canShare && navigator.canShare({files:[jpgFile]})){
+    try{
+     await navigator.share({files:[jpgFile],title:'Supplier Weight Verification'});
+     return;
+    }catch(shareErr){
+     if(shareErr?.name==='AbortError')return;
+     console.warn('Native file share gagal:',shareErr);
+    }
    }
+   // Fallback: unduh JPG saja. Jangan arahkan ke wa.me karena itu hanya mengirim teks.
+   const url=URL.createObjectURL(jpgBlob),a=document.createElement('a');
+   a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),30000);
+   alert('JPG laporan sudah diunduh. Browser/perangkat ini belum mendukung berbagi file langsung. Buka WhatsApp, tekan ikon lampiran, lalu pilih Galeri atau Dokumen dan pilih JPG tersebut.');
    return;
   }
   if(action==='pdf'){
-   const canvas=await swCanvasReport(c),pdfBlob=await swBuildPdfBlob(canvas),fileName=`Laporan-Timbangan-${c.check_date}.pdf`;
-   const url=URL.createObjectURL(pdfBlob),a=document.createElement('a');a.href=url;a.download=fileName;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);return;
+   const canvas=await swCanvasReport(c),pdfBlob=await swBuildPdfBlob(canvas),fileName=`Laporan-Supplier-Weight-${c.check_date||'report'}.pdf`;
+   const url=URL.createObjectURL(pdfBlob),a=document.createElement('a');a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);return;
   }
  }catch(e){alert('Gagal memproses laporan: '+(e?.message||e));}
 }
