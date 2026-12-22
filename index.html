@@ -839,10 +839,9 @@ header small{font-size:13px!important;line-height:1.1!important}
    <div id="swBundleHistory" style="margin-top:12px"></div>
   </div>
   <div id="swAdminSetup" class="card" style="background:#f2f6fb">
-   <h3>Mulai Pemeriksaan Berat</h3><div class="notice">Supplier, tanggal pemeriksaan, dan PIC mengikuti data yang dipilih pada tahap verifikasi bundel.</div>
+   <h3>Mulai Pemeriksaan Berat</h3>
    <div class="notice" id="swMasterInfo">Target sampling dan toleransi otomatis mengikuti Master Supplier.</div>
-   <label>Pilih data verifikasi bundel (foto truck)</label><select id="swBundleLink" onchange="swPreviewBundleSelection()"><option value="">Pilih data bundel tersimpan</option></select><div id="swBundleSelectedInfo" class="notice" style="margin-top:8px">Pilih data bundel yang sudah disimpan. Data supplier, tanggal, PIC, dan truck akan terisi otomatis.</div>
-   <button type="button" style="width:100%;margin-top:12px" onclick="swCreateCheck()">LANJUTKAN PEMERIKSAAN BERAT</button><div id="swAdminMsg"></div>
+   <label>Pilih data bundel tersimpan</label><select id="swBundleLink" onchange="swPreviewBundleSelection()"><option value="">Pilih data bundel tersimpan</option></select><div id="swBundleSelectedInfo" style="margin-top:8px"></div><div id="swAdminMsg"></div>
    <div class="modelbox"><h3>Draft pemeriksaan yang belum selesai</h3><select id="swDraftSelect"><option value="">Pilih draft untuk dilanjutkan</option></select><button class="secondary" style="width:100%;margin-top:8px" onclick="swResumeSelected()">LANJUTKAN DRAFT</button></div>
   </div>
   <div id="swOperator" class="hidden"><div class="notice good" id="swCurrentInfo"></div>
@@ -2494,15 +2493,18 @@ async function swSaveMasterSupplier(){if(appRole!=='admin')return;const name=$('
 $('swSupplier')?.addEventListener('change',()=>{const o=$('swSupplier').selectedOptions[0];$('swMasterInfo').textContent=o&&o.value?`Target sampling: ${o.dataset.target} lot | Batas OK: ${o.dataset.tol}%`:'Pilih supplier dari Master Supplier.';});
 function swShowActive(){const truck='Foto truck terlampir';$('swCurrentInfo').innerHTML=`<b style="font-size:18px">${esc(truck)}</b><br>${esc(swActive.supplier_name)} | ${esc(swActive.check_date)} | PIC: ${esc(swActive.pic_name)} | Target: ${swActive.target_lots} sampling | OK ≤ ${swActive.ok_tolerance_pct}%`;$('swAdminSetup').classList.add('hidden');$('swOperator').classList.remove('hidden');swRenderProgress();}
 async function swPreviewBundleSelection(){
- const id=$('swBundleLink')?.value,box=$('swBundleSelectedInfo');if(!box)return;
- if(!id){box.textContent='Pilih data bundel yang sudah disimpan. Data supplier, tanggal, PIC, dan truck akan terisi otomatis.';return;}
+ const sel=$('swBundleLink'),id=sel?.value;if(!id)return;
  const {data,error}=await sb.from('supplier_bundle_checks').select('*').eq('id',id).single();
- if(error||!data){box.textContent='Data bundel tidak dapat dibaca. Tekan refresh halaman atau periksa koneksi.';return;}
- box.innerHTML=`<b>${esc(data.supplier_name)}</b> · Foto truck terlampir<br>Tanggal: ${esc(data.check_date||'-')} · PIC: ${esc(data.pic_name||'-')}<br>Bundel: ${data.actual_bundle_qty}/${data.sj_bundle_qty} · <b>${esc(data.status)}</b>`;
+ if(error||!data){msg('swAdminMsg','Data bundel tidak dapat dibaca. Periksa koneksi.',true);sel.value='';return;}
+ const stamp=data.created_at?new Date(data.created_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',dateStyle:'long',timeStyle:'medium'}):'-';
+ const detail=`Supplier: ${data.supplier_name}\nTanggal: ${data.check_date||'-'}\nPIC: ${data.pic_name||'-'}\nWaktu cek bundel: ${stamp} WIB\nJumlah bundel: ${data.actual_bundle_qty}/${data.sj_bundle_qty} · ${data.status}\nFoto truck dan foto bundel: ${data.truck_photo_path?'tersimpan':'tidak tersedia'} / ${data.photo_path?'tersimpan':'tidak tersedia'}\n\nData truck ini yang akan dilanjutkan untuk verifikasi timbang?`;
+ const yes=await appConfirm(detail,{title:'Konfirmasi Truck untuk Timbang',confirmText:'YA, LANJUTKAN TIMBANG',warning:'Pastikan supplier, tanggal, PIC, dan foto truck sudah benar.'});
+ if(!yes){sel.value='';return;}
+ await swCreateCheck(id);
 }
-async function swCreateCheck(){
+async function swCreateCheck(selectedBundleId){
  if(appRole!=='admin'){msg('swAdminMsg','Hanya Admin yang dapat memulai pemeriksaan berat.',true);return;}
- const bundleId=$('swBundleLink')?.value;
+ const bundleId=selectedBundleId||$('swBundleLink')?.value;
  if(!bundleId){msg('swAdminMsg','Pilih data cek bundel yang ingin dilanjutkan terlebih dahulu.',true);return;}
  const btn=$('swAdminSetup')?.querySelector('button[onclick="swCreateCheck()"]');if(btn){btn.disabled=true;btn.textContent='MEMUAT DATA BUNDEL...';}
  try{
