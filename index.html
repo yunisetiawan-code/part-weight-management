@@ -2462,18 +2462,25 @@ async function swLoadHistory(){
 }
 
 async function swDeleteSession(id){
- if(appRole!=='admin'){alert('Hanya Admin yang boleh menghapus session.');return;}
- const c=await swFetchCheck(id);
- const lots=c.supplier_weight_check_lots||[];
- const label=`Supplier: ${c.supplier_name}\nTanggal: ${c.check_date}\nStatus: ${c.status}\nJumlah lot: ${lots.length}`;
- if(!await appConfirm(label,{title:'Konfirmasi Hapus Session',confirmText:'Hapus Sekarang',warning:'Seluruh detail lot dan session akan dihapus permanen. Tindakan ini tidak dapat dibatalkan.'}))return;
- const child=await sb.from('supplier_weight_check_lots').delete().eq('check_id',id);
- if(child.error){alert('Gagal menghapus detail lot: '+child.error.message);return;}
- const head=await sb.from('supplier_weight_checks').delete().eq('id',id);
- if(head.error){alert('Detail lot terhapus, tetapi session gagal dihapus: '+head.error.message);await swLoadHistory();return;}
- if(swActive?.id===id){swActive=null;swLots=[];swEditingLotId=null;$('swOperator')?.classList.add('hidden');$('swAdminSetup')?.classList.remove('hidden');}
- alert('Session dan seluruh detail lot berhasil dihapus.');
- await swLoadHistory();await swLoadOpenChecks();
+ if(appRole!=='admin'){showMessagePopup('Hanya Admin yang boleh menghapus session.',true);return;}
+ try{
+  const c=await swFetchCheck(id);
+  const lots=c.supplier_weight_check_lots||[];
+  const label=`Supplier: ${c.supplier_name}\nTanggal: ${c.check_date}\nStatus: ${c.status}\nJumlah lot: ${lots.length}`;
+  if(!await appConfirm(label,{title:'Konfirmasi Hapus Session',confirmText:'Hapus Sekarang',warning:'Seluruh detail lot dan session akan dihapus permanen. Tindakan ini tidak dapat dibatalkan.'}))return;
+  // Hapus detail terlebih dahulu, lalu pastikan server benar-benar mengembalikan ID yang terhapus.
+  const child=await sb.from('supplier_weight_check_lots').delete().eq('check_id',id).select('id');
+  if(child.error){showMessagePopup('Gagal menghapus detail lot: '+child.error.message,true);return;}
+  const head=await sb.from('supplier_weight_checks').delete().eq('id',id).select('id');
+  if(head.error){showMessagePopup('Detail lot sudah diproses, tetapi session gagal dihapus: '+head.error.message+'. Periksa kebijakan DELETE (RLS) tabel supplier_weight_checks.',true);await swLoadHistory();return;}
+  if(!head.data||head.data.length===0){
+   showMessagePopup('Session tidak terhapus. Server tidak mengembalikan data yang dihapus. Kemungkinan akun tidak memiliki izin DELETE pada tabel supplier_weight_checks (Supabase RLS) atau session sudah tidak ditemukan.',true);
+   await swLoadHistory();return;
+  }
+  if(swActive?.id===id){swActive=null;swLots=[];swEditingLotId=null;$('swOperator')?.classList.add('hidden');$('swAdminSetup')?.classList.remove('hidden');}
+  await swLoadHistory();await swLoadOpenChecks();
+  showMessagePopup('Session '+c.supplier_name+' berhasil dihapus. Riwayat sudah diperbarui.',false);
+ }catch(e){showMessagePopup('Proses hapus gagal: '+(e?.message||e),true);}
 }
 
 async function swOpenPhoto(path){const {data,error}=await sb.storage.from('supplier-weight-evidence').createSignedUrl(path,300);if(error){alert(error.message);return;}window.open(data.signedUrl,'_blank');}
