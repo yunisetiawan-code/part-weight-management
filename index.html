@@ -756,7 +756,7 @@ header small{font-size:13px!important;line-height:1.1!important}
 <section id="config" class="card hidden" aria-hidden="true" style="display:none"></section>
 <section id="login" class="card hidden"><h2>Login Part Weight Management</h2><label>Email</label><input id="email" type="email" autocomplete="username"><label>Password</label><input id="password" type="password" autocomplete="current-password"><button style="width:100%;margin-top:14px" onclick="login()">Login</button><div id="loginMsg"></div></section>
 <section id="app" class="hidden">
-<div class="card dashboard-compact"><div class="topline"><div><div class="tabs"><button class="active" data-tab="delivery" onclick="showTab('delivery')">Bon Produksi</button><button data-tab="stock" onclick="showTab('stock')">Stock Taking</button><button data-tab="master" onclick="showTab('master')">Master Data</button><button data-tab="archive" onclick="showTab('archive')">Archive</button><button data-tab="supplier" onclick="showTab('supplier')">Cek Timbangan Supplier</button></div><b id="welcome" class="hidden">Dashboard</b></div></div><span id="dashPallet" class="hidden">0</span><span id="dashDev" class="hidden">0</span></div>
+<div class="card dashboard-compact"><div class="topline"><div><div class="tabs"><button class="active" data-tab="delivery" onclick="showTab('delivery')">Bon Produksi</button><button data-tab="stock" onclick="showTab('stock')">Stock Taking</button><button data-tab="master" onclick="showTab('master')">Master Data</button><button data-tab="archive" onclick="showTab('archive')">Archive</button><button data-tab="supplier" onclick="showTab('supplier')">Cek Timbangan Supplier</button><button data-tab="emptyPallet" onclick="showTab('emptyPallet')">STO Pallet Kosong</button></div><b id="welcome" class="hidden">Dashboard</b></div></div><span id="dashPallet" class="hidden">0</span><span id="dashDev" class="hidden">0</span></div>
 <div class="card today-batches-card" id="deliveryMonitoringCard"><div class="compact-monitor-head"><div class="compact-monitor-copy"><h2 id="monitoringHeading">Monitoring BON Hari Ini</h2></div><div class="compact-monitor-actions"><button class="secondary smallbtn" onclick="showTab('archive')">REKAP</button><button class="secondary smallbtn" onclick="loadTodayBatchOverview()">REFRESH</button></div></div><div id="todayBatchOverview"><p class="muted">Memuat...</p></div></div>
 <div class="card today-batches-card hidden" id="stockMonitoringCard"><div class="topline"><div><h2 style="margin:0">Monitoring Stock Taking Hari Ini</h2><p class="muted" style="margin:4px 0 0">Ringkasan hasil scan Stock Taking berdasarkan tanggal hari ini.</p></div><button class="secondary smallbtn" onclick="refreshStockDisplay()">REFRESH</button></div><div id="todayStockOverview"></div></div>
 <div id="reader" class="hidden"></div>
@@ -831,6 +831,22 @@ header small{font-size:13px!important;line-height:1.1!important}
 </div>
 <div id="master" class="panel hidden"><div class="card"><div class="topline"><h2 style="margin:0">Pengaturan Master Data</h2><button class="secondary smallbtn" onclick="showTab('delivery')">KEMBALI</button></div><p class="muted">Halaman khusus Admin. Pengaturan PIC dan Model terpisah dari halaman Entry Data.</p><div class="subtabs"><button class="active" data-master="pic" onclick="showMasterPage('pic')">Master PIC</button><button data-master="supplier" onclick="showMasterPage('supplier')">Master Supplier</button><button data-master="model" onclick="showMasterPage('model')">Master Model</button><button data-master="users" onclick="showMasterPage('users')">Pengguna</button><button data-master="whatsapp" onclick="showMasterPage('whatsapp')">WhatsApp</button></div></div><div id="masterPicPage" class="master-page"><div class="card"><h2>Master PIC Delivery</h2><p class="muted">Tambahkan nama PIC satu kali. Operator memilih nama yang tersedia saat Entry Data.</p><label>Nama PIC</label><input id="newPic" placeholder="Contoh: Budi Santoso"><button style="width:100%;margin-top:12px" onclick="addPic()">Tambah PIC</button><div id="picMsg"></div><div id="picList"></div></div></div><div id="masterSupplierPage" class="master-page hidden"><div class="card"><h2>Master Supplier Timbangan</h2><p class="muted">Atur target sampling dan toleransi per supplier. Operator hanya memilih supplier; target terisi otomatis.</p><label>Nama Supplier</label><input id="swMasterSupplierName" placeholder="Nama supplier"><label>Target Sampling (lot)</label><select id="swMasterTarget"><option value="2">2 Lot</option><option value="3">3 Lot</option><option value="5" selected>5 Lot</option><option value="10">10 Lot</option></select><label>Batas OK / Toleransi (%)</label><input id="swMasterTolerance" type="number" min="0" max="5" step="0.1" value="0.5"><button style="width:100%;margin-top:12px" onclick="swSaveMasterSupplier()">SIMPAN MASTER SUPPLIER</button><div id="swMasterMsg"></div><div id="swMasterList"></div></div></div><div id="masterPartPage" class="master-page hidden"><div class="card"><h2>Master Part Number Timbangan</h2><p class="muted">Daftarkan part number dan hubungkan ke model. Operator memilih part; model terisi otomatis.</p><label>Part Number</label><input id="swNewPartNo" placeholder="Contoh: 12345-ABC"><label>Model</label><select id="swNewPartModel"><option value="">Pilih model</option></select><button style="width:100%;margin-top:12px" onclick="swSavePartMaster()">SIMPAN MASTER PART</button><div id="swPartMasterMsg"></div><div id="swPartMasterList"></div></div></div>
 <div id="masterModelPage" class="master-page hidden"><div class="card"><h2>Master Part Model</h2><label>Kode model baru</label><input id="newModel" placeholder="Contoh: AC6XY"><label>Nama model (opsional)</label><input id="newName" placeholder="Nama model"><button style="width:100%;margin-top:12px" onclick="addModel()">Tambah Model</button><div id="mMsg"></div><div id="modelList"></div></div></div><div id="masterUsersPage" class="master-page hidden"><div class="card"><h2>Manajemen Pengguna</h2><p class="muted">Buat akun terlebih dahulu melalui Supabase Authentication → Users. Setelah itu masukkan email pengguna di sini untuk menentukan role.</p><label>Email pengguna</label><input id="roleEmail" type="email" placeholder="operator@perusahaan.com"><label>Role</label><select id="roleValue"><option value="user">USER / OPERATOR</option><option value="admin">ADMIN</option></select><button style="width:100%;margin-top:12px" onclick="setUserRole()">Simpan Role Pengguna</button><div id="roleMsg"></div><div id="roleList"></div></div></div></div><div id="masterWhatsappPage" class="master-page hidden"><div class="card"><h2>Pengaturan WhatsApp Customer</h2><p class="muted">Admin mengatur nama grup dan link undangan satu kali. Anggota menggunakan tombol Push untuk menyiapkan laporan dan memilih grup di WhatsApp.</p><label>Nama grup WhatsApp</label><input id="waGroupName" placeholder="Contoh: Delivery Customer KYB"><label>Link undangan grup WhatsApp (opsional)</label><input id="waGroupLink" type="url" placeholder="https://chat.whatsapp.com/..."><button style="width:100%;margin-top:12px" onclick="saveWhatsAppSettings()">Simpan Pengaturan WhatsApp</button><div id="waSettingsMsg"></div><p class="muted">Catatan: WhatsApp tidak mengizinkan aplikasi web memilih grup tertentu secara otomatis. Saat Push, WhatsApp membuka pilihan berbagi; PIC memilih grup yang sudah ditetapkan. Link grup dapat dibuka melalui tombol di bawah.</p><button class="secondary" style="width:100%" onclick="openConfiguredWhatsAppGroup()">BUKA LINK GRUP</button></div></div>
+
+<div id="emptyPallet" class="panel hidden">
+ <div class="card">
+  <div class="topline"><div><h2 style="margin:0">STO PALLET KOSONG SUPPLIER</h2><p class="muted">Pemeriksaan fisik supplier • Pagi / Sore</p></div><span class="pill">MODUL BARU</span></div>
+  <div class="row"><div><label>Tanggal STO</label><input id="epDate" type="date"></div><div><label>Periode</label><select id="epShift"><option value="PAGI">Pagi</option><option value="SORE">Sore</option></select></div></div>
+  <button style="width:100%;margin-top:10px" onclick="epStartSession()">BUAT / LANJUTKAN STO</button>
+  <div id="epSessionInfo" class="notice">Pilih tanggal dan periode untuk memulai STO.</div><div id="epProgress"></div>
+ </div>
+ <div class="card"><h2>Input Hasil Pemeriksaan</h2>
+  <div class="row"><div><label>Supplier</label><select id="epSupplier" onchange="epLoadSupplierLines()"><option value="">Pilih supplier</option></select></div><div><label>PIC Hitung</label><input id="epPic" placeholder="Nama PIC"></div></div>
+  <div id="epLines"><p class="muted">Pilih supplier untuk menampilkan jenis pallet.</p></div>
+  <button id="epSaveBtn" style="width:100%;margin-top:12px" onclick="epSaveSupplier()" disabled>SIMPAN HASIL SUPPLIER</button><div id="epSaveResult"></div>
+ </div>
+ <div class="card"><div class="topline"><h2 style="margin:0">Master Supplier & Standard</h2><span class="pill">ADMIN</span></div><p class="muted">Master khusus STO. Tidak mengubah Master Data modul lain.</p><div id="epMaster">Menu ini hanya untuk Admin.</div></div>
+ <div class="card"><h2>Riwayat / Laporan</h2><div id="epHistory"></div><button class="secondary" style="width:100%;margin-top:10px" onclick="epLoadHistory()">REFRESH RIWAYAT</button></div>
+</div>
 <div id="supplier" class="panel hidden">
  <div class="card"><h2>CEK TIMBANGAN SUPPLIER</h2>
   <div class="card" id="swBundleCard" style="border:1px solid #cbd5e1;background:#f8fbff">
@@ -1056,6 +1072,7 @@ async function showTab(t){
  }
  if(t==='master')await showMasterPage('pic');
  if(t==='supplier'){await swInit();}
+ if(t==='emptyPallet'){ $('epDate').value=$('epDate').value||new Date().toLocaleDateString('en-CA'); await epLoadHistory(); if(appRole==='admin')await epLoadMaster(); }
  if(t==='archive'){
   showArchiveType('home');
   await refresh();await loadArchive();await loadStockArchive();
@@ -2815,6 +2832,84 @@ async function swReportAction(id,action){
  }catch(e){if(e?.name!=='AbortError')showMessagePopup('Gagal membuat / membuka WhatsApp: '+(e?.message||'Periksa koneksi dan izin file.'),true);}
 }
 async function swShare(id){return swReportAction(id,'png');}
+
+// ===== STO PALLET KOSONG SUPPLIER: modul terpisah =====
+let epSession=null, epSupplierLines=[];
+async function epStartSession(){
+ try{
+  const date=$('epDate').value, shift=$('epShift').value;
+  if(!date)throw Error('Tanggal STO wajib dipilih.');
+  let q=await sb.from('ep_sto_sessions').select('*').eq('sto_date',date).eq('shift',shift).maybeSingle();
+  if(q.error)throw q.error;
+  if(q.data){epSession=q.data;$('epSessionInfo').textContent='STO dilanjutkan • '+date+' • '+shift+' • '+epSession.status;}
+  else{
+   const ins=await sb.from('ep_sto_sessions').insert({sto_date:date,shift,status:'IN_PROGRESS',created_by:user.id}).select().single();
+   if(ins.error)throw ins.error;epSession=ins.data;
+   const active=await sb.from('ep_sto_suppliers').select('id,name').eq('is_active',true).order('name');
+   if(active.error)throw active.error;if(!active.data.length)throw Error('Belum ada supplier aktif pada Master STO.');
+   const snap=await sb.from('ep_sto_session_suppliers').insert(active.data.map(x=>({session_id:epSession.id,supplier_id:x.id,supplier_name:x.name})));
+   if(snap.error)throw snap.error;
+   const st=await sb.from('ep_sto_standards').select('supplier_id,pallet_type_id,standard_qty,ep_sto_suppliers(name),ep_sto_pallet_types(name)').eq('is_active',true);
+   if(st.error)throw st.error;
+   const lines=st.data.filter(x=>active.data.some(a=>a.id===x.supplier_id)).map(x=>({session_id:epSession.id,supplier_id:x.supplier_id,supplier_name:x.ep_sto_suppliers.name,pallet_type_id:x.pallet_type_id,pallet_type_name:x.ep_sto_pallet_types.name,standard_qty:x.standard_qty}));
+   if(!lines.length)throw Error('Standard pallet belum dibuat.');
+   const li=await sb.from('ep_sto_session_lines').insert(lines);if(li.error)throw li.error;
+   $('epSessionInfo').textContent='STO baru dibuat • '+date+' • '+shift;
+  }
+  await epRefreshProgress();await epLoadHistory();if(appRole==='admin')await epLoadMaster();
+ }catch(e){showMessagePopup('Gagal membuat/melanjutkan STO: '+(e.message||e),true)}
+}
+async function epRefreshProgress(){
+ if(!epSession)return;
+ const [a,b]=await Promise.all([sb.from('ep_sto_session_suppliers').select('id,supplier_id,supplier_name').eq('session_id',epSession.id).order('supplier_name'),sb.from('ep_sto_session_lines').select('id,supplier_id,qty_actual').eq('session_id',epSession.id)]);
+ if(a.error||b.error)throw a.error||b.error;
+ const done=a.data.filter(s=>{const ls=b.data.filter(x=>x.supplier_id===s.supplier_id);return ls.length>0&&ls.every(x=>x.qty_actual!==null)}).length;
+ const total=a.data.length,remain=total-done;
+ $('epProgress').innerHTML=`<div class="metric"><span class="muted">PROGRESS SUPPLIER</span><b>${done}/${total}</b><div class="muted">${remain} belum diperiksa • Qty 0 tetap Checked</div><div style="height:9px;background:#e7edf3;border-radius:9px;margin-top:9px;overflow:hidden"><div style="height:9px;width:${total?done/total*100:0}%;background:#16834a"></div></div></div><div class="record"><span>Checked</span><b class="ok">${done}</b></div><div class="record"><span>Outstanding</span><b class="bad">${remain}</b></div>`;
+ $('epSupplier').innerHTML='<option value="">Pilih supplier</option>'+a.data.map(x=>`<option value="${x.id}">${esc(x.supplier_name)}</option>`).join('');
+ if(total>0&&done===total&&epSession.status!=='COMPLETED'){const u=await sb.from('ep_sto_sessions').update({status:'COMPLETED',completed_at:new Date().toISOString()}).eq('id',epSession.id);if(!u.error)epSession.status='COMPLETED';}
+ $('epSaveBtn').disabled=epSession.status==='COMPLETED';
+}
+async function epLoadSupplierLines(){
+ try{
+  const sid=$('epSupplier').value;$('epSaveBtn').disabled=!sid||epSession?.status==='COMPLETED';if(!sid||!epSession)return;
+  const r=await sb.from('ep_sto_session_lines').select('*').eq('session_id',epSession.id).eq('supplier_id',sid).order('pallet_type_name');
+  if(r.error)throw r.error;epSupplierLines=r.data;
+  if(!r.data.length){$('epLines').innerHTML='<div class="notice err">Supplier ini tidak memiliki standard pallet pada saat STO dimulai.</div>';$('epSaveBtn').disabled=true;return;}
+  $('epLines').innerHTML=r.data.map((x,i)=>`<div class="modelbox"><h3>${esc(x.pallet_type_name)}</h3><div class="row"><div><span class="muted">Standard KYB</span><div class="total">${x.standard_qty}</div></div><div><label>Aktual (pcs)</label><input type="number" min="0" step="1" id="epQty${i}" value="${x.qty_actual===null?'':x.qty_actual}" placeholder="Boleh 0"></div></div><div class="muted">${x.qty_actual===null?'Belum diperiksa':'Sudah diperiksa • '+x.qty_actual+' pcs'}</div></div>`).join('');
+ }catch(e){showMessagePopup(e.message||String(e),true)}
+}
+async function epSaveSupplier(){
+ try{
+  if(!epSession||epSession.status==='COMPLETED')throw Error('STO selesai atau belum dimulai.');
+  const sid=$('epSupplier').value,pic=$('epPic').value.trim();if(!sid||!pic)throw Error('Pilih supplier dan isi PIC hitung.');
+  const updates=[];
+  for(let i=0;i<epSupplierLines.length;i++){const raw=$('epQty'+i)?.value;if(raw===''||raw===undefined)throw Error('Semua jenis pallet harus diisi. Jika tidak ada, isi 0.');const qty=Number(raw);if(!Number.isInteger(qty)||qty<0)throw Error('Qty harus bilangan bulat minimal 0.');updates.push(sb.from('ep_sto_session_lines').update({qty_actual:qty,pic_name:pic,counted_at:new Date().toISOString()}).eq('id',epSupplierLines[i].id));}
+  const results=await Promise.all(updates);const bad=results.find(x=>x.error);if(bad)throw bad.error;
+  $('epSaveResult').innerHTML='<div class="notice good">Data supplier tersimpan.</div>';await epRefreshProgress();await epLoadSupplierLines();await epLoadHistory();showMessagePopup('Pemeriksaan supplier berhasil disimpan.',false);
+ }catch(e){showMessagePopup('Gagal menyimpan: '+(e.message||e),true)}
+}
+async function epLoadHistory(){
+ if(!$('epHistory')||!sb)return;
+ try{const r=await sb.from('ep_sto_sessions').select('*').order('sto_date',{ascending:false}).limit(20);if(r.error)throw r.error;
+ $('epHistory').innerHTML=r.data.length?r.data.map(x=>`<div class="record"><span><b>${esc(x.sto_date)} • ${esc(x.shift)}</b><br><span class="muted">${esc(x.status)}</span></span><button class="secondary smallbtn" onclick="epOpenSession('${x.id}')">BUKA</button></div>`).join(''):'<p class="muted">Belum ada riwayat.</p>';
+ }catch(e){$('epHistory').innerHTML='<div class="notice err">'+esc(e.message||e)+'</div>'}
+}
+async function epOpenSession(id){
+ try{const r=await sb.from('ep_sto_sessions').select('*').eq('id',id).single();if(r.error)throw r.error;epSession=r.data;$('epDate').value=epSession.sto_date;$('epShift').value=epSession.shift;$('epSessionInfo').textContent='STO '+epSession.sto_date+' • '+epSession.shift+' • '+epSession.status;await epRefreshProgress();$('epLines').innerHTML='<p class="muted">Pilih supplier.</p>';}catch(e){showMessagePopup(e.message||String(e),true)}
+}
+async function epLoadMaster(){
+ if(appRole!=='admin')return;
+ $('epMaster').innerHTML=`<h3>Tambah Supplier</h3><div class="row"><input id="epNewSupplier" placeholder="Nama supplier"><button onclick="epAddSupplier()">TAMBAH</button></div><h3>Tambah Jenis Pallet</h3><div class="row"><input id="epNewType" placeholder="Nama jenis pallet"><button onclick="epAddType()">TAMBAH</button></div><div id="epMasterList"></div><h3>Atur Standard</h3><div class="row"><select id="epStdSupplier"></select><select id="epStdType"></select></div><div class="row"><input id="epStdQty" type="number" min="0" placeholder="Standard KYB (pcs)"><button onclick="epSaveStandard()">SIMPAN</button></div>`;
+ const [a,b,c]=await Promise.all([sb.from('ep_sto_suppliers').select('*').order('name'),sb.from('ep_sto_pallet_types').select('*').order('name'),sb.from('ep_sto_standards').select('*,ep_sto_suppliers(name),ep_sto_pallet_types(name)').order('created_at',{ascending:false})]);
+ if(a.error||b.error||c.error)throw a.error||b.error||c.error;
+ $('epStdSupplier').innerHTML=a.data.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');$('epStdType').innerHTML=b.data.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
+ $('epMasterList').innerHTML='<h3>Daftar Supplier</h3>'+a.data.map(x=>`<div class="record">${esc(x.name)} <button class="secondary smallbtn" onclick="epToggleMaster('ep_sto_suppliers','${x.id}',${!x.is_active})">${x.is_active?'NONAKTIFKAN':'AKTIFKAN'}</button></div>`).join('')+'<h3>Standard Aktif</h3>'+c.data.map(x=>`<div class="record"><span>${esc(x.ep_sto_suppliers?.name||'')} • ${esc(x.ep_sto_pallet_types?.name||'')} : <b>${x.standard_qty}</b></span><button class="secondary smallbtn" onclick="epToggleMaster('ep_sto_standards','${x.id}',${!x.is_active})">${x.is_active?'NONAKTIFKAN':'AKTIFKAN'}</button></div>`).join('');
+}
+async function epAddSupplier(){const name=$('epNewSupplier').value.trim();if(!name)return showMessagePopup('Nama supplier wajib diisi.',true);const r=await sb.from('ep_sto_suppliers').insert({name});if(r.error)return showMessagePopup(r.error.message,true);await epLoadMaster();}
+async function epAddType(){const name=$('epNewType').value.trim();if(!name)return showMessagePopup('Nama pallet wajib diisi.',true);const r=await sb.from('ep_sto_pallet_types').insert({name});if(r.error)return showMessagePopup(r.error.message,true);await epLoadMaster();}
+async function epSaveStandard(){const supplier_id=$('epStdSupplier').value,pallet_type_id=$('epStdType').value,standard_qty=Number($('epStdQty').value);if(!supplier_id||!pallet_type_id||!Number.isInteger(standard_qty)||standard_qty<0)return showMessagePopup('Pilih supplier, jenis pallet, dan isi standard minimal 0.',true);const r=await sb.from('ep_sto_standards').upsert({supplier_id,pallet_type_id,standard_qty,is_active:true},{onConflict:'supplier_id,pallet_type_id'});if(r.error)return showMessagePopup(r.error.message,true);await epLoadMaster();}
+async function epToggleMaster(table,id,is_active){const r=await sb.from(table).update({is_active}).eq('id',id);if(r.error)return showMessagePopup(r.error.message,true);await epLoadMaster();}
 </script><div id="stockTakingFormModal" class="modal hidden" style="position:fixed;inset:0;z-index:2000;background:#0009;overflow:auto;padding:16px">
  <div style="max-width:940px;margin:20px auto;background:#f3f6fa;border-radius:14px;padding:12px">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>PREVIEW FORM STOCK TAKING</b><button class="secondary" onclick="closeStockTakingForm()">TUTUP</button></div>
