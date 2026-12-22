@@ -2603,22 +2603,61 @@ async function swDeleteSession(id){
 async function swOpenPhoto(path){const {data,error}=await sb.storage.from('supplier-weight-evidence').createSignedUrl(path,300);if(error){alert(error.message);return;}window.open(data.signedUrl,'_blank');}
 async function swFetchCheck(id){const {data,error}=await sb.from('supplier_weight_checks').select('*,supplier_weight_check_lots(*)').eq('id',id).single();if(error)throw error;return data;}
 async function swCanvasReport(c){
- const lots=c.supplier_weight_check_lots||[],canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
- const W=1800,rowH=150,top=1120;canvas.width=W;canvas.height=top+lots.length*rowH+260;
- const rounded=(x,y,w,h,r,fill,stroke='#d5e0eb')=>{ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle=stroke;ctx.lineWidth=3;ctx.stroke();};
+ const lots=c.supplier_weight_check_lots||[],bundle=c.bundle_record||null;
+ const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+ // A4 landscape proportion (300 dpi-like working resolution for clear WhatsApp/PDF output)
+ const W=1800,H=1273;canvas.width=W;canvas.height=H;
+ const C={navy:'#07366f',navy2:'#0b4b88',blue:'#dceeff',line:'#6d8eae',ink:'#10243d',muted:'#536477',green:'#16a34a',yellow:'#facc15',orange:'#f59e0b',red:'#e11d48',paper:'#ffffff',soft:'#f5f8fc'};
+ const rounded=(x,y,w,h,r,fill,stroke=C.line,lw=2)=>{ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke();}};
+ const text=(str,x,y,size=24,color=C.ink,bold=false,align='left')=>{ctx.fillStyle=color;ctx.font=`${bold?'700':'500'} ${size}px Arial, sans-serif`;ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillText(String(str??'-'),x,y);};
+ const wrap=(str,x,y,maxW,lineH,size=21,color=C.ink,bold=false,maxLines=3)=>{ctx.font=`${bold?'700':'500'} ${size}px Arial, sans-serif`;ctx.fillStyle=color;ctx.textAlign='left';ctx.textBaseline='middle';let words=String(str??'-').split(/\s+/),line='',n=0;for(const word of words){const test=line?line+' '+word:word;if(ctx.measureText(test).width>maxW&&line){ctx.fillText(line,x,y+n*lineH);line=word;n++;if(n>=maxLines-1)break;}else line=test;}if(line&&n<maxLines)ctx.fillText(line,x,y+n*lineH);};
  const loadPhoto=async(path)=>{if(!path)return null;try{const {data,error}=await sb.storage.from('supplier-weight-evidence').createSignedUrl(path,300);if(error||!data?.signedUrl)return null;return await new Promise(resolve=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>resolve(null);im.src=data.signedUrl;});}catch{return null;}};
- const drawPhoto=(im,x,y,w,h,label)=>{rounded(x,y,w,h,18,'#f8fafc');ctx.save();ctx.beginPath();ctx.roundRect(x+8,y+8,w-16,h-16,12);ctx.clip();if(im){const scale=Math.max((w-16)/im.width,(h-16)/im.height),dw=im.width*scale,dh=im.height*scale;ctx.drawImage(im,x+8+(w-16-dw)/2,y+8+(h-16-dh)/2,dw,dh);}else{ctx.fillStyle='#e8eef5';ctx.fillRect(x+8,y+8,w-16,h-16);ctx.fillStyle='#64748b';ctx.textAlign='center';ctx.font='bold 25px Arial';ctx.fillText('FOTO BELUM TERSEDIA',x+w/2,y+h/2);}ctx.restore();ctx.fillStyle='#17365f';ctx.textAlign='left';ctx.font='bold 24px Arial';ctx.fillText(label,x+18,y+h+32);};
- const bundle=c.bundle_record||null,truckImg=await loadPhoto(bundle?.truck_photo_path),bundleImg=await loadPhoto(bundle?.photo_path),lotImgs=await Promise.all(lots.map(l=>loadPhoto(l.photo_path)));
- ctx.fillStyle='#f2f6fa';ctx.fillRect(0,0,W,canvas.height);ctx.fillStyle='#12345a';ctx.fillRect(0,0,W,170);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold 44px Arial';ctx.fillText('PT KAYABA INDONESIA',W/2,58);ctx.font='bold 48px Arial';ctx.fillText('SUPPLIER WEIGHT VERIFICATION',W/2,115);ctx.font='24px Arial';ctx.fillText('LOGISTICS & WAREHOUSE',W/2,150);
- rounded(45,195,1710,170,20,'#fff');ctx.textAlign='left';ctx.fillStyle='#17365f';ctx.font='bold 30px Arial';ctx.fillText('SUPPLIER: '+(c.supplier_name||'-'),75,245);ctx.font='25px Arial';ctx.fillText('Tanggal: '+(c.check_date||'-')+'     PIC: '+(c.pic_name||'-')+'     Sampling: '+lots.length+'/'+c.target_lots+' lot',75,300);ctx.fillText('Cek bundel: '+(bundle?`${bundle.actual_bundle_qty}/${bundle.sj_bundle_qty} MATCH ${bundle.status}`:'Data bundel tidak terhubung'),75,340);
- drawPhoto(truckImg,55,400,800,310,'FOTO TRUCK (PLAT NOMOR TERLIHAT)');drawPhoto(bundleImg,895,400,850,310,'FOTO BUNDEL DI DALAM TRUCK');
- const counts=['OK','WARNING','MAJOR','NG'].map(st=>lots.filter(x=>String(x.status).toUpperCase()===st).length),colors=['#e4f5e9','#fff1d6','#ffead8','#fde7e7'],ink=['#167a39','#9a6500','#a34b00','#b42318'];
- for(let i=0;i<4;i++){let x=55+i*425;rounded(x,770,395,125,18,colors[i],colors[i]);ctx.fillStyle=ink[i];ctx.textAlign='center';ctx.font='bold 58px Arial';ctx.fillText(String(counts[i]),x+197,835);ctx.font='bold 27px Arial';ctx.fillText(['OK','WARNING','MAJOR','NG'][i],x+197,875);}
- ctx.textAlign='left';ctx.fillStyle='#12345a';ctx.font='bold 34px Arial';ctx.fillText('DETAIL BERAT SETIAP LOT (SAMPLING)',60,970);
- const headers=['LOT / BARCODE','PART NUMBER / MODEL','BERAT ASN','BERAT SUPPLIER','BERAT KYB','DEVIASI','STATUS','FOTO TIMBANGAN'];const widths=[150,290,170,190,170,170,160,330],xs=[55];for(let i=0;i<widths.length;i++)xs.push(xs[i]+widths[i]);
- ctx.fillStyle='#12345a';ctx.fillRect(55,1000,1690,65);ctx.fillStyle='#fff';ctx.font='bold 20px Arial';ctx.textAlign='center';headers.forEach((h,i)=>ctx.fillText(h,xs[i]+widths[i]/2,1040));
- lots.forEach((l,i)=>{const y=1065+i*rowH;ctx.fillStyle=i%2?'#fff':'#edf3f8';ctx.fillRect(55,y,1690,rowH-5);ctx.fillStyle='#17365f';ctx.font='bold 20px Arial';ctx.textAlign='center';const dev=Number(l.supplier_weight_kg)>0?(Number(l.kyb_weight_kg)-Number(l.supplier_weight_kg))/Number(l.supplier_weight_kg)*100:0;const vals=[`${i+1}/${lots.length}\n${l.asn_barcode||'-'}`,`${l.part_number||'-'}\n${l.model_code||''}`,Number(l.asn_lot_weight_kg||0).toFixed(3)+' kg',Number(l.supplier_weight_kg||0).toFixed(3)+' kg',Number(l.kyb_weight_kg||0).toFixed(3)+' kg',(dev>=0?'+':'')+dev.toFixed(3)+'%',String(l.status||'-')];vals.forEach((v,j)=>{const lines=String(v).split('\n');lines.forEach((line,k)=>ctx.fillText(line,xs[j]+widths[j]/2,y+58+k*30));});const im=lotImgs[i],x=xs[7]+12,py=y+12,pw=widths[7]-24,ph=rowH-30;if(im){const sc=Math.min(pw/im.width,ph/im.height);const dw=im.width*sc,dh=im.height*sc;ctx.drawImage(im,x+(pw-dw)/2,py+(ph-dh)/2,dw,dh);}else{ctx.fillStyle='#dfe7ef';ctx.fillRect(x,py,pw,ph);ctx.fillStyle='#64748b';ctx.font='bold 17px Arial';ctx.fillText('FOTO TIDAK ADA',x+pw/2,py+ph/2);}});
- const foot=1065+lots.length*rowH+35;ctx.textAlign='left';ctx.fillStyle='#12345a';ctx.font='bold 28px Arial';ctx.fillText('KESIMPULAN: '+(counts[3]?'NG – PERLU TINDAKAN':counts[2]?'MAJOR – PERLU TINDAKAN':counts[1]?'WARNING – PERLU MONITORING':'OK'),60,foot);ctx.fillStyle='#52647a';ctx.font='21px Arial';ctx.fillText(`Bundel: ${bundle?`${bundle.actual_bundle_qty} aktual dari ${bundle.sj_bundle_qty} di SJ (${bundle.status})`:'-'}. Deviasi dihitung dari Berat KYB dibanding Berat Supplier.`,60,foot+48);ctx.fillText('Foto truck, foto bundel, dan foto timbangan merupakan bukti pemeriksaan yang tersimpan di sistem.',60,foot+85);ctx.textAlign='center';ctx.font='18px Arial';ctx.fillText('MANAGEMENT INGOT CKD • LOGISTICS & WAREHOUSE',W/2,canvas.height-35);return canvas;
+ const drawPhoto=(im,x,y,w,h,label)=>{rounded(x,y,w,h,10,'#f7f9fc','#6b829a',2);ctx.save();ctx.beginPath();ctx.roundRect(x+5,y+5,w-10,h-10,7);ctx.clip();if(im){const sc=Math.max((w-10)/im.width,(h-10)/im.height),dw=im.width*sc,dh=im.height*sc;ctx.drawImage(im,x+5+(w-10-dw)/2,y+5+(h-10-dh)/2,dw,dh);}else{ctx.fillStyle='#edf1f6';ctx.fillRect(x+5,y+5,w-10,h-10);text('📷',x+w/2,y+h/2-18,42,'#66788b',true,'center');text('BELUM ADA FOTO',x+w/2,y+h/2+27,19,'#66788b',true,'center');}ctx.restore();if(label)text(label,x+w/2,y+h+17,19,C.ink,true,'center');};
+ const truckImg=await loadPhoto(bundle?.truck_photo_path),bundleImg=await loadPhoto(bundle?.photo_path),lotImgs=await Promise.all(lots.map(l=>loadPhoto(l.photo_path)));
+ ctx.fillStyle=C.paper;ctx.fillRect(0,0,W,H);
+ // Header
+ ctx.fillStyle=C.navy;ctx.fillRect(0,0,W,116);text('KYB',38,46,64,'#ef233c',true);text('Our Precision, Your Advantage',42,88,17,'#ffffff',true);
+ text('PT KAYABA INDONESIA',W/2,28,30,'#ffffff',true,'center');text('SUPPLIER WEIGHT VERIFICATION',W/2,65,42,'#ffffff',true,'center');text('LOGISTICS & WAREHOUSE',W/2,98,21,'#ffffff',true,'center');
+ // Identity panel
+ rounded(18,128,1764,116,12,'#eef6ff','#477ca8',2);
+ text('SUPPLIER',42,158,22,C.navy,true);text(': '+(c.supplier_name||'-'),180,158,26,C.ink,true);
+ text('TANGGAL',930,158,22,C.navy,true);text(': '+(c.check_date?new Date(c.check_date+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'}):'-'),1060,158,25,C.ink,true);
+ text('NO. TRUCK',42,207,22,C.navy,true);text(': '+(bundle?.truck_number||bundle?.truck_no||'-'),180,207,25,C.ink,true);
+ text('PIC',930,207,22,C.navy,true);text(': '+(c.pic_name||bundle?.pic_name||'-'),1060,207,25,C.ink,true);
+ const bqty=bundle?`${bundle.actual_bundle_qty??'-'} / ${bundle.sj_bundle_qty??'-'}`:'- / -',bstatus=bundle?.status||'-';
+ text('CEK BUNDEL',42,232,18,C.navy,true);text(': '+bqty+'   '+bstatus,180,232,20,bstatus==='MATCH'?C.green:C.ink,true);
+ text('SAMPLING',930,232,18,C.navy,true);text(': '+lots.length+' / '+(c.target_lots??'-')+' LOT   '+(c.status==='COMPLETED'?'SELESAI':'DRAFT'),1060,232,20,C.navy,true);
+ // Status counters
+ const statuses=['OK','WARNING','MAJOR','NG'],fills=['#c9f7d5','#fff1a8','#ffe0b7','#ffd5df'],inks=['#087a35','#8b6500','#a54b00','#b31336'];
+ const counts=statuses.map(st=>lots.filter(l=>String(l.status||'').toUpperCase()===st).length);
+ for(let i=0;i<4;i++){let x=18+i*446;rounded(x,258,428,84,12,fills[i],fills[i],1);text(String(counts[i]),x+214,290,39,inks[i],true,'center');text(statuses[i],x+214,322,20,inks[i],true,'center');}
+ // Photo evidence panels
+ rounded(18,354,1040,240,12,'#fff','#477ca8',2);ctx.fillStyle=C.navy;ctx.fillRect(18,354,1040,42);text('FOTO TRUCK & BUNDEL',538,375,25,'#fff',true,'center');
+ drawPhoto(truckImg,35,406,490,155,'FOTO TRUCK');drawPhoto(bundleImg,548,406,490,155,'FOTO BUNDEL DALAM TRUCK');
+ rounded(1074,354,708,240,12,'#fff','#477ca8',2);ctx.fillStyle=C.navy;ctx.fillRect(1074,354,708,42);text('FOTO TIMBANGAN ACTUAL',1428,375,25,'#fff',true,'center');
+ const firstScale=lotImgs.find(Boolean)||null;drawPhoto(firstScale,1090,406,676,155,'BUKTI TIMBANGAN LOT');
+ text('Jumlah Bundel: '+bqty+'   '+bstatus,538,580,20,C.ink,true,'center');
+ // Detail table
+ ctx.fillStyle=C.navy;ctx.fillRect(18,610,1764,42);text('DETAIL BERAT SETIAP LOT (SAMPLING)',38,631,26,'#fff',true);
+ const cols=[{t:'LOT',w:78},{t:'BARCODE ASN',w:145},{t:'PART NUMBER / MODEL',w:220},{t:'BERAT ASN\n(KG)',w:155},{t:'BERAT SUPPLIER\n(KG)',w:165},{t:'BERAT KYB\n(KG)',w:155},{t:'DEVIASI KYB vs\nSUPPLIER',w:155},{t:'STATUS',w:145},{t:'FOTO TIMBANGAN',w:546}];
+ let xx=18;const xs=[];for(const col of cols){xs.push(xx);ctx.fillStyle=C.navy2;ctx.fillRect(xx,652,col.w,48);ctx.strokeStyle='#fff';ctx.strokeRect(xx,652,col.w,48);const lines=col.t.split('\n');lines.forEach((ln,i)=>text(ln,xx+col.w/2,670+i*18,16,'#fff',true,'center'));xx+=col.w;}
+ const rowY=700,rowH=62,shown=Math.min(3,Math.max(3,lots.length));
+ for(let i=0;i<shown;i++){const l=lots[i],y=rowY+i*rowH;ctx.fillStyle=i%2?'#eaf3fc':'#fff';ctx.fillRect(18,y,1764,rowH);let vals=[''+(i+1),l?.asn_barcode||'-',`${l?.part_number||'-'} / ${l?.model_code||'-'}`,l?`${Number(l.asn_lot_weight_kg||0).toFixed(3)}`:'-',l?`${Number(l.supplier_weight_kg||0).toFixed(3)}`:'-',l?`${Number(l.kyb_weight_kg||0).toFixed(3)}`:'-',l&&Number(l.supplier_weight_kg)>0?`${(((Number(l.kyb_weight_kg)-Number(l.supplier_weight_kg))/Number(l.supplier_weight_kg))*100)>=0?'+':''}${(((Number(l.kyb_weight_kg)-Number(l.supplier_weight_kg))/Number(l.supplier_weight_kg))*100).toFixed(3)}%`:'-',l?.status||'-'];
+  for(let j=0;j<8;j++){ctx.strokeStyle='#8ba8c4';ctx.strokeRect(xs[j],y,cols[j].w,rowH);wrap(vals[j],xs[j]+6,y+22,cols[j].w-12,19, j===2?15:17,C.ink,true,2);}
+  const im=lotImgs[i],px=xs[8]+10,py=y+6,pw=cols[8].w-20,ph=rowH-12;ctx.strokeStyle='#8ba8c4';ctx.strokeRect(xs[8],y,cols[8].w,rowH);if(im){const sc=Math.min(pw/im.width,ph/im.height);ctx.drawImage(im,px+(pw-im.width*sc)/2,py+(ph-im.height*sc)/2,im.width*sc,im.height*sc);}else{text('BELUM ADA FOTO',px+pw/2,y+rowH/2,17,'#64748b',true,'center');}
+ }
+ // Summary / conclusion / notes
+ const sy=900,sh=208;rounded(18,sy,470,sh,12,'#fff','#477ca8',2);ctx.fillStyle=C.navy;ctx.fillRect(18,sy,470,38);text('RINGKASAN HASIL',253,sy+19,22,'#fff',true,'center');
+ text('Total Sampling : '+lots.length+' Lot',36,sy+59,20,C.ink,true);for(let i=0;i<4;i++){rounded(32,sy+78+i*29,440,25,5,fills[i],fills[i],0);text(statuses[i],44,sy+91+i*29,17,C.ink,true);text(`${counts[i]} Lot`,450,sy+91+i*29,17,C.ink,true,'right');}
+ rounded(506,sy,570,sh,12,'#fff','#16a34a',2);ctx.fillStyle='#baf4c9';ctx.fillRect(506,sy,570,38);text('KESIMPULAN',791,sy+19,22,'#064e2b',true,'center');
+ const conclusion=lots.length===0?'Belum ada data sampling':counts[3]?'NG – PERLU TINDAKAN':counts[2]?'MAJOR – PERLU TINDAKAN':counts[1]?'WARNING – PERLU MONITORING':'OK';wrap(conclusion,530,sy+82,520,34,28,counts[3]||counts[2]?C.red:counts[1]?'#946200':C.green,true,2);wrap(`Pemeriksaan berat ${lots.length}/${c.target_lots??'-'} lot.`,530,sy+145,520,25,20,C.ink,false,2);
+ rounded(1094,sy,688,sh,12,'#fff','#477ca8',2);ctx.fillStyle='#d8e8ff';ctx.fillRect(1094,sy,688,38);text('CATATAN',1438,sy+19,22,C.navy,true,'center');wrap('• Deviasi dihitung dari Berat KYB dibanding Berat Supplier.',1115,sy+67,640,26,18,C.ink,false,2);wrap('• Bukti foto berasal dari data yang tersimpan di sistem.',1115,sy+112,640,26,18,C.ink,false,2);wrap(bundle?`• Status cek bundel: ${bundle.status||'-'}.`:'• Data cek bundel belum tersedia.',1115,sy+157,640,26,18,C.ink,false,2);
+ // Footer and approvals
+ ctx.strokeStyle='#6d8eae';ctx.beginPath();ctx.moveTo(18,1123);ctx.lineTo(1782,1123);ctx.stroke();
+ text('Report ID : '+(c.report_id||c.id||'-'),28,1150,17,C.ink,true);text('Tanggal Cetak : '+new Date().toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}),28,1177,17,C.ink,false);text('Sistem : Part Weight Management (Supabase)',28,1204,17,C.ink,false);
+ rounded(1050,1135,340,112,10,'#fff','#334155',2);text('Diperiksa oleh (PIC)',1220,1155,18,C.ink,true,'center');text(c.pic_name||'-',1220,1190,23,C.ink,true,'center');text('(Operator Receiving)',1220,1225,16,C.muted,false,'center');
+ rounded(1410,1135,372,112,10,'#fff','#334155',2);text('Disetujui oleh',1596,1155,18,C.ink,true,'center');text('-',1596,1190,23,C.ink,true,'center');text('(Supervisor Warehouse)',1596,1225,16,C.muted,false,'center');
+ return canvas;
 }
 async function swMakePng(c,share=false){const canvas=await swCanvasReport(c);const blob=await new Promise(r=>canvas.toBlob(r,'image/png'));const file=new File([blob],`Laporan-Timbangan-${c.check_date}.png`,{type:'image/png'});if(share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'Laporan Cek Timbangan Supplier'});}else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;a.click();URL.revokeObjectURL(a.href);if(share)window.open('https://wa.me/?text='+encodeURIComponent('Laporan visual cek timbangan supplier telah diunduh. Silakan lampirkan file PNG/PDF/CSV.'),'_blank');}}
 async function swExportCsv(c){const lots=c.supplier_weight_check_lots||[],rows=[['Supplier','Tanggal','PIC','Sampling Ke','Barcode ASN','Part Number','Model','Berat ASN KG','Berat Supplier KG','Berat KYB KG','Deviasi Supplier vs ASN %','Deviasi KYB vs ASN %','Deviasi KYB vs Supplier %','Status'],...lots.map((l,i)=>[c.supplier_name,c.check_date,c.pic_name,i+1,l.asn_barcode,l.part_number,l.model_code,l.asn_lot_weight_kg,l.supplier_weight_kg,l.kyb_weight_kg,Number(l.asn_lot_weight_kg)>0?((Number(l.supplier_weight_kg)-Number(l.asn_lot_weight_kg))/Number(l.asn_lot_weight_kg)*100).toFixed(4):'',Number(l.asn_lot_weight_kg)>0?((Number(l.kyb_weight_kg)-Number(l.asn_lot_weight_kg))/Number(l.asn_lot_weight_kg)*100).toFixed(4):'',Number(l.supplier_weight_kg)>0?((Number(l.kyb_weight_kg)-Number(l.supplier_weight_kg))/Number(l.supplier_weight_kg)*100).toFixed(4):'',l.status])];const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`Detail-Timbangan-${c.check_date}.csv`;a.click();URL.revokeObjectURL(a.href);}
@@ -2678,10 +2717,10 @@ async function swReportAction(id,action){
    // Simpan JPG ke Download; WhatsApp sudah dibuka di awal agar tidak diblokir popup blocker.
    const url=URL.createObjectURL(jpgBlob),a=document.createElement('a');a.href=url;a.download=jpgFile.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
    if(navigator.canShare?.({files:[jpgFile]})){
-    try{await navigator.share({files:[jpgFile],title:'Summary Supplier Weight Verification'});}
-    catch(shareErr){if(shareErr?.name!=='AbortError')alert('JPG sudah diunduh. Jika menu berbagi tidak muncul, lampirkan file dari folder Download di WhatsApp.');}
+    try{await navigator.share({files:[jpgFile],title:'Supplier Weight Verification'});}
+    catch(shareErr){if(shareErr?.name!=='AbortError')alert('JPG laporan sudah diunduh. Buka WhatsApp dan lampirkan file JPG tersebut.');}
    }else{
-    alert('JPG laporan sudah diunduh. WhatsApp sudah dibuka. Pilih kontak/grup, lalu lampirkan JPG dari folder Download.');
+    alert('JPG laporan sudah diunduh. Buka WhatsApp, pilih kontak/grup, lalu lampirkan JPG dari folder Download.');
    }
    return;
   }
