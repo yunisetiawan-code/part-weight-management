@@ -2448,20 +2448,44 @@ async function swDeleteBundleCheck(id){
 }
 
 async function swSaveBundleCheck(){
- const supplier=$('swSupplier').selectedOptions[0]?.textContent||'',date=$('swDate').value,pic=$('swPic').value,sjQty=Number($('swBundleSjQty').value),actual=Number($('swBundleActualQty').value),truckFile=$('swTruckPhoto').files?.[0],bundleFile=$('swBundlePhoto').files?.[0];
- if(!date||!pic||!supplier||!Number.isInteger(sjQty)||sjQty<0||!Number.isInteger(actual)||actual<0){msg('swBundleMsg','Lengkapi tanggal, PIC, supplier, jumlah bundel SJ, dan jumlah aktual.',true);return;}
- if(!truckFile||!bundleFile){msg('swBundleMsg','Foto truck dan foto bundel wajib dilampirkan.',true);return;}
- const status=sjQty===actual?'MATCH':'MISMATCH',tempId=crypto.randomUUID();
- const uploadOne=async(file,folder)=>{const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';const path=`${folder}/${tempId}.${ext}`;const up=await sb.storage.from('supplier-weight-evidence').upload(path,file,{upsert:false,contentType:file.type||'image/jpeg'});if(up.error)throw up.error;return path;};
+ const btn=document.querySelector('#swBundleCard button[onclick="swSaveBundleCheck()"]');
+ const supplier=$('swSupplier')?.selectedOptions?.[0]?.textContent?.trim()||'';
+ const date=$('swDate')?.value||'',pic=$('swPic')?.value||'';
+ const sjRaw=$('swBundleSjQty')?.value,actualRaw=$('swBundleActualQty')?.value;
+ const sjQty=Number(sjRaw),actual=Number(actualRaw);
+ const truckFile=$('swTruckPhoto')?.files?.[0],bundleFile=$('swBundlePhoto')?.files?.[0];
+ const showError=t=>msg('swBundleMsg',t,true);
+ if(!user?.id){showError('Sesi login tidak ditemukan. Silakan login ulang, lalu coba simpan.');return;}
+ if(!date||!pic||!supplier||supplier==='Pilih Supplier'||!$('swSupplier')?.value){showError('Pilih tanggal, PIC, dan supplier terlebih dahulu.');return;}
+ if(sjRaw===''||actualRaw===''||!Number.isInteger(sjQty)||sjQty<0||!Number.isInteger(actual)||actual<0){showError('Isi jumlah bundel di SJ dan jumlah bundel aktual dengan angka bulat.');return;}
+ if(!truckFile||!bundleFile){showError('Pilih foto truck dan foto bundel terlebih dahulu.');return;}
+ if(btn){btn.disabled=true;btn.textContent='MENYIMPAN...';}
+ const status=sjQty===actual?'MATCH':'MISMATCH',tempId=(crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${Math.random().toString(16).slice(2)}`);
+ // Simpan kedua foto dalam satu folder ID pemeriksaan agar sesuai pola penyimpanan bukti timbang.
+ const uploadOne=async(file,fileName)=>{
+  const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+  const path=`${tempId}/${fileName}.${ext}`;
+  const up=await sb.storage.from('supplier-weight-evidence').upload(path,file,{upsert:false,contentType:file.type||'image/jpeg'});
+  if(up.error)throw new Error(`Foto ${fileName==='truck'?'truck':'bundel'} gagal diunggah: ${up.error.message}`);
+  return path;
+ };
  let truckPath=null,bundlePath=null;
- try{truckPath=await uploadOne(truckFile,'truck');bundlePath=await uploadOne(bundleFile,'bundle');}
- catch(e){const paths=[truckPath,bundlePath].filter(Boolean);if(paths.length)await sb.storage.from('supplier-weight-evidence').remove(paths);msg('swBundleMsg','Upload foto gagal: '+(e.message||e),true);return;}
- const {data,error}=await sb.from('supplier_bundle_checks').insert({id:tempId,supplier_name:supplier,check_date:date,pic_name:pic,sj_bundle_qty:sjQty,actual_bundle_qty:actual,status,photo_path:bundlePath,truck_photo_path:truckPath,created_by:user.id}).select().single();
- if(error){await sb.storage.from('supplier-weight-evidence').remove([truckPath,bundlePath]);msg('swBundleMsg','Gagal menyimpan cek bundel: '+error.message,true);return;}
- $('swBundleSjQty').value='';$('swBundleActualQty').value='';$('swTruckPhoto').value='';$('swBundlePhoto').value='';
- msg('swBundleMsg',`Cek bundel tersimpan: ${actual}/${sjQty} · ${status}. Foto truck dan bundel tersimpan.`);
- await swLoadBundleOptions();
+ try{
+  truckPath=await uploadOne(truckFile,'truck');
+  bundlePath=await uploadOne(bundleFile,'bundle');
+  const payload={id:tempId,supplier_name:supplier,check_date:date,pic_name:pic,sj_bundle_qty:sjQty,actual_bundle_qty:actual,status,photo_path:bundlePath,truck_photo_path:truckPath,created_by:user.id};
+  const {error}=await sb.from('supplier_bundle_checks').insert(payload);
+  if(error)throw new Error(`Foto berhasil diunggah, tetapi data bundel gagal disimpan: ${error.message}`);
+  $('swBundleSjQty').value='';$('swBundleActualQty').value='';$('swTruckPhoto').value='';$('swBundlePhoto').value='';
+  msg('swBundleMsg',`Cek bundel berhasil disimpan: ${actual}/${sjQty} · ${status}.`);
+  await swLoadBundleOptions();
+ }catch(e){
+  const paths=[truckPath,bundlePath].filter(Boolean);
+  if(paths.length)await sb.storage.from('supplier-weight-evidence').remove(paths);
+  showError(e?.message||'Terjadi kesalahan saat menyimpan cek bundel.');
+ }finally{if(btn){btn.disabled=false;btn.textContent='SIMPAN CEK BUNDEL';}}
 }
+
 let swPeriodData=[];
 async function swLoadPeriodSupplierOptions(){const sel=$('swPeriodSupplier');if(!sel)return;const {data,error}=await sb.from('supplier_weight_masters').select('supplier_name').eq('is_active',true).order('supplier_name');if(error)return;sel.innerHTML='<option value="">Semua Supplier</option>'+(data||[]).map(x=>`<option value="${esc(x.supplier_name)}">${esc(x.supplier_name)}</option>`).join('');}
 function swPeriodEscape(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
