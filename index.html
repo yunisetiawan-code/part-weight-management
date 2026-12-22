@@ -2611,7 +2611,18 @@ async function swCanvasReport(c){
  const rounded=(x,y,w,h,r,fill,stroke=C.line,lw=2)=>{ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke();}};
  const text=(str,x,y,size=24,color=C.ink,bold=false,align='left')=>{ctx.fillStyle=color;ctx.font=`${bold?'700':'500'} ${size}px Arial, sans-serif`;ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillText(String(str??'-'),x,y);};
  const wrap=(str,x,y,maxW,lineH,size=21,color=C.ink,bold=false,maxLines=3)=>{ctx.font=`${bold?'700':'500'} ${size}px Arial, sans-serif`;ctx.fillStyle=color;ctx.textAlign='left';ctx.textBaseline='middle';let words=String(str??'-').split(/\s+/),line='',n=0;for(const word of words){const test=line?line+' '+word:word;if(ctx.measureText(test).width>maxW&&line){ctx.fillText(line,x,y+n*lineH);line=word;n++;if(n>=maxLines-1)break;}else line=test;}if(line&&n<maxLines)ctx.fillText(line,x,y+n*lineH);};
- const loadPhoto=async(path)=>{if(!path)return null;try{const {data,error}=await sb.storage.from('supplier-weight-evidence').createSignedUrl(path,300);if(error||!data?.signedUrl)return null;return await new Promise(resolve=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>resolve(null);im.src=data.signedUrl;});}catch{return null;}};
+ const loadPhoto=async(path)=>{
+  if(!path)return null;
+  try{
+   const {data,error}=await sb.storage.from('supplier-weight-evidence').createSignedUrl(path,300);
+   if(error||!data?.signedUrl)return null;
+   // IMPORTANT: set CORS mode BEFORE src so remote Supabase photos do not taint the report canvas.
+   const im=new Image();im.crossOrigin='anonymous';im.decoding='async';
+   await new Promise((resolve,reject)=>{im.onload=resolve;im.onerror=()=>reject(new Error('Foto tidak dapat dimuat dengan izin CORS. Periksa konfigurasi Storage Supabase.'));im.src=data.signedUrl;});
+   if(!im.naturalWidth||!im.naturalHeight)return null;
+   return im;
+  }catch(err){console.warn('Foto laporan dilewati:',path,err?.message||err);return null;}
+ };
  const drawPhoto=(im,x,y,w,h,label)=>{rounded(x,y,w,h,10,'#f7f9fc','#6b829a',2);ctx.save();ctx.beginPath();ctx.roundRect(x+5,y+5,w-10,h-10,7);ctx.clip();if(im){const sc=Math.max((w-10)/im.width,(h-10)/im.height),dw=im.width*sc,dh=im.height*sc;ctx.drawImage(im,x+5+(w-10-dw)/2,y+5+(h-10-dh)/2,dw,dh);}else{ctx.fillStyle='#edf1f6';ctx.fillRect(x+5,y+5,w-10,h-10);text('📷',x+w/2,y+h/2-18,42,'#66788b',true,'center');text('BELUM ADA FOTO',x+w/2,y+h/2+27,19,'#66788b',true,'center');}ctx.restore();if(label)text(label,x+w/2,y+h+17,19,C.ink,true,'center');};
  const truckImg=await loadPhoto(bundle?.truck_photo_path),bundleImg=await loadPhoto(bundle?.photo_path),lotImgs=await Promise.all(lots.map(l=>loadPhoto(l.photo_path)));
  ctx.fillStyle=C.paper;ctx.fillRect(0,0,W,H);
