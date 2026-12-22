@@ -341,6 +341,20 @@ body.scanner-active #reader{
 .sw-part-qty-grid select,.sw-part-qty-grid input{min-width:0;padding:12px 9px;font-size:15px}
 @media(max-width:360px){.sw-part-qty-grid{grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:7px}.sw-part-qty-grid select,.sw-part-qty-grid input{font-size:14px;padding:11px 7px}}
 
+/* Supplier Weight active truck / draft card cleanup */
+.sw-active-truck{display:grid;grid-template-columns:112px minmax(0,1fr);gap:13px;align-items:center;padding:12px;margin:8px 0 14px;border:1px solid #bfd4ea;border-radius:16px;background:linear-gradient(135deg,#eaf3fc,#f5f8fc);color:#173b60}
+.sw-active-truck .sw-truck-photo-placeholder{width:112px;height:96px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:#dce7f2;color:#55718d;font-size:12px;font-weight:900;text-align:center}.sw-active-truck img{width:112px;height:96px;object-fit:cover;border-radius:12px;border:2px solid #fff;box-shadow:0 2px 8px #183b5c20;background:#dce7f2}
+.sw-active-truck .sw-truck-title{font-size:16px;font-weight:900;line-height:1.25;margin-bottom:5px}
+.sw-active-truck .sw-truck-meta{font-size:13px;line-height:1.55;color:#38536e;overflow-wrap:anywhere}
+.sw-active-truck .sw-truck-badge{display:inline-block;margin-top:6px;padding:4px 9px;border-radius:20px;background:#dff4e7;color:#176b3b;font-size:11px;font-weight:900}
+#swOperator>.row{gap:8px;align-items:stretch}
+#swOperator>.row button{flex:1;min-width:0;padding:11px 8px;border-radius:12px;font-size:13px;font-weight:900}
+#swOperator .sw-entry-grid{background:#f4f8fd;border:1px solid #dce7f2;border-radius:15px;padding:12px;margin-top:10px}
+#swOperator>label{display:block;margin-top:14px;font-weight:900;color:#173b60}
+#swOperator input,#swOperator select{border-radius:12px}
+#swOperator #swPhoto{background:#f3f7fc;padding:12px;border:1px dashed #9bb4ce}
+@media(max-width:380px){.sw-active-truck{grid-template-columns:92px minmax(0,1fr);gap:9px;padding:10px}.sw-active-truck img,.sw-active-truck .sw-truck-photo-placeholder{width:92px;height:86px}.sw-active-truck .sw-truck-title{font-size:14px}.sw-active-truck .sw-truck-meta{font-size:12px}}
+
 /* Supplier Weight history - polished mobile cards */
 .sw-history-card{padding:16px;border:1px solid #dbe5ef;border-radius:20px;background:linear-gradient(180deg,#fff 0%,#fbfdff 100%);box-shadow:0 7px 22px rgba(16,36,58,.07);margin:14px 0}
 .sw-history-title{font-size:18px;font-weight:900;color:#102b4a;line-height:1.25;overflow-wrap:anywhere}
@@ -839,14 +853,13 @@ header small{font-size:13px!important;line-height:1.1!important}
    <div id="swBundleHistory" style="margin-top:12px"></div>
   </div>
   <div id="swAdminSetup" class="card" style="background:#f2f6fb">
-   <h3>Mulai Pemeriksaan Berat</h3>
-   <div class="notice" id="swMasterInfo">Target sampling dan toleransi otomatis mengikuti Master Supplier.</div>
-   <label>Pilih data bundel tersimpan</label><select id="swBundleLink" onchange="swPreviewBundleSelection()"><option value="">Pilih data bundel tersimpan</option></select><div id="swBundleSelectedInfo" style="margin-top:8px"></div><div id="swAdminMsg"></div>
+   <h3>Mulai Pemeriksaan Berat</h3><div class="notice" id="swMasterInfo">Target sampling dan toleransi mengikuti Master Supplier.</div>
+   <label>Pilih data verifikasi bundel (foto truck)</label><select id="swBundleLink" onchange="swPreviewBundleSelection()"><option value="">Pilih data bundel tersimpan</option></select><div id="swBundleSelectedInfo" class="notice" style="margin-top:8px">Pilih data bundel tersimpan.</div>
+   <button type="button" style="width:100%;margin-top:12px" onclick="swCreateCheck()">LANJUTKAN PEMERIKSAAN BERAT</button><div id="swAdminMsg"></div>
    <div class="modelbox"><h3>Draft pemeriksaan yang belum selesai</h3><select id="swDraftSelect"><option value="">Pilih draft untuk dilanjutkan</option></select><button class="secondary" style="width:100%;margin-top:8px" onclick="swResumeSelected()">LANJUTKAN DRAFT</button></div>
   </div>
   <div id="swOperator" class="hidden"><div class="notice good" id="swCurrentInfo"></div>
    <div class="row" style="margin:8px 0"><button class="secondary smallbtn" onclick="swBackToSetup()">GANTI SUPPLIER / PEMERIKSAAN</button><button class="danger smallbtn" onclick="swDeleteDraft()">HAPUS DRAFT</button></div>
-   <div id="swSamplingNumber" class="sw-sampling-banner">SAMPLING KE-1 DARI 5</div>
    <div class="sw-entry-grid">
     <div class="sw-entry-field sw-entry-full"><label>Model / Part</label><select id="swPart" onchange="swPartChanged()"><option value="">Pilih Model / Part</option></select><input id="swModelDisplay" type="hidden"></div>
     <div class="sw-entry-field"><label>ASN / Kode Label</label><div class="sw-asn-control"><input id="swBarcode" placeholder="Masukkan ASN"><button class="secondary" type="button" onclick="scan('swBarcode')">Scan</button></div></div>
@@ -908,7 +921,7 @@ function appConfirm(message, options={}){
   const title=options.title||'Konfirmasi Tindakan';
   const warning=options.warning||'Pastikan informasi sudah benar sebelum melanjutkan.';
   const popup=document.createElement('div');popup.id='appConfirmPopup';
-  popup.innerHTML=`<div class="confirm-card" role="alertdialog" aria-modal="true"><div class="confirm-head"><span class="confirm-icon">!</span><strong>${esc(title)}</strong><button class="confirm-close" type="button" aria-label="Tutup">×</button></div><div class="confirm-body"><h3>Apakah Anda yakin ingin melanjutkan?</h3><div class="confirm-message">${options.contentHtml||esc(message)}</div><div class="confirm-warning">⚠️ ${esc(warning)}</div><div class="confirm-actions"><button type="button" class="confirm-cancel">Batal</button><button type="button" class="confirm-ok">${esc(options.confirmText||'Ya, Lanjutkan')}</button></div></div></div>`;
+  popup.innerHTML=`<div class="confirm-card" role="alertdialog" aria-modal="true"><div class="confirm-head"><span class="confirm-icon">!</span><strong>${esc(title)}</strong><button class="confirm-close" type="button" aria-label="Tutup">×</button></div><div class="confirm-body"><h3>Apakah Anda yakin ingin melanjutkan?</h3><div class="confirm-message">${esc(message)}</div><div class="confirm-warning">⚠️ ${esc(warning)}</div><div class="confirm-actions"><button type="button" class="confirm-cancel">Batal</button><button type="button" class="confirm-ok">${esc(options.confirmText||'Ya, Lanjutkan')}</button></div></div></div>`;
   document.body.appendChild(popup);
   const finish=value=>{popup.remove();resolve(value)};
   popup.querySelector('.confirm-cancel').onclick=()=>finish(false);
@@ -2491,25 +2504,24 @@ async function swOcrLabel(input){
 }
 async function swSaveMasterSupplier(){if(appRole!=='admin')return;const name=$('swMasterSupplierName').value.trim(),target=Number($('swMasterTarget').value),tol=Number($('swMasterTolerance').value);if(!name||!Number.isFinite(tol)||tol<0){msg('swMasterMsg','Isi nama supplier dan toleransi yang valid.',true);return;}const {error}=await sb.from('supplier_weight_masters').upsert({supplier_name:name,target_lots:target,ok_tolerance_pct:tol,is_active:true,updated_by:user.id},{onConflict:'supplier_name'});if(error){msg('swMasterMsg',error.message,true);return;}$('swMasterSupplierName').value='';msg('swMasterMsg','Master supplier tersimpan.');await swLoadMasterSuppliers();}
 $('swSupplier')?.addEventListener('change',()=>{const o=$('swSupplier').selectedOptions[0];$('swMasterInfo').textContent=o&&o.value?`Target sampling: ${o.dataset.target} lot | Batas OK: ${o.dataset.tol}%`:'Pilih supplier dari Master Supplier.';});
-function swShowActive(){const truck='Foto truck terlampir';$('swCurrentInfo').innerHTML=`<b style="font-size:18px">${esc(truck)}</b><br>${esc(swActive.supplier_name)} | ${esc(swActive.check_date)} | PIC: ${esc(swActive.pic_name)} | Target: ${swActive.target_lots} sampling | OK ≤ ${swActive.ok_tolerance_pct}%`;$('swAdminSetup').classList.add('hidden');$('swOperator').classList.remove('hidden');swRenderProgress();}
-async function swPreviewBundleSelection(){
- const sel=$('swBundleLink'),id=sel?.value;if(!id)return;
- const {data,error}=await sb.from('supplier_bundle_checks').select('*').eq('id',id).single();
- if(error||!data){msg('swAdminMsg','Data bundel tidak dapat dibaca. Periksa koneksi.',true);sel.value='';return;}
- const stamp=data.created_at?new Date(data.created_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',dateStyle:'long',timeStyle:'medium'}):'-';
- let truckPhotoHtml='<div style="padding:14px;border:1px dashed #9aaec3;border-radius:12px;text-align:center;color:#64748b;background:#f8fafc;margin:0 0 14px">Foto truck belum tersedia</div>';
- if(data.truck_photo_path){
-  const {data:photoData,error:photoError}=await sb.storage.from('supplier-weight-evidence').createSignedUrl(data.truck_photo_path,300);
-  if(!photoError&&photoData?.signedUrl)truckPhotoHtml=`<div style="margin:0 0 14px"><div style="font-weight:800;color:#17365f;margin-bottom:7px">FOTO TRUCK</div><img src="${photoData.signedUrl}" alt="Foto truck supplier" style="display:block;width:100%;max-height:220px;object-fit:contain;background:#eef2f7;border:1px solid #d7e0ea;border-radius:12px"></div>`;
- }
- const contentHtml=`${truckPhotoHtml}<div style="line-height:1.65">Supplier: <b>${esc(data.supplier_name)}</b><br>Tanggal: <b>${esc(data.check_date||'-')}</b><br>PIC: <b>${esc(data.pic_name||'-')}</b><br>Waktu cek bundel: <b>${esc(stamp)} WIB</b><br>Jumlah bundel: <b>${Number(data.actual_bundle_qty)}/${Number(data.sj_bundle_qty)} · ${esc(data.status)}</b><br>Foto bundel: <b>${data.photo_path?'Tersimpan':'Tidak tersedia'}</b><hr style="border:0;border-top:1px solid #d9e2ef;margin:12px 0">Data truck ini yang akan dilanjutkan untuk verifikasi timbang?</div>`;
- const yes=await appConfirm('',{title:'Konfirmasi Truck untuk Timbang',confirmText:'YA, LANJUTKAN TIMBANG',warning:'Pastikan foto truck dan data pemeriksaan sudah benar.',contentHtml});
- if(!yes){sel.value='';return;}
- await swCreateCheck(id);
+function swShowActive(){
+ const b=swActiveBundle;const target=Number(swActive.target_lots||0);
+ $('swCurrentInfo').innerHTML=`<div class="sw-truck-photo-wrap"><div class="sw-truck-photo-placeholder">FOTO TRUCK</div></div><div><div class="sw-truck-title">${esc(swActive.supplier_name||'-')}</div><div class="sw-truck-meta">Tanggal: ${esc(swActive.check_date||'-')}<br>PIC: ${esc(swActive.pic_name||'-')}<br>Bundel: ${b?`${b.actual_bundle_qty}/${b.sj_bundle_qty} · ${esc(b.status)}`:'-' }<br>Target: ${target} lot · Batas OK: ${swActive.ok_tolerance_pct}%</div><span class="sw-truck-badge">DATA TRUCK TERSAMBUNG</span></div>`;
+ $('swAdminSetup').classList.add('hidden');$('swOperator').classList.remove('hidden');
+ const path=b?.truck_photo_path;
+ if(path){sb.storage.from('supplier-weight-evidence').createSignedUrl(path,300).then(({data,error})=>{if(!error&&data?.signedUrl){const wrap=$('swCurrentInfo')?.querySelector('.sw-truck-photo-wrap');if(wrap)wrap.innerHTML=`<img src="${data.signedUrl}" alt="Foto truck">`;}}).catch(()=>{});}
+ swRenderProgress();
 }
-async function swCreateCheck(selectedBundleId){
+async function swPreviewBundleSelection(){
+ const id=$('swBundleLink')?.value,box=$('swBundleSelectedInfo');if(!box)return;
+ if(!id){box.textContent='Pilih data bundel yang sudah disimpan. Data supplier, tanggal, PIC, dan truck akan terisi otomatis.';return;}
+ const {data,error}=await sb.from('supplier_bundle_checks').select('*').eq('id',id).single();
+ if(error||!data){box.textContent='Data bundel tidak dapat dibaca. Tekan refresh halaman atau periksa koneksi.';return;}
+ box.innerHTML=`<b>${esc(data.supplier_name)}</b><br>Truck · ${esc(data.check_date||'-')} · PIC: ${esc(data.pic_name||'-')}<br>Bundel: ${data.actual_bundle_qty}/${data.sj_bundle_qty} · <b>${esc(data.status)}</b>`;
+}
+async function swCreateCheck(){
  if(appRole!=='admin'){msg('swAdminMsg','Hanya Admin yang dapat memulai pemeriksaan berat.',true);return;}
- const bundleId=selectedBundleId||$('swBundleLink')?.value;
+ const bundleId=$('swBundleLink')?.value;
  if(!bundleId){msg('swAdminMsg','Pilih data cek bundel yang ingin dilanjutkan terlebih dahulu.',true);return;}
  const btn=$('swAdminSetup')?.querySelector('button[onclick="swCreateCheck()"]');if(btn){btn.disabled=true;btn.textContent='MEMUAT DATA BUNDEL...';}
  try{
@@ -2553,7 +2565,7 @@ async function swConfirmSaveLot(){
 async function swReloadLots(){if(!swActive)return;const {data,error}=await sb.from('supplier_weight_check_lots').select('*').eq('check_id',swActive.id).order('created_at');if(error){msg('swLotMsg','Gagal memuat ulang daftar lot: '+error.message,true);return;}swLots=data||[];}
 async function swEditLot(id){const x=swLots.find(l=>l.id===id);if(!x)return;swEditingLotId=id;$('swBarcode').value=x.asn_barcode||'';$('swPart').value=x.part_number||'';swPartChanged();$('swAsnLotWeight').value=x.asn_lot_weight_kg||'';$('swSupplierWeight').value=x.supplier_weight_kg||'';$('swKybWeight').value=x.kyb_weight_kg||'';$('swPhoto').value='';const b=$('swSaveLotBtn');if(b)b.textContent='SIMPAN PERUBAHAN LOT';msg('swLotMsg','Mode edit aktif. Foto lama tetap dipakai jika tidak memilih foto baru.');$('swBarcode').scrollIntoView({behavior:'smooth',block:'center'});}
 async function swDeleteLot(id){const x=swLots.find(l=>l.id===id);if(!x||!await appConfirm(`Hapus lot ${x.asn_barcode}?`))return;const {error}=await sb.from('supplier_weight_check_lots').delete().eq('id',id);if(error){msg('swLotMsg','Gagal menghapus lot: '+error.message,true);return;}if(swEditingLotId===id){swEditingLotId=null;['swBarcode','swPart','swModelDisplay','swAsnLotWeight','swSupplierWeight','swKybWeight','swPhoto'].forEach(k=>$(k).value='');}await swReloadLots();swRenderProgress();msg('swLotMsg','Lot berhasil dihapus. Target sampling dapat diisi kembali.');}
-function swRenderProgress(){const n=swLots.length,t=Number(swActive?.target_lots||0),complete=n===t;const truck='FOTO TRUCK';$('swSamplingNumber').innerHTML=`${esc(truck)}<br>SAMPLING KE-${Math.min(n+1,t||1)} DARI ${t}`;$('swProgress').innerHTML=`<div style="font-size:20px;font-weight:800;margin-bottom:8px">SAMPLING KE-${n} DARI ${t} LOT</div><b>PROGRESS SAMPLING: ${n}/${t} LOT</b><div style="height:12px;background:#e2e8f0;border-radius:9px;margin:8px 0"><div style="height:12px;width:${t?Math.min(100,n/t*100):0}%;background:#16834a;border-radius:9px"></div></div>${complete?'<div class="notice good">Sampling lengkap. Pemeriksaan dapat diselesaikan.</div>':`<div class="notice">Masih kurang ${t-n} lot. Laporan belum dapat dikirim.</div>`}<h3>Daftar Lot Pemeriksaan</h3>${swLots.map((x,i)=>`<div class="record" style="align-items:center;flex-wrap:wrap"><span><b>Sampling ke-${i+1} dari ${t} · ${esc(x.asn_barcode)}</b><br>${esc(x.part_number)} · ${esc(x.model_code)} · Qty ${Number(x.qty||0).toLocaleString('id-ID')} Pcs</span><span>${x.deviation_pct>=0?'+':''}${Number(x.deviation_pct).toFixed(3)}% · <b>${x.status}</b><div class="row-actions"><button class="secondary" onclick="swEditLot('${x.id}')">EDIT</button><button class="danger" onclick="swDeleteLot('${x.id}')">HAPUS</button></div></span></div>`).join('')||'<p class="muted">Belum ada lot yang disimpan.</p>'}`;$('swFinishBtn').disabled=!complete;$('swFinishBtn').textContent=complete?'SELESAIKAN SAMPLING':'SAMPLING BELUM LENGKAP';const save=$('swSaveLotBtn');if(save){save.disabled=!swActive||(!swEditingLotId&&complete);save.textContent=complete?'TARGET SAMPLING TERCAPAI':`SIMPAN SAMPLING KE-${Math.min(n+1,t||1)}`;}}
+function swRenderProgress(){const n=swLots.length,t=Number(swActive?.target_lots||0),complete=n===t;$('swProgress').innerHTML=`<div style="font-size:20px;font-weight:800;margin-bottom:8px">SAMPLING KE-${n} DARI ${t} LOT</div><b>PROGRESS SAMPLING: ${n}/${t} LOT</b><div style="height:12px;background:#e2e8f0;border-radius:9px;margin:8px 0"><div style="height:12px;width:${t?Math.min(100,n/t*100):0}%;background:#16834a;border-radius:9px"></div></div>${complete?'<div class="notice good">Sampling lengkap. Pemeriksaan dapat diselesaikan.</div>':`<div class="notice">Masih kurang ${t-n} lot. Laporan belum dapat dikirim.</div>`}<h3>Daftar Lot Pemeriksaan</h3>${swLots.map((x,i)=>`<div class="record" style="align-items:center;flex-wrap:wrap"><span><b>Sampling ke-${i+1} dari ${t} · ${esc(x.asn_barcode)}</b><br>${esc(x.part_number)} · ${esc(x.model_code)} · Qty ${Number(x.qty||0).toLocaleString('id-ID')} Pcs</span><span>${x.deviation_pct>=0?'+':''}${Number(x.deviation_pct).toFixed(3)}% · <b>${x.status}</b><div class="row-actions"><button class="secondary" onclick="swEditLot('${x.id}')">EDIT</button><button class="danger" onclick="swDeleteLot('${x.id}')">HAPUS</button></div></span></div>`).join('')||'<p class="muted">Belum ada lot yang disimpan.</p>'}`;$('swFinishBtn').disabled=!complete;$('swFinishBtn').textContent=complete?'SELESAIKAN SAMPLING':'SAMPLING BELUM LENGKAP';const save=$('swSaveLotBtn');if(save){save.disabled=!swActive||(!swEditingLotId&&complete);save.textContent=complete?'TARGET SAMPLING TERCAPAI':`SIMPAN SAMPLING KE-${Math.min(n+1,t||1)}`;}}
 async function swFinishCheck(){if(!swActive||swLots.length!==Number(swActive.target_lots)){msg('swLotMsg','Tidak bisa selesai. Lengkapi seluruh target sampling terlebih dahulu.',true);return;}const {error}=await sb.from('supplier_weight_checks').update({status:'COMPLETED',completed_at:new Date().toISOString()}).eq('id',swActive.id);if(error){msg('swLotMsg',error.message,true);return;}const doneId=swActive.id;swActive=null;swActiveBundle=null;swLots=[];$('swOperator').classList.add('hidden');$('swAdminSetup').classList.toggle('hidden',appRole!=='admin');msg('swAdminMsg','Sampling lengkap dan pemeriksaan selesai.');await swLoadOpenChecks();await swLoadHistory();}
 async function swLoadHistory(){
  const supplier=$('swFilterSupplier')?.value?.trim()||'',date=$('swFilterDate')?.value||'';
@@ -2578,7 +2590,7 @@ async function swLoadHistory(){
    </div>
    <div class="sw-history-actions">
     ${c.status==='OPEN'?`<button class="sw-resume" onclick="swResumeCheck('${c.id}')">▶ LANJUTKAN DRAFT</button>`:''}
-    <div class="sw-history-report"><label>KIRIM / CETAK LAPORAN</label><div class="sw-report-buttons"><button type="button" class="sw-report-wa" ${ready?'':'disabled'} id="swWaBtn_${c.id}" onclick="swReportAction('${c.id}','wa')">🟢 WhatsApp JPG</button><button type="button" class="sw-report-pdf" ${ready?'':'disabled'} onclick="swReportAction('${c.id}','pdf')">📄 PDF</button></div>${ready?'<div class="muted">Sampling lengkap. Laporan siap dibagikan atau dicetak.</div>':'<div class="muted">Tombol aktif setelah sampling lengkap ('+lots.length+'/'+Number(c.target_lots)+' lot).</div>'}</div>
+    <div class="sw-history-report"><label>KIRIM / CETAK LAPORAN</label><div class="sw-report-buttons"><button type="button" class="sw-report-wa" ${ready?'':'disabled'} onclick="swReportAction('${c.id}','wa')">🟢 WhatsApp</button><button type="button" class="sw-report-pdf" ${ready?'':'disabled'} onclick="swReportAction('${c.id}','pdf')">📄 PDF</button></div>${ready?'<div class="muted">Sampling lengkap. Laporan siap dibagikan atau dicetak.</div>':'<div class="muted">Tombol aktif setelah sampling lengkap ('+lots.length+'/'+Number(c.target_lots)+' lot).</div>'}</div>
     ${appRole==='admin'?`<button class="sw-delete" onclick="swDeleteSession('${c.id}')">🗑 HAPUS SESSION</button>`:''}
    </div>
   </div>`;
@@ -2707,23 +2719,7 @@ async function swBuildPdfBlob(canvas){
 }
 async function swReportAction(id,action){
  if(!action)return;
- const btn=action==='wa'?document.getElementById(`swWaBtn_${id}`):null;
  try{
-  // Klik kedua: file sudah siap. Panggil Web Share langsung dari interaksi pengguna.
-  if(action==='wa' && window.__swPreparedShare && window.__swPreparedShare.id===id){
-   const file=window.__swPreparedShare.file;
-   if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
-    if(btn){btn.disabled=true;btn.textContent='MEMBUKA MENU BERBAGI...';}
-    try{await navigator.share({files:[file],title:'Supplier Weight Verification'});}
-    finally{if(btn){btn.disabled=false;btn.textContent='🟢 WhatsApp JPG';}}
-    return;
-   }
-   const u=URL.createObjectURL(file),a=document.createElement('a');a.href=u;a.download=file.name;
-   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);
-   alert('JPG laporan diunduh. Buka WhatsApp, pilih kontak/grup, lalu lampirkan JPG dari folder Download.');
-   return;
-  }
-  if(btn){btn.disabled=true;btn.textContent=action==='wa'?'MENYIAPKAN JPG...':'MEMPROSES...';}
   const c=await swFetchCheck(id),lots=c.supplier_weight_check_lots||[];
   if(c.status!=='COMPLETED'||lots.length!==Number(c.target_lots)){
    alert(`Laporan belum dapat dibuat. Sampling baru ${lots.length}/${c.target_lots} lot.`);return;
@@ -2734,16 +2730,27 @@ async function swReportAction(id,action){
    c.bundle_record=b.data||null;
   }
   if(action==='wa'){
+   // Jangan membuka wa.me dengan teks. WhatsApp hanya menerima file melalui Web Share API.
+   // Buat satu JPG laporan penuh, lalu tampilkan native share sheet Android.
    const reportCanvas=await swCanvasReport(c);
    const jpgBlob=await new Promise(resolve=>reportCanvas.toBlob(resolve,'image/jpeg',0.94));
    if(!jpgBlob)throw new Error('Gagal membuat gambar JPG laporan.');
-   const file=new File([jpgBlob],`Laporan-Supplier-Weight-${c.check_date||'report'}.jpg`,{type:'image/jpeg'});
-   window.__swPreparedShare={id,file};
-   // Unduh sebagai cadangan. Klik tombol sekali lagi untuk membuka native share sheet.
-   const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=file.name;
-   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
-   if(btn){btn.disabled=false;btn.textContent='KIRIM JPG VIA WHATSAPP';}
-   alert('JPG laporan A4 sudah dibuat dan diunduh. Tekan tombol KIRIM JPG VIA WHATSAPP sekali lagi, lalu pilih WhatsApp pada menu berbagi Android.');
+   const fileName=`Laporan-Supplier-Weight-${c.check_date||'report'}.jpg`;
+   const jpgFile=new File([jpgBlob],fileName,{type:'image/jpeg'});
+   if(navigator.share && navigator.canShare && navigator.canShare({files:[jpgFile]})){
+    try{
+     await navigator.share({files:[jpgFile],title:'Supplier Weight Verification'});
+     return;
+    }catch(shareErr){
+     if(shareErr?.name==='AbortError')return;
+     console.warn('Native file share gagal:',shareErr);
+    }
+   }
+   // Fallback: unduh JPG saja. Jangan arahkan ke wa.me karena itu hanya mengirim teks.
+   const url=URL.createObjectURL(jpgBlob),a=document.createElement('a');
+   a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),30000);
+   alert('JPG laporan sudah diunduh. Browser/perangkat ini belum mendukung berbagi file langsung. Buka WhatsApp, tekan ikon lampiran, lalu pilih Galeri atau Dokumen dan pilih JPG tersebut.');
    return;
   }
   if(action==='pdf'){
@@ -2751,7 +2758,6 @@ async function swReportAction(id,action){
    const url=URL.createObjectURL(pdfBlob),a=document.createElement('a');a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);return;
   }
  }catch(e){alert('Gagal memproses laporan: '+(e?.message||e));}
- finally{if(btn){btn.disabled=false;if(btn.textContent==='MENYIAPKAN JPG...')btn.textContent='🟢 WhatsApp JPG';}}
 }
 async function swShare(id){return swReportAction(id,'png');}
 </script><div id="stockTakingFormModal" class="modal hidden" style="position:fixed;inset:0;z-index:2000;background:#0009;overflow:auto;padding:16px">
