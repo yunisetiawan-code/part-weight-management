@@ -2894,6 +2894,7 @@ async function swReportAction(id,action){
 async function swShare(id){return swReportAction(id,'png');}
 
 
+
 async function epReportAction(sessionId,action){
  try{
   const sr=await sb.from('ep_sto_sessions').select('*').eq('id',sessionId).single();if(sr.error)throw sr.error;
@@ -2906,39 +2907,67 @@ async function epReportAction(sessionId,action){
   if(sup.error||lines.error)throw sup.error||lines.error;
   const done=sup.data.filter(x=>{const z=lines.data.filter(y=>y.supplier_id===x.supplier_id);return z.length>0&&z.every(y=>y.qty_actual!==null)}).length;
   if(!sup.data.length||done!==sup.data.length)throw Error(`Data belum lengkap: ${done}/${sup.data.length} supplier sudah diperiksa.`);
-  const canvas=epBuildReportCanvas(session,sup.data,lines.data);
-  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
-  if(!blob)throw Error('Gagal membuat gambar laporan STO.');
-  const file=new File([blob],`Laporan-STO-Pallet-Kosong-${session.sto_date}-${session.shift}.png`,{type:'image/png'});
-  if(action==='wa')swShowPreparedShare(file,'Laporan STO Pallet Kosong');
-  else {const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+  const pages=epBuildReportPages(session,sup.data,lines.data);
+  const pdfBlob=await swBuildMultiPagePdfBlob(pages);
+  const file=new File([pdfBlob],`Laporan-STO-Pallet-Kosong-${session.sto_date}-${session.shift}.pdf`,{type:'application/pdf'});
+  if(action==='wa')swShowPreparedShare(file,'Laporan STO Pallet Kosong (PDF multi-halaman)');
+  else {const url=URL.createObjectURL(pdfBlob),a=document.createElement('a');a.href=url;a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
  }catch(e){showMessagePopup('Laporan STO belum dapat dibuat: '+(e.message||e),true)}
 }
-function epBuildReportCanvas(session,suppliers,lines){
- const scale=2,width=1100,pad=44,rowH=54,titleH=260;
- const grouped=suppliers.map(x=>({supplier:x,items:lines.filter(y=>y.supplier_id===x.supplier_id)}));
- const totalRows=grouped.reduce((n,g)=>n+1+g.items.length,0);
- const canvas=document.createElement('canvas');canvas.width=width*scale;canvas.height=(titleH+totalRows*rowH+pad)*scale;
- const c=canvas.getContext('2d');c.scale(scale,scale);c.fillStyle='#f3f7fb';c.fillRect(0,0,width,canvas.height/scale);
- c.fillStyle='#10243d';c.fillRect(0,0,width,190);c.fillStyle='#fff';c.font='bold 36px Arial';c.fillText('LAPORAN STO PALLET KOSONG SUPPLIER',pad,62);
- c.font='22px Arial';c.fillText('MANAGEMENT INGOT CKD • LOGISTICS & WAREHOUSE',pad,105);
- c.font='bold 20px Arial';c.fillText(`Tanggal: ${session.sto_date}     Periode: ${session.shift}     Jam: ${session.sto_time||'-'}`,pad,150);
- c.fillText(`PIC STO: ${session.pic_name||'-'}     Supplier diperiksa: ${suppliers.length}/${suppliers.length}`,pad,180);
- let y=220,grandStandard=0,grandActual=0;
- grouped.forEach(g=>{
-  c.fillStyle='#dceaf6';c.fillRect(pad,y,width-pad*2,rowH);c.fillStyle='#123';c.font='bold 22px Arial';c.fillText(g.supplier.supplier_name||g.supplier.name||'Supplier',pad+14,y+34);y+=rowH;
-  g.items.forEach(x=>{
-   const std=Number(x.standard_qty)||0,act=Number(x.qty_actual)||0,diff=act-std;grandStandard+=std;grandActual+=act;
-   c.fillStyle='#fff';c.fillRect(pad,y,width-pad*2,rowH);c.strokeStyle='#d7e0e8';c.strokeRect(pad,y,width-pad*2,rowH);
-   c.fillStyle='#334155';c.font='18px Arial';c.fillText(x.pallet_type_name||'-',pad+14,y+33);
-   c.textAlign='right';c.fillText(`STD ${std} pcs`,width-440,y+33);c.fillText(`AKTUAL ${act} pcs`,width-250,y+33);
-   c.fillStyle=diff>0?'#b42318':diff<0?'#b45309':'#15803d';c.font='bold 18px Arial';c.fillText(diff>0?`OVER +${diff}`:diff<0?`KURANG ${diff}`:'SESUAI',width-pad-14,y+33);c.textAlign='left';y+=rowH;
+function epBuildReportPages(session,suppliers,lines){
+ const perPage=6,groups=suppliers.map(x=>({supplier:x,items:lines.filter(y=>y.supplier_id===x.supplier_id)}));
+ const chunks=[];for(let i=0;i<groups.length;i+=perPage)chunks.push(groups.slice(i,i+perPage));
+ const grand=lines.reduce((a,x)=>{a.std+=Number(x.standard_qty)||0;a.act+=Number(x.qty_actual)||0;return a;},{std:0,act:0});
+ return chunks.map((chunk,pageIndex)=>{
+  const scale=2,W=1100,H=1500,pad=58,canvas=document.createElement('canvas');canvas.width=W*scale;canvas.height=H*scale;
+  const c=canvas.getContext('2d');c.scale(scale,scale);c.fillStyle='#f3f7fb';c.fillRect(0,0,W,H);
+  c.fillStyle='#10243d';c.fillRect(0,0,W,230);c.fillStyle='#fff';c.font='bold 32px Arial';c.fillText('LAPORAN STO PALLET KOSONG SUPPLIER',pad,62);
+  c.font='20px Arial';c.fillText('MANAGEMENT INGOT CKD • LOGISTICS & WAREHOUSE',pad,105);
+  c.font='bold 19px Arial';c.fillText(`Tanggal: ${session.sto_date}     Periode: ${session.shift}     Jam mulai: ${session.sto_time||'-'}`,pad,155);
+  c.fillText(`PIC STO: ${session.pic_name||'-'}     Supplier diperiksa: ${suppliers.length}/${suppliers.length}`,pad,192);
+  c.fillStyle='#dbeafe';c.fillRect(W-260,22,200,42);c.fillStyle='#164e83';c.font='bold 18px Arial';c.textAlign='center';c.fillText(`HALAMAN ${pageIndex+1} / ${chunks.length}`,W-160,50);c.textAlign='left';
+  let y=270,localStd=0,localAct=0;
+  chunk.forEach(g=>{
+   c.fillStyle='#dceaf6';c.fillRect(pad,y,W-pad*2,48);c.fillStyle='#123';c.font='bold 21px Arial';c.fillText(g.supplier.supplier_name||g.supplier.name||'Supplier',pad+14,y+31);y+=48;
+   g.items.forEach(x=>{
+    const std=Number(x.standard_qty)||0,act=Number(x.qty_actual)||0,diff=act-std;localStd+=std;localAct+=act;
+    c.fillStyle='#fff';c.fillRect(pad,y,W-pad*2,48);c.strokeStyle='#d7e0e8';c.strokeRect(pad,y,W-pad*2,48);
+    c.fillStyle='#334155';c.font='17px Arial';c.fillText(x.pallet_type_name||'-',pad+14,y+30);
+    c.textAlign='right';c.fillText(`STD ${std} pcs`,W-430,y+30);c.fillText(`AKTUAL ${act} pcs`,W-235,y+30);
+    c.fillStyle=diff>0?'#b42318':diff<0?'#b45309':'#15803d';c.font='bold 17px Arial';c.fillText(diff>0?`OVER +${diff}`:diff<0?`KURANG ${diff}`:'SESUAI',W-pad-12,y+30);c.textAlign='left';y+=48;
+   });
+   y+=12;
   });
+  c.fillStyle='#10243d';c.fillRect(pad,1290,W-pad*2,105);c.fillStyle='#fff';c.font='bold 20px Arial';c.fillText(`REKAP HALAMAN ${pageIndex+1}`,pad+16,1325);
+  c.font='18px Arial';c.fillText(`Standard: ${localStd} pcs     Aktual: ${localAct} pcs     Selisih: ${localAct-localStd} pcs`,pad+16,1363);
+  c.fillStyle='#475569';c.font='bold 17px Arial';c.fillText(`TOTAL SELURUH STO: Standard ${grand.std} pcs • Aktual ${grand.act} pcs • Selisih ${grand.act-grand.std} pcs`,pad,1440);
+  c.font='15px Arial';c.fillText('Status COMPLETED • Qty aktual 0 tetap dihitung sebagai sudah diperiksa.',pad,1470);
+  return canvas;
  });
- c.fillStyle='#10243d';c.fillRect(pad,y,width-pad*2,78);c.fillStyle='#fff';c.font='bold 21px Arial';c.fillText('TOTAL',pad+14,y+31);
- c.font='18px Arial';c.fillText(`Standard: ${grandStandard} pcs     Aktual: ${grandActual} pcs     Selisih: ${grandActual-grandStandard} pcs`,pad+14,y+61);
- c.font='16px Arial';c.fillStyle='#64748b';c.fillText('Status: COMPLETED • Data nol (0) dihitung sebagai sudah diperiksa.',pad,y+110);
- return canvas;
+}
+async function swBuildMultiPagePdfBlob(canvases){
+ const enc=new TextEncoder(),parts=[],offsets=[0];let length=0;
+ const add=v=>{const a=typeof v==='string'?enc.encode(v):v;parts.push(a);length+=a.length;};
+ const obj=(n,body)=>{offsets[n]=length;add(`${n} 0 obj\n${body}\nendobj\n`);};
+ const pageCount=canvases.length,firstPageObj=3,objsPerPage=3, maxObj=2+pageCount*objsPerPage;
+ add('%PDF-1.4\n%âãÏÓ\n');
+ obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+ const kids=Array.from({length:pageCount},(_,i)=>`${firstPageObj+i*objsPerPage} 0 R`).join(' ');
+ obj(2,`<< /Type /Pages /Kids [${kids}] /Count ${pageCount} >>`);
+ canvases.forEach((canvas,i)=>{
+  const pageObj=firstPageObj+i*objsPerPage,imgObj=pageObj+1,contentObj=pageObj+2;
+  const jpeg=canvas.toDataURL('image/jpeg',0.93).split(',')[1],bin=atob(jpeg),img=new Uint8Array(bin.length);
+  for(let j=0;j<bin.length;j++)img[j]=bin.charCodeAt(j);
+  const pw=595.28,ph=841.89;
+  obj(pageObj,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 ${imgObj} 0 R >> >> /Contents ${contentObj} 0 R >>`);
+  offsets[imgObj]=length;add(`${imgObj} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>\nstream\n`);add(img);add('\nendstream\nendobj\n');
+  const content=enc.encode(`q\n${pw} 0 0 ${ph} 0 0 cm\n/Im0 Do\nQ\n`);
+  offsets[contentObj]=length;add(`${contentObj} 0 obj\n<< /Length ${content.length} >>\nstream\n`);add(content);add('endstream\nendobj\n');
+ });
+ const xref=length;add(`xref\n0 ${maxObj+1}\n0000000000 65535 f \n`);
+ for(let i=1;i<=maxObj;i++)add(`${String(offsets[i]).padStart(10,'0')} 00000 n \n`);
+ add(`trailer\n<< /Size ${maxObj+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+ return new Blob(parts,{type:'application/pdf'});
 }
 
 // ===== STO PALLET KOSONG SUPPLIER: modul terpisah =====
