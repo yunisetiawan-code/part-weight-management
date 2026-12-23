@@ -2889,29 +2889,47 @@ async function epLoadPicsForSTO(){
   if(!rows.length)sel.innerHTML='<option value="">Belum ada PIC aktif — cek Master PIC</option>';
  }catch(e){sel.innerHTML='<option value="">Gagal memuat PIC</option>';showMessagePopup('Gagal memuat Master PIC: '+(e.message||e),true)}
 }
+async function epSyncSessionMasterSnapshot(){
+ if(!epSession || epSession.status==='COMPLETED') return;
+ // Supplier aktif dari master STO ditambahkan ke sesi yang masih berjalan.
+ const active=await sb.from('ep_sto_suppliers').select('id,name').eq('is_active',true).order('name');
+ if(active.error)throw active.error;
+ if(!active.data.length)throw Error('Belum ada supplier aktif pada Master STO.');
+ const supplierRows=active.data.map(x=>({session_id:epSession.id,supplier_id:x.id,supplier_name:x.name}));
+ const snap=await sb.from('ep_sto_session_suppliers').upsert(supplierRows,{onConflict:'session_id,supplier_id',ignoreDuplicates:true});
+ if(snap.error)throw snap.error;
+
+ // Hanya mapping supplier + jenis pallet yang aktif yang dimasukkan.
+ const st=await sb.from('ep_sto_standards')
+  .select('supplier_id,pallet_type_id,standard_qty,ep_sto_suppliers(name),ep_sto_pallet_types(name)')
+  .eq('is_active',true);
+ if(st.error)throw st.error;
+ const allowed=new Set(active.data.map(x=>x.id));
+ const lines=st.data.filter(x=>allowed.has(x.supplier_id) && x.ep_sto_suppliers && x.ep_sto_pallet_types)
+  .map(x=>({session_id:epSession.id,supplier_id:x.supplier_id,supplier_name:x.ep_sto_suppliers.name,
+   pallet_type_id:x.pallet_type_id,pallet_type_name:x.ep_sto_pallet_types.name,standard_qty:x.standard_qty}));
+ if(!lines.length)throw Error('Belum ada mapping Standard Supplier + Jenis Pallet yang aktif.');
+ const li=await sb.from('ep_sto_session_lines').upsert(lines,{onConflict:'session_id,supplier_id,pallet_type_id',ignoreDuplicates:true});
+ if(li.error)throw li.error;
+}
 async function epStartSession(){
  try{
   const date=$('epDate').value, shift=$('epShift').value;
   if(!date)throw Error('Tanggal STO wajib dipilih.');
   let q=await sb.from('ep_sto_sessions').select('*').eq('sto_date',date).eq('shift',shift).maybeSingle();
   if(q.error)throw q.error;
-  if(q.data){epSession=q.data;$('epSessionInfo').textContent='STO dilanjutkan • '+date+' • '+shift+' • '+epSession.status;}
-  else{
+  if(q.data){
+   epSession=q.data;
+   $('epSessionInfo').textContent='STO dilanjutkan • '+date+' • '+shift+' • '+epSession.status;
+  }else{
    const ins=await sb.from('ep_sto_sessions').insert({sto_date:date,shift,status:'IN_PROGRESS',created_by:user.id}).select().single();
-   if(ins.error)throw ins.error;epSession=ins.data;
-   const active=await sb.from('ep_sto_suppliers').select('id,name').eq('is_active',true).order('name');
-   if(active.error)throw active.error;if(!active.data.length)throw Error('Belum ada supplier aktif pada Master STO.');
-   const snap=await sb.from('ep_sto_session_suppliers').insert(active.data.map(x=>({session_id:epSession.id,supplier_id:x.id,supplier_name:x.name})));
-   if(snap.error)throw snap.error;
-   const st=await sb.from('ep_sto_standards').select('supplier_id,pallet_type_id,standard_qty,ep_sto_suppliers(name),ep_sto_pallet_types(name)').eq('is_active',true);
-   if(st.error)throw st.error;
-   const lines=st.data.filter(x=>active.data.some(a=>a.id===x.supplier_id)).map(x=>({session_id:epSession.id,supplier_id:x.supplier_id,supplier_name:x.ep_sto_suppliers.name,pallet_type_id:x.pallet_type_id,pallet_type_name:x.ep_sto_pallet_types.name,standard_qty:x.standard_qty}));
-   if(!lines.length)throw Error('Standard pallet belum dibuat.');
-   const li=await sb.from('ep_sto_session_lines').insert(lines);if(li.error)throw li.error;
+   if(ins.error)throw ins.error;
+   epSession=ins.data;
    $('epSessionInfo').textContent='STO baru dibuat • '+date+' • '+shift;
   }
+  if(epSession.status==='IN_PROGRESS') await epSyncSessionMasterSnapshot();
   await epRefreshProgress();await epLoadHistory();if(appRole==='admin')await epLoadMaster();
- }catch(e){showMessagePopup('Gagal membuat/melanjutkan STO: '+(e.message||e),true)}
+ }catch(e){showMessagePopup('Gagal membuat/membuka STO: '+(e.message||e),true)}
 }
 async function epRefreshProgress(){
  if(!epSession)return;
@@ -2926,12 +2944,23 @@ async function epRefreshProgress(){
 }
 async function epLoadSupplierLines(){
  try{
-  const sid=$('epSupplier').value;$('epSaveBtn').disabled=!sid||epSession?.status==='COMPLETED';if(!sid||!epSession)return;
-  const r=await sb.from('ep_sto_session_lines').select('*').eq('session_id',epSession.id).eq('supplier_id',sid).order('pallet_type_name');
-  if(r.error)throw r.error;epSupplierLines=r.data;
-  if(!r.data.length){$('epLines').innerHTML='<div class="notice err">Supplier ini tidak memiliki standard pallet pada saat STO dimulai.</div>';$('epSaveBtn').disabled=true;return;}
-  $('epLines').innerHTML=r.data.map((x,i)=>`<div class="modelbox"><h3>${esc(x.pallet_type_name)}</h3><div class="row"><div><span class="muted">Standard KYB</span><div class="total">${x.standard_qty}</div></div><div><label>Aktual (pcs)</label><input type="number" min="0" step="1" id="epQty${i}" value="${x.qty_actual===null?'':x.qty_actual}" placeholder="Boleh 0"></div></div><div class="muted">${x.qty_actual===null?'Belum diperiksa':'Sudah diperiksa • '+x.qty_actual+' pcs'}</div></div>`).join('');
- }catch(e){showMessagePopup(e.message||String(e),true)}
+  const sid=$('epSupplier').value;
+  $('epSaveBtn').disabled=!sid||epSession?.status==='COMPLETED';
+  epSupplierLines=[];
+  if(!sid||!epSession)return;
+  // Refresh snapshot agar supplier/pallet yang baru didaftarkan di Master ikut tersedia.
+  if(epSession.status==='IN_PROGRESS') await epSyncSessionMasterSnapshot();
+  const r=await sb.from('ep_sto_session_lines').select('*')
+   .eq('session_id',epSession.id).eq('supplier_id',sid).order('pallet_type_name');
+  if(r.error)throw r.error;
+  epSupplierLines=r.data||[];
+  if(!epSupplierLines.length){
+   $('epLines').innerHTML='<div class="notice err">Belum ada jenis pallet yang didaftarkan untuk supplier ini. Admin perlu mengatur Standard Supplier + Jenis Pallet di Master STO.</div>';
+   $('epSaveBtn').disabled=true;return;
+  }
+  $('epLines').innerHTML='<div class="notice good">Daftar pallet khusus supplier terpilih • '+epSupplierLines.length+' jenis</div>'+
+   epSupplierLines.map((x,i)=>`<div class="modelbox"><h3>${esc(x.pallet_type_name)}</h3><div class="row"><div><span class="muted">Standard KYB</span><div class="total">${x.standard_qty}</div></div><div><label>Aktual (pcs)</label><input type="number" min="0" step="1" id="epQty${i}" value="${x.qty_actual===null?'':x.qty_actual}" placeholder="Boleh 0"></div></div><div class="muted">${x.qty_actual===null?'Belum diperiksa':'Sudah diperiksa • '+x.qty_actual+' pcs'}</div></div>`).join('');
+ }catch(e){$('epLines').innerHTML='<div class="notice err">'+esc(e.message||String(e))+'</div>';showMessagePopup(e.message||String(e),true)}
 }
 async function epSaveSupplier(){
  try{
@@ -2950,7 +2979,7 @@ async function epLoadHistory(){
  }catch(e){$('epHistory').innerHTML='<div class="notice err">'+esc(e.message||e)+'</div>'}
 }
 async function epOpenSession(id){
- try{const r=await sb.from('ep_sto_sessions').select('*').eq('id',id).single();if(r.error)throw r.error;epSession=r.data;$('epDate').value=epSession.sto_date;$('epShift').value=epSession.shift;$('epSessionInfo').textContent='STO '+epSession.sto_date+' • '+epSession.shift+' • '+epSession.status;await epRefreshProgress();$('epLines').innerHTML='<p class="muted">Pilih supplier.</p>';}catch(e){showMessagePopup(e.message||String(e),true)}
+ try{const r=await sb.from('ep_sto_sessions').select('*').eq('id',id).single();if(r.error)throw r.error;epSession=r.data;$('epDate').value=epSession.sto_date;$('epShift').value=epSession.shift;$('epSessionInfo').textContent='STO '+epSession.sto_date+' • '+epSession.shift+' • '+epSession.status;if(epSession.status==='IN_PROGRESS')await epSyncSessionMasterSnapshot();await epRefreshProgress();$('epLines').innerHTML='<p class="muted">Pilih supplier.</p>';}catch(e){showMessagePopup(e.message||String(e),true)}
 }
 async function epLoadMaster(){
  if(appRole!=='admin')return;
