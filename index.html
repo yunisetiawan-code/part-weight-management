@@ -840,7 +840,7 @@ header small{font-size:13px!important;line-height:1.1!important}
   <div id="epSessionInfo" class="notice">Pilih tanggal dan periode untuk memulai STO.</div><div id="epProgress"></div>
  </div>
  <div class="card"><h2>Input Hasil Pemeriksaan</h2>
-  <div class="row"><div><label>Supplier</label><select id="epSupplier" onchange="epLoadSupplierLines()"><option value="">Pilih supplier</option></select></div><div><label>PIC Hitung</label><input id="epPic" placeholder="Nama PIC"></div></div>
+  <div class="row"><div><label>Supplier</label><select id="epSupplier" onchange="epLoadSupplierLines()"><option value="">Pilih supplier</option></select></div><div><label>PIC STO</label><select id="epPic"><option value="">Pilih PIC STO</option></select></div></div>
   <div id="epLines"><p class="muted">Pilih supplier untuk menampilkan jenis pallet.</p></div>
   <button id="epSaveBtn" style="width:100%;margin-top:12px" onclick="epSaveSupplier()" disabled>SIMPAN HASIL SUPPLIER</button><div id="epSaveResult"></div>
  </div>
@@ -1072,7 +1072,7 @@ async function showTab(t){
  }
  if(t==='master')await showMasterPage('pic');
  if(t==='supplier'){await swInit();}
- if(t==='emptyPallet'){ $('epDate').value=$('epDate').value||new Date().toLocaleDateString('en-CA'); await epLoadHistory(); if(appRole==='admin')await epLoadMaster(); }
+ if(t==='emptyPallet'){ $('epDate').value=$('epDate').value||new Date().toLocaleDateString('en-CA'); await epLoadPicsForSTO(); await epLoadHistory(); if(appRole==='admin')await epLoadMaster(); }
  if(t==='archive'){
   showArchiveType('home');
   await refresh();await loadArchive();await loadStockArchive();
@@ -2835,6 +2835,18 @@ async function swShare(id){return swReportAction(id,'png');}
 
 // ===== STO PALLET KOSONG SUPPLIER: modul terpisah =====
 let epSession=null, epSupplierLines=[];
+async function epLoadPicsForSTO(){
+ const sel=$('epPic');if(!sel)return;
+ const keep=sel.value;sel.innerHTML='<option value="">Memuat PIC STO...</option>';
+ try{
+  const {data,error}=await sb.from('delivery_pics').select('id,pic_name').eq('is_active',true).order('pic_name');
+  if(error)throw error;
+  const rows=(data||[]).filter(x=>x.pic_name);
+  sel.innerHTML='<option value="">Pilih PIC STO</option>'+rows.map(x=>`<option value="${esc(x.pic_name)}">${esc(x.pic_name)}</option>`).join('');
+  if(keep&&rows.some(x=>x.pic_name===keep))sel.value=keep;
+  if(!rows.length)sel.innerHTML='<option value="">Belum ada PIC aktif — cek Master PIC</option>';
+ }catch(e){sel.innerHTML='<option value="">Gagal memuat PIC</option>';showMessagePopup('Gagal memuat Master PIC: '+(e.message||e),true)}
+}
 async function epStartSession(){
  try{
   const date=$('epDate').value, shift=$('epShift').value;
@@ -2882,7 +2894,7 @@ async function epLoadSupplierLines(){
 async function epSaveSupplier(){
  try{
   if(!epSession||epSession.status==='COMPLETED')throw Error('STO selesai atau belum dimulai.');
-  const sid=$('epSupplier').value,pic=$('epPic').value.trim();if(!sid||!pic)throw Error('Pilih supplier dan isi PIC hitung.');
+  const sid=$('epSupplier').value,pic=$('epPic').value;if(!sid||!pic)throw Error('Pilih supplier dan PIC STO.');
   const updates=[];
   for(let i=0;i<epSupplierLines.length;i++){const raw=$('epQty'+i)?.value;if(raw===''||raw===undefined)throw Error('Semua jenis pallet harus diisi. Jika tidak ada, isi 0.');const qty=Number(raw);if(!Number.isInteger(qty)||qty<0)throw Error('Qty harus bilangan bulat minimal 0.');updates.push(sb.from('ep_sto_session_lines').update({qty_actual:qty,pic_name:pic,counted_at:new Date().toISOString()}).eq('id',epSupplierLines[i].id));}
   const results=await Promise.all(updates);const bad=results.find(x=>x.error);if(bad)throw bad.error;
@@ -2904,7 +2916,7 @@ async function epLoadMaster(){
  const [a,b,c]=await Promise.all([sb.from('ep_sto_suppliers').select('*').order('name'),sb.from('ep_sto_pallet_types').select('*').order('name'),sb.from('ep_sto_standards').select('*,ep_sto_suppliers(name),ep_sto_pallet_types(name)').order('created_at',{ascending:false})]);
  if(a.error||b.error||c.error)throw a.error||b.error||c.error;
  $('epStdSupplier').innerHTML=a.data.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');$('epStdType').innerHTML=b.data.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
- $('epMasterList').innerHTML='<h3>Daftar Supplier</h3>'+a.data.map(x=>`<div class="record">${esc(x.name)} <button class="secondary smallbtn" onclick="epToggleMaster('ep_sto_suppliers','${x.id}',${!x.is_active})">${x.is_active?'NONAKTIFKAN':'AKTIFKAN'}</button></div>`).join('')+'<h3>Standard Aktif</h3>'+c.data.map(x=>`<div class="record"><span>${esc(x.ep_sto_suppliers?.name||'')} • ${esc(x.ep_sto_pallet_types?.name||'')} : <b>${x.standard_qty}</b></span><button class="secondary smallbtn" onclick="epToggleMaster('ep_sto_standards','${x.id}',${!x.is_active})">${x.is_active?'NONAKTIFKAN':'AKTIFKAN'}</button></div>`).join('');
+ $('epMasterList').innerHTML='<h3>Daftar Supplier</h3>'+a.data.map(x=>`<div class="record">${esc(x.name)} <button class="secondary smallbtn" onclick="epToggleMaster('ep_sto_suppliers','${x.id}',${!x.is_active})">${x.is_active?'NONAKTIFKAN':'AKTIFKAN'}</button></div>`).join('')+'<h3>Daftar Jenis Pallet</h3>'+b.data.map(x=>`<div class="record">${esc(x.name)} <button class="secondary smallbtn" onclick="epToggleMaster('ep_sto_pallet_types','${x.id}',${!x.is_active})">${x.is_active?'NONAKTIFKAN':'AKTIFKAN'}</button></div>`).join('')+'<h3>Standard Aktif</h3>'+c.data.map(x=>`<div class="record"><span>${esc(x.ep_sto_suppliers?.name||'')} • ${esc(x.ep_sto_pallet_types?.name||'')} : <b>${x.standard_qty}</b></span><button class="secondary smallbtn" onclick="epToggleMaster('ep_sto_standards','${x.id}',${!x.is_active})">${x.is_active?'NONAKTIFKAN':'AKTIFKAN'}</button></div>`).join('');
 }
 async function epAddSupplier(){const name=$('epNewSupplier').value.trim();if(!name)return showMessagePopup('Nama supplier wajib diisi.',true);const r=await sb.from('ep_sto_suppliers').insert({name});if(r.error)return showMessagePopup(r.error.message,true);await epLoadMaster();}
 async function epAddType(){const name=$('epNewType').value.trim();if(!name)return showMessagePopup('Nama pallet wajib diisi.',true);const r=await sb.from('ep_sto_pallet_types').insert({name});if(r.error)return showMessagePopup(r.error.message,true);await epLoadMaster();}
