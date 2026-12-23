@@ -3055,8 +3055,59 @@ async function epLoadHistory(){
  if(!$('epHistory')||!sb)return;
  try{
   const r=await sb.from('ep_sto_sessions').select('*').order('sto_date',{ascending:false}).limit(30);if(r.error)throw r.error;
-  $('epHistory').innerHTML=r.data.length?r.data.map(x=>`<div class="record" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><span><b>${esc(x.sto_date)} • ${esc(x.shift)}</b><br><span class="muted">${esc(x.pic_name||'-')} • ${esc(x.sto_time||'-')} • ${esc(x.status)}</span></span><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="secondary smallbtn" onclick="epOpenSession('${x.id}')">BUKA</button>${x.status==='COMPLETED'?`<button class="smallbtn" onclick="epReportAction('${x.id}','wa')">🟢 WHATSAPP</button>`:''}</div></div>`).join(''):'<p class="muted">Belum ada riwayat.</p>';
+  $('epHistory').innerHTML=r.data.length?r.data.map(x=>{
+   const done=x.status==='COMPLETED';
+   return `<div class="record ep-history-card" style="display:block;padding:14px;margin:12px 0;border:1px solid #dce5ee;border-radius:16px;background:#fff">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+     <div><b style="font-size:17px">${esc(x.sto_date)} • ${esc(x.shift)}</b><div class="muted" style="margin-top:5px">👤 PIC STO: <b>${esc(x.pic_name||'-')}</b>　🕒 Mulai: <b>${esc(x.sto_time||'-')}</b></div></div>
+     <span class="pill" style="background:${done?'#dcfce7':'#fff3cd'};color:${done?'#166534':'#946200'}">${done?'✓ COMPLETED':'◷ IN PROGRESS'}</span>
+    </div>
+    <div id="epHistSummary_${x.id}" class="muted" style="margin:10px 0">Tekan BUKA DETAIL untuk melihat jumlah supplier, jam selesai, durasi, dan hasil pemeriksaan.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+     <button class="secondary smallbtn" onclick="epToggleHistoryDetail('${x.id}')">▤ BUKA DETAIL</button>
+     ${done?`<button class="smallbtn" onclick="epReportAction('${x.id}','wa')">🟢 WHATSAPP</button><button class="secondary smallbtn" onclick="epReportAction('${x.id}','download')">⬇ UNDUH LAPORAN</button>`:`<button class="smallbtn" onclick="epOpenSession('${x.id}')">LANJUTKAN STO</button>`}
+    </div>
+    <div id="epHistDetail_${x.id}" class="hidden" style="margin-top:14px"></div>
+   </div>`;
+  }).join(''):'<p class="muted">Belum ada riwayat.</p>';
  }catch(e){$('epHistory').innerHTML='<div class="notice err">'+esc(e.message||e)+'</div>'}
+}
+async function epToggleHistoryDetail(id){
+ const panel=$('epHistDetail_'+id);if(!panel)return;
+ if(!panel.classList.contains('hidden')){panel.classList.add('hidden');return;}
+ panel.classList.remove('hidden');panel.innerHTML='<div class="notice">Memuat detail STO...</div>';
+ try{
+  const [sr,ur,lr]=await Promise.all([
+   sb.from('ep_sto_sessions').select('*').eq('id',id).single(),
+   sb.from('ep_sto_session_suppliers').select('*').eq('session_id',id).order('supplier_name'),
+   sb.from('ep_sto_session_lines').select('*').eq('session_id',id).order('supplier_name').order('pallet_type_name')
+  ]);
+  if(sr.error||ur.error||lr.error)throw sr.error||ur.error||lr.error;
+  const session=sr.data,suppliers=ur.data||[],lines=lr.data||[];
+  const supplierStates=suppliers.map(sp=>{const rows=lines.filter(z=>z.supplier_id===sp.supplier_id);const checked=rows.length>0&&rows.every(z=>z.qty_actual!==null&&z.qty_actual!==undefined);return {...sp,rows,checked};});
+  const done=supplierStates.filter(x=>x.checked).length,total=supplierStates.length,remaining=total-done;
+  const start=session.sto_time||'-';
+  const endDate=session.completed_at?new Date(session.completed_at):null;
+  const end=endDate?endDate.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})+' WIB':'Belum selesai';
+  let duration='-';
+  if(endDate){const created=session.created_at?new Date(session.created_at):null;const startDate=created||new Date(session.sto_date+'T'+(session.sto_time||'00:00:00'));const mins=Math.max(0,Math.round((endDate-startDate)/60000));duration=Math.floor(mins/60)+' jam '+(mins%60)+' menit';}
+  const totalStd=lines.reduce((a,x)=>a+(Number(x.standard_qty)||0),0),totalActual=lines.reduce((a,x)=>a+(x.qty_actual===null?0:Number(x.qty_actual)||0),0);
+  const less=lines.filter(x=>x.qty_actual!==null&&Number(x.qty_actual)<Number(x.standard_qty)).length;
+  const more=lines.filter(x=>x.qty_actual!==null&&Number(x.qty_actual)>Number(x.standard_qty)).length;
+  const equal=lines.filter(x=>x.qty_actual!==null&&Number(x.qty_actual)===Number(x.standard_qty)).length;
+  const pct=total?Math.round(done/total*100):0;
+  panel.innerHTML=`<div style="border:1px solid #d8e3ee;border-radius:14px;overflow:hidden;background:#f8fbff">
+   <div style="background:#1769aa;color:#fff;padding:11px 14px;font-weight:800">DETAIL STO – CEK STOCK PALLET</div>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:0;padding:12px">
+    <div style="padding:5px"><div class="muted">📅 Tanggal</div><b>${esc(session.sto_date)}</b><div class="muted" style="margin-top:8px">☀️ Periode</div><b>${esc(session.shift)}</b><div class="muted" style="margin-top:8px">👤 PIC STO</div><b>${esc(session.pic_name||'-')}</b></div>
+    <div style="padding:5px;border-left:1px solid #dce5ee"><div class="muted">🕒 Jam mulai</div><b>${esc(start)}</b><div class="muted" style="margin-top:8px">🏁 Jam selesai</div><b>${esc(end)}</b><div class="muted" style="margin-top:8px">⏱ Durasi</div><b>${esc(duration)}</b></div>
+   </div>
+   <div style="padding:12px;border-top:1px solid #dce5ee"><b>PROGRESS PEMERIKSAAN</b><div style="display:flex;justify-content:space-between;margin:8px 0"><b>${done}/${total} Supplier selesai</b><b>${pct}%</b></div><div style="height:10px;background:#e2e8f0;border-radius:9px;overflow:hidden"><div style="height:10px;width:${pct}%;background:#16a34a"></div></div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px;text-align:center"><div style="background:#dcfce7;padding:9px;border-radius:9px"><b style="font-size:20px;color:#166534">${done}</b><div class="muted">Selesai</div></div><div style="background:#fff3cd;padding:9px;border-radius:9px"><b style="font-size:20px;color:#946200">${remaining}</b><div class="muted">Belum</div></div><div style="background:#e0efff;padding:9px;border-radius:9px"><b style="font-size:20px;color:#17528a">${total}</b><div class="muted">Total</div></div></div></div>
+   <div style="padding:12px;border-top:1px solid #dce5ee"><b>REKAP HASIL PEMERIKSAAN</b><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;text-align:center"><div style="background:#dcfce7;padding:8px;border-radius:8px"><b style="color:#166534">${equal}</b><div class="muted">Sesuai</div></div><div style="background:#fff3cd;padding:8px;border-radius:8px"><b style="color:#946200">${less}</b><div class="muted">Kurang</div></div><div style="background:#fee2e2;padding:8px;border-radius:8px"><b style="color:#b91c1c">${more}</b><div class="muted">Lebih</div></div></div><div class="muted" style="margin-top:8px">Total standard: <b>${totalStd} pcs</b> • Aktual: <b>${totalActual} pcs</b> • Selisih: <b>${totalActual-totalStd} pcs</b></div></div>
+   <div style="padding:12px;border-top:1px solid #dce5ee"><b>DETAIL PER SUPPLIER & JENIS PALLET</b>${supplierStates.map(sp=>`<div style="margin-top:10px;padding:10px;background:#fff;border:1px solid #dce5ee;border-radius:10px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${esc(sp.supplier_name||'-')}</b><span style="font-size:12px;font-weight:800;color:${sp.checked?'#166534':'#946200'}">${sp.checked?'✓ SELESAI':'BELUM LENGKAP'}</span></div>${sp.rows.map(z=>{const checked=z.qty_actual!==null&&z.qty_actual!==undefined,diff=checked?Number(z.qty_actual)-Number(z.standard_qty):null;return `<div style="display:grid;grid-template-columns:1fr auto;gap:8px;padding:7px 0;border-top:1px solid #edf1f5;margin-top:6px"><span>${esc(z.pallet_type_name||'-')}<br><small class="muted">STD ${Number(z.standard_qty)||0} pcs • ${checked?'Aktual '+Number(z.qty_actual)+' pcs':'Belum diisi'}</small></span><b style="color:${!checked?'#946200':diff>0?'#b91c1c':diff<0?'#946200':'#166534'}">${!checked?'PENDING':diff>0?'OVER +'+diff:diff<0?'KURANG '+diff:'SESUAI'}</b></div>`}).join('')||'<small class="muted">Belum ada jenis pallet.</small>'}</div>`).join('')}</div>
+  </div>`;
+  const sum=$('epHistSummary_'+id);if(sum)sum.innerHTML=`<b>${done}/${total} supplier selesai (${pct}%)</b> • ${remaining} belum • Jam mulai ${esc(start)} • ${endDate?'Selesai '+esc(end):'Masih berjalan'}`;
+ }catch(e){panel.innerHTML='<div class="notice err">Gagal memuat detail: '+esc(e.message||e)+'</div>';}
 }
 
 async function epOpenSession(id){
