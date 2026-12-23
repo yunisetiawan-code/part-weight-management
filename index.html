@@ -835,12 +835,13 @@ header small{font-size:13px!important;line-height:1.1!important}
 <div id="emptyPallet" class="panel hidden">
  <div class="card">
   <div class="topline"><div><h2 style="margin:0">STO PALLET KOSONG SUPPLIER</h2><p class="muted">Pemeriksaan fisik supplier • Pagi / Sore</p></div><span class="pill">MODUL BARU</span></div>
-  <div class="row"><div><label>Tanggal STO</label><input id="epDate" type="date"></div><div><label>Periode</label><select id="epShift"><option value="PAGI">Pagi</option><option value="SORE">Sore</option></select></div></div>
+  <div class="row"><div><label>Tanggal STO</label><input id="epDate" type="date"></div><div><label>Periode</label><select id="epShift" onchange="epToggleTimeField()"><option value="PAGI">Pagi</option><option value="SORE">Sore</option></select></div></div>
+  <div class="row" style="margin-top:10px"><div><label>PIC STO (sekali untuk seluruh sesi)</label><select id="epPic"><option value="">Pilih PIC STO</option></select></div><div id="epTimeWrap"><label>Jam STO</label><input id="epTime" type="time"></div></div>
   <button style="width:100%;margin-top:10px" onclick="epStartSession()">BUAT / LANJUTKAN STO</button>
   <div id="epSessionInfo" class="notice">Pilih tanggal dan periode untuk memulai STO.</div><div id="epProgress"></div>
  </div>
  <div class="card"><h2>Input Hasil Pemeriksaan</h2>
-  <div class="row"><div><label>Supplier</label><select id="epSupplier" onchange="epLoadSupplierLines()"><option value="">Pilih supplier</option></select></div><div><label>PIC STO</label><select id="epPic"><option value="">Pilih PIC STO</option></select></div></div>
+  <div><label>Supplier</label><select id="epSupplier" onchange="epLoadSupplierLines()"><option value="">Pilih supplier</option></select></div>
   <div id="epLines"><p class="muted">Pilih supplier untuk menampilkan jenis pallet.</p></div>
   <button id="epSaveBtn" style="width:100%;margin-top:12px" onclick="epSaveSupplier()" disabled>SIMPAN HASIL SUPPLIER</button><div id="epSaveResult"></div>
  </div>
@@ -1072,7 +1073,7 @@ async function showTab(t){
  }
  if(t==='master')await showMasterPage('pic');
  if(t==='supplier'){await swInit();}
- if(t==='emptyPallet'){ $('epDate').value=$('epDate').value||new Date().toLocaleDateString('en-CA'); await epLoadSupplierOptions(); await epLoadPicsForSTO(); await epLoadHistory(); if(appRole==='admin')await epLoadMaster(); }
+ if(t==='emptyPallet'){ $('epDate').value=$('epDate').value||new Date().toLocaleDateString('en-CA'); await epLoadSupplierOptions(); await epLoadPicsForSTO(); epToggleTimeField(); await epLoadHistory(); if(appRole==='admin')await epLoadMaster(); }
  if(t==='archive'){
   showArchiveType('home');
   await refresh();await loadArchive();await loadStockArchive();
@@ -2889,15 +2890,35 @@ async function epLoadPicsForSTO(){
   if(!rows.length)sel.innerHTML='<option value="">Belum ada PIC aktif — cek Master PIC</option>';
  }catch(e){sel.innerHTML='<option value="">Gagal memuat PIC</option>';showMessagePopup('Gagal memuat Master PIC: '+(e.message||e),true)}
 }
+
+function epToggleTimeField(){
+ const wrap=$('epTimeWrap'),time=$('epTime');
+ if(wrap)wrap.style.display='block';
+ if(time&&!time.value){
+  const d=new Date();time.value=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+ }
+}
 async function epStartSession(){
  try{
   const date=$('epDate').value, shift=$('epShift').value;
+  const pic=$('epPic').value,sto_time=$('epTime').value;
   if(!date)throw Error('Tanggal STO wajib dipilih.');
+  if(!pic)throw Error('Pilih PIC STO terlebih dahulu.');
+  if(!sto_time)throw Error('Jam STO wajib diisi.');
   let q=await sb.from('ep_sto_sessions').select('*').eq('sto_date',date).eq('shift',shift).maybeSingle();
   if(q.error)throw q.error;
-  if(q.data){epSession=q.data;$('epSessionInfo').textContent='STO dilanjutkan • '+date+' • '+shift+' • '+epSession.status;}
-  else{
-   const ins=await sb.from('ep_sto_sessions').insert({sto_date:date,shift,status:'IN_PROGRESS',created_by:user.id}).select().single();
+  if(q.data){
+   epSession=q.data;
+   // Keep original session PIC/time as the single session identity.
+   if(epSession.pic_name&&epSession.pic_name!==pic)throw Error('Sesi ini sudah dibuat oleh PIC '+epSession.pic_name+'. Untuk melanjutkan, pilih PIC yang sama.');
+   if(epSession.sto_time&&epSession.sto_time!==sto_time)throw Error('Jam sesi tersimpan '+epSession.sto_time+'. Gunakan jam yang sama untuk melanjutkan.');
+   if(!epSession.pic_name||!epSession.sto_time){
+    const upd=await sb.from('ep_sto_sessions').update({pic_name:pic,sto_time}).eq('id',epSession.id).select().single();
+    if(upd.error)throw upd.error;epSession=upd.data;
+   }
+   $('epSessionInfo').textContent='STO dilanjutkan • '+date+' • '+shift+' • '+sto_time+' • PIC '+pic+' • '+epSession.status;
+  }else{
+   const ins=await sb.from('ep_sto_sessions').insert({sto_date:date,shift,status:'IN_PROGRESS',created_by:user.id,pic_name:pic,sto_time}).select().single();
    if(ins.error)throw ins.error;epSession=ins.data;
    const active=await sb.from('ep_sto_suppliers').select('id,name').eq('is_active',true).order('name');
    if(active.error)throw active.error;if(!active.data.length)throw Error('Belum ada supplier aktif pada Master STO.');
@@ -2908,11 +2929,12 @@ async function epStartSession(){
    const lines=st.data.filter(x=>active.data.some(a=>a.id===x.supplier_id)).map(x=>({session_id:epSession.id,supplier_id:x.supplier_id,supplier_name:x.ep_sto_suppliers.name,pallet_type_id:x.pallet_type_id,pallet_type_name:x.ep_sto_pallet_types.name,standard_qty:x.standard_qty}));
    if(!lines.length)throw Error('Standard pallet belum dibuat.');
    const li=await sb.from('ep_sto_session_lines').insert(lines);if(li.error)throw li.error;
-   $('epSessionInfo').textContent='STO baru dibuat • '+date+' • '+shift;
+   $('epSessionInfo').textContent='STO baru dibuat • '+date+' • '+shift+' • '+sto_time+' • PIC '+pic;
   }
   await epRefreshProgress();await epLoadHistory();if(appRole==='admin')await epLoadMaster();
  }catch(e){showMessagePopup('Gagal membuat/melanjutkan STO: '+(e.message||e),true)}
 }
+
 async function epRefreshProgress(){
  if(!epSession)return;
  const [a,b]=await Promise.all([sb.from('ep_sto_session_suppliers').select('id,supplier_id,supplier_name').eq('session_id',epSession.id).order('supplier_name'),sb.from('ep_sto_session_lines').select('id,supplier_id,qty_actual').eq('session_id',epSession.id)]);
@@ -2974,7 +2996,7 @@ async function epLoadSupplierLines(){
 async function epSaveSupplier(){
  try{
   if(!epSession||epSession.status==='COMPLETED')throw Error('STO selesai atau belum dimulai.');
-  const sid=$('epSupplier').value,pic=$('epPic').value;if(!sid||!pic)throw Error('Pilih supplier dan PIC STO.');
+  const sid=$('epSupplier').value,pic=epSession?.pic_name||$('epPic').value;if(!sid||!pic)throw Error('PIC STO belum dipilih pada informasi sesi.');
   const updates=[];
   for(let i=0;i<epSupplierLines.length;i++){const raw=$('epQty'+i)?.value;if(raw===''||raw===undefined)throw Error('Semua jenis pallet harus diisi. Jika tidak ada, isi 0.');const qty=Number(raw);if(!Number.isInteger(qty)||qty<0)throw Error('Qty harus bilangan bulat minimal 0.');updates.push(sb.from('ep_sto_session_lines').update({qty_actual:qty,pic_name:pic,counted_at:new Date().toISOString()}).eq('id',epSupplierLines[i].id));}
   const results=await Promise.all(updates);const bad=results.find(x=>x.error);if(bad)throw bad.error;
@@ -2988,7 +3010,7 @@ async function epLoadHistory(){
  }catch(e){$('epHistory').innerHTML='<div class="notice err">'+esc(e.message||e)+'</div>'}
 }
 async function epOpenSession(id){
- try{const r=await sb.from('ep_sto_sessions').select('*').eq('id',id).single();if(r.error)throw r.error;epSession=r.data;$('epDate').value=epSession.sto_date;$('epShift').value=epSession.shift;$('epSessionInfo').textContent='STO '+epSession.sto_date+' • '+epSession.shift+' • '+epSession.status;await epRefreshProgress();$('epLines').innerHTML='<p class="muted">Pilih supplier.</p>';}catch(e){showMessagePopup(e.message||String(e),true)}
+ try{const r=await sb.from('ep_sto_sessions').select('*').eq('id',id).single();if(r.error)throw r.error;epSession=r.data;$('epDate').value=epSession.sto_date;$('epShift').value=epSession.shift;if(epSession.pic_name)$('epPic').value=epSession.pic_name;if(epSession.sto_time)$('epTime').value=epSession.sto_time;$('epSessionInfo').textContent='STO '+epSession.sto_date+' • '+epSession.shift+' • '+(epSession.sto_time||'')+' • PIC '+(epSession.pic_name||'-')+' • '+epSession.status;await epRefreshProgress();$('epLines').innerHTML='<p class="muted">Pilih supplier.</p>';}catch(e){showMessagePopup(e.message||String(e),true)}
 }
 async function epLoadMaster(){
  if(appRole!=='admin')return;
