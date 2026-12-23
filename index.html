@@ -380,6 +380,24 @@ body.scanner-active #reader{
 .sw-history-actions .sw-delete{width:100%;border-radius:12px;padding:11px;background:#fff0f0;color:#b8323b;font-weight:900}
 @media(max-width:360px){.sw-history-card{padding:13px}.sw-history-kpis{gap:5px}.sw-history-kpi b{font-size:19px}.sw-history-kpi span{font-size:9px}.sw-history-time{font-size:13px}}
 
+
+/* STO supplier picker: custom light menu, independent from Android native dark select */
+.ep-native-select{display:none!important}
+.ep-picker{position:relative;width:100%;z-index:3}
+.ep-picker-trigger{width:100%;min-height:54px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;background:#fff!important;color:#17324d!important;border:1.5px solid #cbd8e5!important;border-radius:13px;padding:14px 16px!important;font-size:16px!important;font-weight:600!important;box-shadow:0 2px 5px #17324d0a}
+.ep-picker-trigger.ep-picked-done{border:2px solid #16a34a!important;background:#f0fbf4!important}
+.ep-picker-trigger.ep-picked-pending{border:2px solid #e5a323!important;background:#fffaf0!important}
+.ep-chevron{font-size:22px;color:#55718d;line-height:1}
+.ep-picker-menu{position:absolute;left:0;right:0;top:calc(100% + 7px);max-height: min(58vh,430px);overflow-y:auto;background:#fff;border:1px solid #d9e3ed;border-radius:14px;box-shadow:0 12px 32px #10243a26;padding:6px;z-index:30}
+.ep-picker-option{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;background:#fff!important;color:#20364d!important;border:0!important;border-bottom:1px solid #edf1f5!important;border-radius:9px!important;padding:12px 10px!important;font-size:14px!important;font-weight:650!important;min-height:54px}
+.ep-picker-option:last-child{border-bottom:0!important}
+.ep-picker-option:active,.ep-picker-option.selected{background:#f0f6fc!important}
+.ep-picker-name{min-width:0;overflow-wrap:anywhere}
+.ep-status-chip{flex:0 0 auto;border-radius:20px;padding:5px 8px;font-size:10px;font-weight:800;white-space:nowrap}
+.ep-status-chip.done{background:#dcfce7;color:#166534}
+.ep-status-chip.pending{background:#fff1c2;color:#925b00}
+.ep-picker-empty{padding:14px;color:#64748b;font-size:13px}
+
 </style>
 <style>
 .stock-save-btn{font-size:18px!important;font-weight:900!important;padding:16px!important;background:#176fae!important;color:#fff!important;border-radius:14px!important}
@@ -841,7 +859,7 @@ header small{font-size:13px!important;line-height:1.1!important}
   <div id="epSessionInfo" class="notice">Pilih tanggal dan periode untuk memulai STO.</div><div id="epProgress"></div>
  </div>
  <div class="card"><h2>Input Hasil Pemeriksaan</h2>
-  <div><label>Supplier</label><select id="epSupplier" onchange="epLoadSupplierLines()"><option value="">Pilih supplier</option></select></div>
+  <div><label>Supplier</label><select id="epSupplier" class="ep-native-select" onchange="epLoadSupplierLines()"><option value="">Pilih supplier</option></select><div id="epSupplierPicker" class="ep-picker"><button type="button" id="epSupplierTrigger" class="ep-picker-trigger" onclick="epToggleSupplierPicker()"><span id="epSupplierTriggerText">Pilih supplier</span><span class="ep-chevron">⌄</span></button><div id="epSupplierMenu" class="ep-picker-menu hidden"></div></div></div>
   <div class="muted" style="display:flex;gap:14px;flex-wrap:wrap;margin:8px 0 12px"><span style="color:#16834a;font-weight:700">✓ Sudah input</span><span style="color:#a66a00;font-weight:700">◷ Belum input</span></div><div id="epLines"><p class="muted">Pilih supplier untuk menampilkan jenis pallet.</p></div>
   <button id="epSaveBtn" style="width:100%;margin-top:12px" onclick="epSaveSupplier()" disabled>SIMPAN HASIL SUPPLIER</button><div id="epSaveResult"></div>
  </div>
@@ -2982,6 +3000,24 @@ async function epStartSession(){
  }catch(e){showMessagePopup('Gagal membuat/melanjutkan STO: '+(e.message||e),true)}
 }
 
+function epRenderSupplierPicker(){
+ const sel=$('epSupplier'),menu=$('epSupplierMenu'),trigger=$('epSupplierTrigger'),label=$('epSupplierTriggerText');
+ if(!sel||!menu||!trigger||!label)return;
+ const opts=[...sel.options].filter(o=>o.value);
+ const current=sel.selectedOptions?.[0];
+ label.textContent=current?current.textContent.replace(/^✓\s*/, '').replace(/^◷\s*/, '').replace(/\s+—\s+(SUDAH INPUT|BELUM INPUT)$/,''):'Pilih supplier';
+ trigger.classList.toggle('ep-picked-done',!!current&&current.textContent.includes('SUDAH INPUT'));
+ trigger.classList.toggle('ep-picked-pending',!!current&&current.textContent.includes('BELUM INPUT'));
+ menu.innerHTML=opts.length?opts.map(o=>{
+  const done=o.textContent.includes('SUDAH INPUT');
+  const name=o.textContent.replace(/^✓\s*/, '').replace(/^◷\s*/, '').replace(/\s+—\s+(SUDAH INPUT|BELUM INPUT)$/,'');
+  return `<button type="button" class="ep-picker-option ${o.selected?'selected':''}" onclick="epChooseSupplier('${o.value}')"><span class="ep-picker-name">${done?'✓':'◷'} ${esc(name)}</span><span class="ep-status-chip ${done?'done':'pending'}">${done?'SUDAH INPUT':'BELUM INPUT'}</span></button>`;
+ }).join(''):'<div class="ep-picker-empty">Belum ada supplier aktif pada sesi ini.</div>';
+}
+function epToggleSupplierPicker(){const m=$('epSupplierMenu');if(!m)return;m.classList.toggle('hidden');}
+async function epChooseSupplier(id){const sel=$('epSupplier');sel.value=id;$('epSupplierMenu').classList.add('hidden');epRenderSupplierPicker();await epLoadSupplierLines();}
+document.addEventListener('click',e=>{const p=$('epSupplierPicker');if(p&&!p.contains(e.target))$('epSupplierMenu')?.classList.add('hidden')});
+
 async function epRefreshProgress(){
  if(!epSession)return;
  const [a,b]=await Promise.all([sb.from('ep_sto_session_suppliers').select('id,supplier_id,supplier_name').eq('session_id',epSession.id).order('supplier_name'),sb.from('ep_sto_session_lines').select('id,supplier_id,qty_actual').eq('session_id',epSession.id)]);
@@ -3006,6 +3042,7 @@ async function epRefreshProgress(){
  supplierSelect.style.borderColor=selectedSupplier?(statusBySupplier.get(selectedSupplier)?'#16a34a':'#d69e2e'):'';
  supplierSelect.style.borderWidth=selectedSupplier?'2px':'';
  supplierSelect.title=`${done} dari ${total} supplier sudah diperiksa`;
+ epRenderSupplierPicker();
  if(total>0&&done===total&&epSession.status!=='COMPLETED'){const u=await sb.from('ep_sto_sessions').update({status:'COMPLETED',completed_at:new Date().toISOString()}).eq('id',epSession.id);if(!u.error)epSession.status='COMPLETED';}
  $('epSaveBtn').disabled=epSession.status==='COMPLETED';
 }
@@ -3016,6 +3053,7 @@ async function epLoadSupplierOptions(){
   if(r.error)throw r.error;
   const sel=$('epSupplier'),current=sel.value;
   sel.innerHTML='<option value="">Pilih supplier</option>'+r.data.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
+  epRenderSupplierPicker();
   if(current&&r.data.some(x=>x.id===current))sel.value=current;
  }catch(e){
   $('epSupplier').innerHTML='<option value="">Gagal memuat supplier</option>';
@@ -3029,6 +3067,7 @@ async function epLoadSupplierLines(){
   $('epSupplier').style.borderColor=selectedText.includes('SUDAH INPUT')?'#16a34a':(selectedText.includes('BELUM INPUT')?'#d69e2e':'');
   $('epSupplier').style.borderWidth=sid?'2px':'';
   $('epSaveBtn').disabled=!sid||!epSession||epSession.status==='COMPLETED';
+  epRenderSupplierPicker();
   epSupplierLines=[];
   if(!sid){$('epLines').innerHTML='<div class="notice">Pilih supplier untuk melihat jenis pallet yang sudah ditetapkan.</div>';return;}
   let rows=[],isPreview=!epSession;
