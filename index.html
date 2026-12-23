@@ -829,7 +829,7 @@ header small{font-size:13px!important;line-height:1.1!important}
  <button class="batch-wa" style="width:100%;margin-top:14px;padding:15px;font-size:15px" onclick="submitStockTakingWhatsApp()">SUBMIT STOCK TAKING / WHATSAPP</button>
 </div>
 </div>
-<div id="master" class="panel hidden"><div class="card"><div class="topline"><h2 style="margin:0">Pengaturan Master Data</h2><button class="secondary smallbtn" onclick="showTab('delivery')">KEMBALI</button></div><p class="muted">Halaman khusus Admin. Pengaturan PIC dan Model terpisah dari halaman Entry Data.</p><div class="subtabs"><button class="active" data-master="pic" onclick="showMasterPage('pic')">Master PIC</button><button data-master="supplier" onclick="showMasterPage('supplier')">Master Supplier</button><button data-master="model" onclick="showMasterPage('model')">Master Model</button><button data-master="users" onclick="showMasterPage('users')">Pengguna</button><button data-master="whatsapp" onclick="showMasterPage('whatsapp')">WhatsApp</button></div></div><div id="masterPicPage" class="master-page"><div class="card"><h2>Master PIC Delivery</h2><p class="muted">Tambahkan nama PIC satu kali. Operator memilih nama yang tersedia saat Entry Data.</p><label>Nama PIC</label><input id="newPic" placeholder="Contoh: Budi Santoso"><button style="width:100%;margin-top:12px" onclick="addPic()">Tambah PIC</button><div id="picMsg"></div><div id="picList"></div></div></div><div id="masterSupplierPage" class="master-page hidden"><div class="card"><h2>Master Supplier Timbangan</h2><p class="muted">Atur target sampling dan toleransi per supplier. Operator hanya memilih supplier; target terisi otomatis.</p><label>Nama Supplier</label><input id="swMasterSupplierName" placeholder="Nama supplier"><label>Target Sampling (lot)</label><select id="swMasterTarget"><option value="2">2 Lot</option><option value="3">3 Lot</option><option value="5" selected>5 Lot</option><option value="10">10 Lot</option></select><label>Batas OK / Toleransi (%)</label><input id="swMasterTolerance" type="number" min="0" max="5" step="0.1" value="0.5"><button style="width:100%;margin-top:12px" onclick="swSaveMasterSupplier()">SIMPAN MASTER SUPPLIER</button><div id="swMasterMsg"></div><div id="swMasterList"></div></div></div><div id="masterPartPage" class="master-page hidden"><div class="card"><h2>Master Part Number Timbangan</h2><p class="muted">Daftarkan part number dan hubungkan ke model. Operator memilih part; model terisi otomatis.</p><label>Part Number</label><input id="swNewPartNo" placeholder="Contoh: 12345-ABC"><label>Model</label><select id="swNewPartModel"><option value="">Pilih model</option></select><button style="width:100%;margin-top:12px" onclick="swSavePartMaster()">SIMPAN MASTER PART</button><div id="swPartMasterMsg"></div><div id="swPartMasterList"></div></div></div>
+<div id="master" class="panel hidden"><div class="card"><div class="topline"><h2 style="margin:0">Pengaturan Master Data</h2><button class="secondary smallbtn" onclick="showTab('delivery')">KEMBALI</button></div><p class="muted">Halaman khusus Admin. Pengaturan PIC dan Model terpisah dari halaman Entry Data.</p><div class="subtabs"><button class="active" data-master="pic" onclick="showMasterPage('pic')">Master PIC</button><button data-master="supplier" onclick="showMasterPage('supplier')">Master Supplier</button><button data-master="model" onclick="showMasterPage('model')">Master Model</button><button data-master="users" onclick="showMasterPage('users')">Pengguna</button><button data-master="whatsapp" onclick="showMasterPage('whatsapp')">WhatsApp</button><button data-master="sto" onclick="showMasterPage('sto')">Master STO Pallet</button></div></div><div id="masterStoPage" class="master-page hidden"><div class="card"><h2>Master Supplier & Jenis Pallet STO</h2><p class="muted">Kelola supplier, jenis pallet, dan standard KYB khusus STO. Data ini tidak mengubah master modul lain.</p><div id="epMaster">Memuat Master STO...</div></div></div><div id="masterPicPage" class="master-page"><div class="card"><h2>Master PIC Delivery</h2><p class="muted">Tambahkan nama PIC satu kali. Operator memilih nama yang tersedia saat Entry Data.</p><label>Nama PIC</label><input id="newPic" placeholder="Contoh: Budi Santoso"><button style="width:100%;margin-top:12px" onclick="addPic()">Tambah PIC</button><div id="picMsg"></div><div id="picList"></div></div></div><div id="masterSupplierPage" class="master-page hidden"><div class="card"><h2>Master Supplier Timbangan</h2><p class="muted">Atur target sampling dan toleransi per supplier. Operator hanya memilih supplier; target terisi otomatis.</p><label>Nama Supplier</label><input id="swMasterSupplierName" placeholder="Nama supplier"><label>Target Sampling (lot)</label><select id="swMasterTarget"><option value="2">2 Lot</option><option value="3">3 Lot</option><option value="5" selected>5 Lot</option><option value="10">10 Lot</option></select><label>Batas OK / Toleransi (%)</label><input id="swMasterTolerance" type="number" min="0" max="5" step="0.1" value="0.5"><button style="width:100%;margin-top:12px" onclick="swSaveMasterSupplier()">SIMPAN MASTER SUPPLIER</button><div id="swMasterMsg"></div><div id="swMasterList"></div></div></div><div id="masterPartPage" class="master-page hidden"><div class="card"><h2>Master Part Number Timbangan</h2><p class="muted">Daftarkan part number dan hubungkan ke model. Operator memilih part; model terisi otomatis.</p><label>Part Number</label><input id="swNewPartNo" placeholder="Contoh: 12345-ABC"><label>Model</label><select id="swNewPartModel"><option value="">Pilih model</option></select><button style="width:100%;margin-top:12px" onclick="swSavePartMaster()">SIMPAN MASTER PART</button><div id="swPartMasterMsg"></div><div id="swPartMasterList"></div></div></div>
 <div id="masterModelPage" class="master-page hidden"><div class="card"><h2>Master Part Model</h2><label>Kode model baru</label><input id="newModel" placeholder="Contoh: AC6XY"><label>Nama model (opsional)</label><input id="newName" placeholder="Nama model"><button style="width:100%;margin-top:12px" onclick="addModel()">Tambah Model</button><div id="mMsg"></div><div id="modelList"></div></div></div><div id="masterUsersPage" class="master-page hidden"><div class="card"><h2>Manajemen Pengguna</h2><p class="muted">Buat akun terlebih dahulu melalui Supabase Authentication → Users. Setelah itu masukkan email pengguna di sini untuk menentukan role.</p><label>Email pengguna</label><input id="roleEmail" type="email" placeholder="operator@perusahaan.com"><label>Role</label><select id="roleValue"><option value="user">USER / OPERATOR</option><option value="admin">ADMIN</option></select><button style="width:100%;margin-top:12px" onclick="setUserRole()">Simpan Role Pengguna</button><div id="roleMsg"></div><div id="roleList"></div></div></div></div><div id="masterWhatsappPage" class="master-page hidden"><div class="card"><h2>Pengaturan WhatsApp Customer</h2><p class="muted">Admin mengatur nama grup dan link undangan satu kali. Anggota menggunakan tombol Push untuk menyiapkan laporan dan memilih grup di WhatsApp.</p><label>Nama grup WhatsApp</label><input id="waGroupName" placeholder="Contoh: Delivery Customer KYB"><label>Link undangan grup WhatsApp (opsional)</label><input id="waGroupLink" type="url" placeholder="https://chat.whatsapp.com/..."><button style="width:100%;margin-top:12px" onclick="saveWhatsAppSettings()">Simpan Pengaturan WhatsApp</button><div id="waSettingsMsg"></div><p class="muted">Catatan: WhatsApp tidak mengizinkan aplikasi web memilih grup tertentu secara otomatis. Saat Push, WhatsApp membuka pilihan berbagi; PIC memilih grup yang sudah ditetapkan. Link grup dapat dibuka melalui tombol di bawah.</p><button class="secondary" style="width:100%" onclick="openConfiguredWhatsAppGroup()">BUKA LINK GRUP</button></div></div>
 
 <div id="emptyPallet" class="panel hidden">
@@ -845,8 +845,7 @@ header small{font-size:13px!important;line-height:1.1!important}
   <div id="epLines"><p class="muted">Pilih supplier untuk menampilkan jenis pallet.</p></div>
   <button id="epSaveBtn" style="width:100%;margin-top:12px" onclick="epSaveSupplier()" disabled>SIMPAN HASIL SUPPLIER</button><div id="epSaveResult"></div>
  </div>
- <div class="card"><div class="topline"><h2 style="margin:0">Master Supplier & Standard</h2><span class="pill">ADMIN</span></div><p class="muted">Master khusus STO. Tidak mengubah Master Data modul lain.</p><div id="epMaster">Menu ini hanya untuk Admin.</div></div>
- <div class="card"><h2>Riwayat / Laporan</h2><div id="epHistory"></div><button class="secondary" style="width:100%;margin-top:10px" onclick="epLoadHistory()">REFRESH RIWAYAT</button></div>
+  <div class="card"><h2>Riwayat / Laporan STO</h2><p class="muted">Tombol WhatsApp muncul setelah seluruh supplier selesai diperiksa. Qty 0 tetap dianggap sudah diperiksa.</p><div id="epHistory"></div><button class="secondary" style="width:100%;margin-top:10px" onclick="epLoadHistory()">REFRESH RIWAYAT</button></div>
 </div>
 <div id="supplier" class="panel hidden">
  <div class="card"><h2>CEK TIMBANGAN SUPPLIER</h2>
@@ -1073,7 +1072,7 @@ async function showTab(t){
  }
  if(t==='master')await showMasterPage('pic');
  if(t==='supplier'){await swInit();}
- if(t==='emptyPallet'){ $('epDate').value=$('epDate').value||new Date().toLocaleDateString('en-CA'); await epLoadSupplierOptions(); await epLoadPicsForSTO(); epToggleTimeField(); await epLoadHistory(); if(appRole==='admin')await epLoadMaster(); }
+ if(t==='emptyPallet'){ $('epDate').value=$('epDate').value||new Date().toLocaleDateString('en-CA'); await epLoadSupplierOptions(); await epLoadPicsForSTO(); epToggleTimeField(); await epLoadHistory(); }
  if(t==='archive'){
   showArchiveType('home');
   await refresh();await loadArchive();await loadStockArchive();
@@ -1084,7 +1083,7 @@ async function showTab(t){
   }
  }
 }
-async function showMasterPage(t){if(appRole!=='admin')return;document.querySelectorAll('.master-page').forEach(x=>x.classList.add('hidden'));$('master'+t.charAt(0).toUpperCase()+t.slice(1)+'Page').classList.remove('hidden');document.querySelectorAll('[data-master]').forEach(x=>x.classList.toggle('active',x.dataset.master===t));if(t==='pic')await loadPics();if(t==='supplier')await swLoadMasterSuppliers();if(t==='part')await swLoadPartMaster();}
+async function showMasterPage(t){if(appRole!=='admin')return;document.querySelectorAll('.master-page').forEach(x=>x.classList.add('hidden'));$('master'+t.charAt(0).toUpperCase()+t.slice(1)+'Page').classList.remove('hidden');document.querySelectorAll('[data-master]').forEach(x=>x.classList.toggle('active',x.dataset.master===t));if(t==='pic')await loadPics();if(t==='supplier')await swLoadMasterSuppliers();if(t==='part')await swLoadPartMaster();if(t==='sto')await epLoadMaster();}
 async function loadModels(){const {data,error}=await sb.from('part_models').select('*').eq('is_active',true).order('model_code');if(error){alert('Gagal membaca master model: '+error.message);return}models=data||[];['dModel','sModel'].forEach(id=>$(id).innerHTML=models.map(m=>`<option value="${m.id}">${esc(m.model_code)}</option>`).join(''));$('modelList').innerHTML=models.map(m=>`<div class="record"><span>${esc(m.model_code)} — ${esc(m.model_name||'')}</span><span class="pill">Aktif</span></div>`).join('')}
 
 
@@ -2876,6 +2875,54 @@ async function swReportAction(id,action){
 
 async function swShare(id){return swReportAction(id,'png');}
 
+
+async function epReportAction(sessionId,action){
+ try{
+  const sr=await sb.from('ep_sto_sessions').select('*').eq('id',sessionId).single();if(sr.error)throw sr.error;
+  const session=sr.data;
+  if(session.status!=='COMPLETED')throw Error('Laporan hanya bisa dikirim setelah seluruh supplier selesai diperiksa.');
+  const [sup,lines]=await Promise.all([
+   sb.from('ep_sto_session_suppliers').select('*').eq('session_id',sessionId).order('supplier_name'),
+   sb.from('ep_sto_session_lines').select('*').eq('session_id',sessionId).order('supplier_name').order('pallet_type_name')
+  ]);
+  if(sup.error||lines.error)throw sup.error||lines.error;
+  const done=sup.data.filter(x=>{const z=lines.data.filter(y=>y.supplier_id===x.supplier_id);return z.length>0&&z.every(y=>y.qty_actual!==null)}).length;
+  if(!sup.data.length||done!==sup.data.length)throw Error(`Data belum lengkap: ${done}/${sup.data.length} supplier sudah diperiksa.`);
+  const canvas=epBuildReportCanvas(session,sup.data,lines.data);
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+  if(!blob)throw Error('Gagal membuat gambar laporan STO.');
+  const file=new File([blob],`Laporan-STO-Pallet-Kosong-${session.sto_date}-${session.shift}.png`,{type:'image/png'});
+  if(action==='wa')swShowPreparedShare(file,'Laporan STO Pallet Kosong');
+  else {const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+ }catch(e){showMessagePopup('Laporan STO belum dapat dibuat: '+(e.message||e),true)}
+}
+function epBuildReportCanvas(session,suppliers,lines){
+ const scale=2,width=1100,pad=44,rowH=54,titleH=260;
+ const grouped=suppliers.map(x=>({supplier:x,items:lines.filter(y=>y.supplier_id===x.supplier_id)}));
+ const totalRows=grouped.reduce((n,g)=>n+1+g.items.length,0);
+ const canvas=document.createElement('canvas');canvas.width=width*scale;canvas.height=(titleH+totalRows*rowH+pad)*scale;
+ const c=canvas.getContext('2d');c.scale(scale,scale);c.fillStyle='#f3f7fb';c.fillRect(0,0,width,canvas.height/scale);
+ c.fillStyle='#10243d';c.fillRect(0,0,width,190);c.fillStyle='#fff';c.font='bold 36px Arial';c.fillText('LAPORAN STO PALLET KOSONG SUPPLIER',pad,62);
+ c.font='22px Arial';c.fillText('MANAGEMENT INGOT CKD • LOGISTICS & WAREHOUSE',pad,105);
+ c.font='bold 20px Arial';c.fillText(`Tanggal: ${session.sto_date}     Periode: ${session.shift}     Jam: ${session.sto_time||'-'}`,pad,150);
+ c.fillText(`PIC STO: ${session.pic_name||'-'}     Supplier diperiksa: ${suppliers.length}/${suppliers.length}`,pad,180);
+ let y=220,grandStandard=0,grandActual=0;
+ grouped.forEach(g=>{
+  c.fillStyle='#dceaf6';c.fillRect(pad,y,width-pad*2,rowH);c.fillStyle='#123';c.font='bold 22px Arial';c.fillText(g.supplier.supplier_name||g.supplier.name||'Supplier',pad+14,y+34);y+=rowH;
+  g.items.forEach(x=>{
+   const std=Number(x.standard_qty)||0,act=Number(x.qty_actual)||0,diff=act-std;grandStandard+=std;grandActual+=act;
+   c.fillStyle='#fff';c.fillRect(pad,y,width-pad*2,rowH);c.strokeStyle='#d7e0e8';c.strokeRect(pad,y,width-pad*2,rowH);
+   c.fillStyle='#334155';c.font='18px Arial';c.fillText(x.pallet_type_name||'-',pad+14,y+33);
+   c.textAlign='right';c.fillText(`STD ${std} pcs`,width-440,y+33);c.fillText(`AKTUAL ${act} pcs`,width-250,y+33);
+   c.fillStyle=diff>0?'#b42318':diff<0?'#b45309':'#15803d';c.font='bold 18px Arial';c.fillText(diff>0?`OVER +${diff}`:diff<0?`KURANG ${diff}`:'SESUAI',width-pad-14,y+33);c.textAlign='left';y+=rowH;
+  });
+ });
+ c.fillStyle='#10243d';c.fillRect(pad,y,width-pad*2,78);c.fillStyle='#fff';c.font='bold 21px Arial';c.fillText('TOTAL',pad+14,y+31);
+ c.font='18px Arial';c.fillText(`Standard: ${grandStandard} pcs     Aktual: ${grandActual} pcs     Selisih: ${grandActual-grandStandard} pcs`,pad+14,y+61);
+ c.font='16px Arial';c.fillStyle='#64748b';c.fillText('Status: COMPLETED • Data nol (0) dihitung sebagai sudah diperiksa.',pad,y+110);
+ return canvas;
+}
+
 // ===== STO PALLET KOSONG SUPPLIER: modul terpisah =====
 let epSession=null, epSupplierLines=[];
 async function epLoadPicsForSTO(){
@@ -3003,12 +3050,15 @@ async function epSaveSupplier(){
   $('epSaveResult').innerHTML='<div class="notice good">Data supplier tersimpan.</div>';await epRefreshProgress();await epLoadSupplierLines();await epLoadHistory();showMessagePopup('Pemeriksaan supplier berhasil disimpan.',false);
  }catch(e){showMessagePopup('Gagal menyimpan: '+(e.message||e),true)}
 }
+
 async function epLoadHistory(){
  if(!$('epHistory')||!sb)return;
- try{const r=await sb.from('ep_sto_sessions').select('*').order('sto_date',{ascending:false}).limit(20);if(r.error)throw r.error;
- $('epHistory').innerHTML=r.data.length?r.data.map(x=>`<div class="record"><span><b>${esc(x.sto_date)} • ${esc(x.shift)}</b><br><span class="muted">${esc(x.status)}</span></span><button class="secondary smallbtn" onclick="epOpenSession('${x.id}')">BUKA</button></div>`).join(''):'<p class="muted">Belum ada riwayat.</p>';
+ try{
+  const r=await sb.from('ep_sto_sessions').select('*').order('sto_date',{ascending:false}).limit(30);if(r.error)throw r.error;
+  $('epHistory').innerHTML=r.data.length?r.data.map(x=>`<div class="record" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><span><b>${esc(x.sto_date)} • ${esc(x.shift)}</b><br><span class="muted">${esc(x.pic_name||'-')} • ${esc(x.sto_time||'-')} • ${esc(x.status)}</span></span><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="secondary smallbtn" onclick="epOpenSession('${x.id}')">BUKA</button>${x.status==='COMPLETED'?`<button class="smallbtn" onclick="epReportAction('${x.id}','wa')">🟢 WHATSAPP</button>`:''}</div></div>`).join(''):'<p class="muted">Belum ada riwayat.</p>';
  }catch(e){$('epHistory').innerHTML='<div class="notice err">'+esc(e.message||e)+'</div>'}
 }
+
 async function epOpenSession(id){
  try{const r=await sb.from('ep_sto_sessions').select('*').eq('id',id).single();if(r.error)throw r.error;epSession=r.data;$('epDate').value=epSession.sto_date;$('epShift').value=epSession.shift;if(epSession.pic_name)$('epPic').value=epSession.pic_name;if(epSession.sto_time)$('epTime').value=epSession.sto_time;$('epSessionInfo').textContent='STO '+epSession.sto_date+' • '+epSession.shift+' • '+(epSession.sto_time||'')+' • PIC '+(epSession.pic_name||'-')+' • '+epSession.status;await epRefreshProgress();$('epLines').innerHTML='<p class="muted">Pilih supplier.</p>';}catch(e){showMessagePopup(e.message||String(e),true)}
 }
