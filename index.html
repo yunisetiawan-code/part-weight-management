@@ -1072,7 +1072,7 @@ async function showTab(t){
  }
  if(t==='master')await showMasterPage('pic');
  if(t==='supplier'){await swInit();}
- if(t==='emptyPallet'){ $('epDate').value=$('epDate').value||new Date().toLocaleDateString('en-CA'); await epLoadPicsForSTO(); await epLoadHistory(); if(appRole==='admin')await epLoadMaster(); }
+ if(t==='emptyPallet'){ $('epDate').value=$('epDate').value||new Date().toLocaleDateString('en-CA'); await epLoadSupplierOptions(); await epLoadPicsForSTO(); await epLoadHistory(); if(appRole==='admin')await epLoadMaster(); }
  if(t==='archive'){
   showArchiveType('home');
   await refresh();await loadArchive();await loadStockArchive();
@@ -2924,15 +2924,53 @@ async function epRefreshProgress(){
  if(total>0&&done===total&&epSession.status!=='COMPLETED'){const u=await sb.from('ep_sto_sessions').update({status:'COMPLETED',completed_at:new Date().toISOString()}).eq('id',epSession.id);if(!u.error)epSession.status='COMPLETED';}
  $('epSaveBtn').disabled=epSession.status==='COMPLETED';
 }
+
+async function epLoadSupplierOptions(){
+ try{
+  const r=await sb.from('ep_sto_suppliers').select('id,name').eq('is_active',true).order('name');
+  if(r.error)throw r.error;
+  const sel=$('epSupplier'),current=sel.value;
+  sel.innerHTML='<option value="">Pilih supplier</option>'+r.data.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
+  if(current&&r.data.some(x=>x.id===current))sel.value=current;
+ }catch(e){
+  $('epSupplier').innerHTML='<option value="">Gagal memuat supplier</option>';
+  $('epLines').innerHTML='<div class="notice err">Gagal memuat Master Supplier: '+esc(e.message||e)+'</div>';
+ }
+}
 async function epLoadSupplierLines(){
  try{
-  const sid=$('epSupplier').value;$('epSaveBtn').disabled=!sid||epSession?.status==='COMPLETED';if(!sid||!epSession)return;
-  const r=await sb.from('ep_sto_session_lines').select('*').eq('session_id',epSession.id).eq('supplier_id',sid).order('pallet_type_name');
-  if(r.error)throw r.error;epSupplierLines=r.data;
-  if(!r.data.length){$('epLines').innerHTML='<div class="notice err">Supplier ini tidak memiliki standard pallet pada saat STO dimulai.</div>';$('epSaveBtn').disabled=true;return;}
-  $('epLines').innerHTML=r.data.map((x,i)=>`<div class="modelbox"><h3>${esc(x.pallet_type_name)}</h3><div class="row"><div><span class="muted">Standard KYB</span><div class="total">${x.standard_qty}</div></div><div><label>Aktual (pcs)</label><input type="number" min="0" step="1" id="epQty${i}" value="${x.qty_actual===null?'':x.qty_actual}" placeholder="Boleh 0"></div></div><div class="muted">${x.qty_actual===null?'Belum diperiksa':'Sudah diperiksa • '+x.qty_actual+' pcs'}</div></div>`).join('');
- }catch(e){showMessagePopup(e.message||String(e),true)}
+  const sid=$('epSupplier').value;
+  $('epSaveBtn').disabled=!sid||!epSession||epSession.status==='COMPLETED';
+  epSupplierLines=[];
+  if(!sid){$('epLines').innerHTML='<div class="notice">Pilih supplier untuk melihat jenis pallet yang sudah ditetapkan.</div>';return;}
+  let rows=[],isPreview=!epSession;
+  if(epSession){
+   const r=await sb.from('ep_sto_session_lines').select('*').eq('session_id',epSession.id).eq('supplier_id',sid).order('pallet_type_name');
+   if(r.error)throw r.error;
+   rows=r.data;
+   if(!rows.length){
+    const m=await sb.from('ep_sto_standards').select('supplier_id,pallet_type_id,standard_qty,ep_sto_suppliers(name),ep_sto_pallet_types(name)').eq('supplier_id',sid).eq('is_active',true);
+    if(m.error)throw m.error;
+    if(m.data.length){
+     const inserts=m.data.map(x=>({session_id:epSession.id,supplier_id:sid,supplier_name:x.ep_sto_suppliers?.name||'',pallet_type_id:x.pallet_type_id,pallet_type_name:x.ep_sto_pallet_types?.name||'',standard_qty:x.standard_qty}));
+     const ins=await sb.from('ep_sto_session_lines').upsert(inserts,{onConflict:'session_id,supplier_id,pallet_type_id'});
+     if(ins.error)throw ins.error;
+     const again=await sb.from('ep_sto_session_lines').select('*').eq('session_id',epSession.id).eq('supplier_id',sid).order('pallet_type_name');
+     if(again.error)throw again.error;rows=again.data;
+    }
+   }
+  }else{
+   const r=await sb.from('ep_sto_standards').select('supplier_id,pallet_type_id,standard_qty,ep_sto_pallet_types(name)').eq('supplier_id',sid).eq('is_active',true).order('created_at');
+   if(r.error)throw r.error;
+   rows=r.data.map(x=>({id:null,pallet_type_name:x.ep_sto_pallet_types?.name||'Jenis pallet',standard_qty:x.standard_qty,qty_actual:null}));
+  }
+  if(!rows.length){$('epLines').innerHTML='<div class="notice err">Belum ada jenis pallet yang ditetapkan untuk supplier ini. Admin: buka Master Supplier & Standard, lalu tambahkan mapping Supplier + Jenis Pallet + Standard.</div>';return;}
+  if(!isPreview)epSupplierLines=rows;
+  $('epLines').innerHTML=(isPreview?'<div class="notice">Pallet yang sudah ditetapkan untuk supplier ini. Buat / lanjutkan STO untuk mengisi qty aktual.</div>':'')+
+   rows.map((x,i)=>`<div class="modelbox"><h3>${esc(x.pallet_type_name)}</h3><div class="row"><div><span class="muted">Standard KYB</span><div class="total">${x.standard_qty}</div></div><div><label>Aktual (pcs)</label><input type="number" min="0" step="1" id="epQty${i}" value="${x.qty_actual===null?'':x.qty_actual}" placeholder="Boleh 0" ${isPreview?'disabled':''}></div></div><div class="muted">${isPreview?'Mapping aktif':(x.qty_actual===null?'Belum diperiksa':'Sudah diperiksa • '+x.qty_actual+' pcs')}</div></div>`).join('');
+ }catch(e){$('epLines').innerHTML='<div class="notice err">'+esc(e.message||String(e))+'</div>';showMessagePopup(e.message||String(e),true)}
 }
+
 async function epSaveSupplier(){
  try{
   if(!epSession||epSession.status==='COMPLETED')throw Error('STO selesai atau belum dimulai.');
@@ -2957,6 +2995,7 @@ async function epLoadMaster(){
  $('epMaster').innerHTML=`<h3>Tambah Supplier</h3><div class="row"><input id="epNewSupplier" placeholder="Nama supplier"><button onclick="epAddSupplier()">TAMBAH</button></div><h3>Tambah Jenis Pallet</h3><div class="row"><input id="epNewType" placeholder="Nama jenis pallet"><button onclick="epAddType()">TAMBAH</button></div><div id="epMasterList"></div><h3>Atur Standard</h3><div class="row"><select id="epStdSupplier"></select><select id="epStdType"></select></div><div class="row"><input id="epStdQty" type="number" min="0" placeholder="Standard KYB (pcs)"><button onclick="epSaveStandard()">SIMPAN</button></div>`;
  const [a,b,c]=await Promise.all([sb.from('ep_sto_suppliers').select('*').order('name'),sb.from('ep_sto_pallet_types').select('*').order('name'),sb.from('ep_sto_standards').select('*,ep_sto_suppliers(name),ep_sto_pallet_types(name)').order('created_at',{ascending:false})]);
  if(a.error||b.error||c.error)throw a.error||b.error||c.error;
+ await epLoadSupplierOptions();
  $('epStdSupplier').innerHTML=a.data.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');$('epStdType').innerHTML=b.data.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
  $('epMasterList').innerHTML='<h3>Daftar Supplier</h3>'+a.data.map(x=>`<div class="record">${esc(x.name)} <button class="secondary smallbtn" onclick="epToggleMaster('ep_sto_suppliers','${x.id}',${!x.is_active})">${x.is_active?'NONAKTIFKAN':'AKTIFKAN'}</button></div>`).join('')+'<h3>Daftar Jenis Pallet</h3>'+b.data.map(x=>`<div class="record">${esc(x.name)} <button class="secondary smallbtn" onclick="epToggleMaster('ep_sto_pallet_types','${x.id}',${!x.is_active})">${x.is_active?'NONAKTIFKAN':'AKTIFKAN'}</button></div>`).join('')+'<h3>Standard Aktif</h3>'+c.data.map(x=>`<div class="record"><span>${esc(x.ep_sto_suppliers?.name||'')} • ${esc(x.ep_sto_pallet_types?.name||'')} : <b>${x.standard_qty}</b></span><button class="secondary smallbtn" onclick="epToggleMaster('ep_sto_standards','${x.id}',${!x.is_active})">${x.is_active?'NONAKTIFKAN':'AKTIFKAN'}</button></div>`).join('');
 }
