@@ -842,7 +842,7 @@ header small{font-size:13px!important;line-height:1.1!important}
  </div>
  <div class="card"><h2>Input Hasil Pemeriksaan</h2>
   <div><label>Supplier</label><select id="epSupplier" onchange="epLoadSupplierLines()"><option value="">Pilih supplier</option></select></div>
-  <div id="epLines"><p class="muted">Pilih supplier untuk menampilkan jenis pallet.</p></div>
+  <div class="muted" style="display:flex;gap:14px;flex-wrap:wrap;margin:8px 0 12px"><span style="color:#16834a;font-weight:700">✓ Sudah input</span><span style="color:#a66a00;font-weight:700">◷ Belum input</span></div><div id="epLines"><p class="muted">Pilih supplier untuk menampilkan jenis pallet.</p></div>
   <button id="epSaveBtn" style="width:100%;margin-top:12px" onclick="epSaveSupplier()" disabled>SIMPAN HASIL SUPPLIER</button><div id="epSaveResult"></div>
  </div>
   <div class="card"><h2>Riwayat / Laporan STO</h2><p class="muted">Tombol WhatsApp muncul setelah seluruh supplier selesai diperiksa. Qty 0 tetap dianggap sudah diperiksa.</p><div id="epHistory"></div><button class="secondary" style="width:100%;margin-top:10px" onclick="epLoadHistory()">REFRESH RIWAYAT</button></div>
@@ -2989,7 +2989,23 @@ async function epRefreshProgress(){
  const done=a.data.filter(s=>{const ls=b.data.filter(x=>x.supplier_id===s.supplier_id);return ls.length>0&&ls.every(x=>x.qty_actual!==null)}).length;
  const total=a.data.length,remain=total-done;
  $('epProgress').innerHTML=`<div class="metric"><span class="muted">PROGRESS SUPPLIER</span><b>${done}/${total}</b><div class="muted">${remain} belum diperiksa • Qty 0 tetap Checked</div><div style="height:9px;background:#e7edf3;border-radius:9px;margin-top:9px;overflow:hidden"><div style="height:9px;width:${total?done/total*100:0}%;background:#16834a"></div></div></div><div class="record"><span>Checked</span><b class="ok">${done}</b></div><div class="record"><span>Outstanding</span><b class="bad">${remain}</b></div>`;
- $('epSupplier').innerHTML='<option value="">Pilih supplier</option>'+a.data.map(x=>`<option value="${x.supplier_id}">${esc(x.supplier_name)}</option>`).join('');
+ const supplierSelect=$('epSupplier');
+ const selectedSupplier=supplierSelect.value;
+ const statusBySupplier=new Map(a.data.map(s=>{
+  const ls=b.data.filter(x=>x.supplier_id===s.supplier_id);
+  const checked=ls.length>0&&ls.every(x=>x.qty_actual!==null&&x.qty_actual!==undefined);
+  return [s.supplier_id,checked];
+ }));
+ supplierSelect.innerHTML='<option value="">Pilih supplier</option>'+a.data.map((x,i)=>{
+  const checked=statusBySupplier.get(x.supplier_id);
+  const mark=checked?'✓':'◷';
+  const label=checked?'SUDAH INPUT':'BELUM INPUT';
+  return `<option value="${x.supplier_id}" style="color:${checked?'#16834a':'#a66a00'};font-weight:700">${mark} ${esc(x.supplier_name)} — ${label}</option>`;
+ }).join('');
+ if(selectedSupplier&&a.data.some(x=>x.supplier_id===selectedSupplier))supplierSelect.value=selectedSupplier;
+ supplierSelect.style.borderColor=selectedSupplier?(statusBySupplier.get(selectedSupplier)?'#16a34a':'#d69e2e'):'';
+ supplierSelect.style.borderWidth=selectedSupplier?'2px':'';
+ supplierSelect.title=`${done} dari ${total} supplier sudah diperiksa`;
  if(total>0&&done===total&&epSession.status!=='COMPLETED'){const u=await sb.from('ep_sto_sessions').update({status:'COMPLETED',completed_at:new Date().toISOString()}).eq('id',epSession.id);if(!u.error)epSession.status='COMPLETED';}
  $('epSaveBtn').disabled=epSession.status==='COMPLETED';
 }
@@ -3009,6 +3025,9 @@ async function epLoadSupplierOptions(){
 async function epLoadSupplierLines(){
  try{
   const sid=$('epSupplier').value;
+  const selectedText=$('epSupplier').selectedOptions?.[0]?.textContent||'';
+  $('epSupplier').style.borderColor=selectedText.includes('SUDAH INPUT')?'#16a34a':(selectedText.includes('BELUM INPUT')?'#d69e2e':'');
+  $('epSupplier').style.borderWidth=sid?'2px':'';
   $('epSaveBtn').disabled=!sid||!epSession||epSession.status==='COMPLETED';
   epSupplierLines=[];
   if(!sid){$('epLines').innerHTML='<div class="notice">Pilih supplier untuk melihat jenis pallet yang sudah ditetapkan.</div>';return;}
