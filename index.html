@@ -2992,12 +2992,55 @@ async function epOpenSession(id){
 }
 async function epLoadMaster(){
  if(appRole!=='admin')return;
- $('epMaster').innerHTML=`<h3>Tambah Supplier</h3><div class="row"><input id="epNewSupplier" placeholder="Nama supplier"><button onclick="epAddSupplier()">TAMBAH</button></div><h3>Tambah Jenis Pallet</h3><div class="row"><input id="epNewType" placeholder="Nama jenis pallet"><button onclick="epAddType()">TAMBAH</button></div><div id="epMasterList"></div><h3>Atur Standard</h3><div class="row"><select id="epStdSupplier"></select><select id="epStdType"></select></div><div class="row"><input id="epStdQty" type="number" min="0" placeholder="Standard KYB (pcs)"><button onclick="epSaveStandard()">SIMPAN</button></div>`;
+ $('epMaster').innerHTML=`<h3>Tambah Supplier</h3><div class="row"><input id="epNewSupplier" placeholder="Nama supplier"><button onclick="epAddSupplier()">TAMBAH</button></div><h3>Tambah Jenis Pallet</h3><div class="row"><input id="epNewType" placeholder="Nama jenis pallet"><button onclick="epAddType()">TAMBAH</button></div><div id="epMasterList"></div>
+ <div id="epRegisterPalletModal" class="modal hidden" style="position:fixed;inset:0;z-index:9999;background:#07182dcc;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto">
+  <div style="width:100%;max-width:480px;background:#fff;border-radius:18px;padding:20px;box-shadow:0 20px 60px #0004">
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h3 style="margin:0">Pendaftaran Pallet Supplier</h3><button class="secondary smallbtn" onclick="epClosePalletModal()">TUTUP</button></div>
+   <p id="epRegisterSupplierName" class="muted"></p>
+   <label>Jenis pallet</label><select id="epRegisterType" style="width:100%;margin:6px 0 12px"></select>
+   <label>Standard KYB (pcs)</label><input id="epRegisterQty" type="number" min="0" step="1" placeholder="Masukkan standard" style="width:100%;margin:6px 0 14px">
+   <button onclick="epRegisterPallet()" style="width:100%">＋ DAFTARKAN PALLET</button>
+   <div id="epRegisterExisting" style="margin-top:14px"></div>
+  </div>
+ </div>
+ <h3>Atur Standard</h3><div class="row"><select id="epStdSupplier"></select><select id="epStdType"></select></div><div class="row"><input id="epStdQty" type="number" min="0" placeholder="Standard KYB (pcs)"><button onclick="epSaveStandard()">SIMPAN</button></div>`;
  const [a,b,c]=await Promise.all([sb.from('ep_sto_suppliers').select('*').order('name'),sb.from('ep_sto_pallet_types').select('*').order('name'),sb.from('ep_sto_standards').select('*,ep_sto_suppliers(name),ep_sto_pallet_types(name)').order('created_at',{ascending:false})]);
  if(a.error||b.error||c.error)throw a.error||b.error||c.error;
  await epLoadSupplierOptions();
  $('epStdSupplier').innerHTML=a.data.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');$('epStdType').innerHTML=b.data.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
- $('epMasterList').innerHTML='<h3>Daftar Supplier</h3>'+a.data.map(x=>`<div class="record">${esc(x.name)} <button class="secondary smallbtn" onclick="epToggleMaster('ep_sto_suppliers','${x.id}',${!x.is_active})">${x.is_active?'NONAKTIFKAN':'AKTIFKAN'}</button></div>`).join('')+'<h3>Daftar Jenis Pallet</h3>'+b.data.map(x=>`<div class="record">${esc(x.name)} <button class="secondary smallbtn" onclick="epToggleMaster('ep_sto_pallet_types','${x.id}',${!x.is_active})">${x.is_active?'NONAKTIFKAN':'AKTIFKAN'}</button></div>`).join('')+'<h3>Standard Aktif</h3>'+c.data.map(x=>`<div class="record"><span>${esc(x.ep_sto_suppliers?.name||'')} • ${esc(x.ep_sto_pallet_types?.name||'')} : <b>${x.standard_qty}</b></span><button class="secondary smallbtn" onclick="epToggleMaster('ep_sto_standards','${x.id}',${!x.is_active})">${x.is_active?'NONAKTIFKAN':'AKTIFKAN'}</button></div>`).join('');
+ $('epMasterList').innerHTML='<h3>Daftar Supplier</h3>'+a.data.map(x=>`<div class="record" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(x.name)}</b><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="smallbtn" ${!x.is_active?'disabled':''} onclick="epOpenPalletModal('${x.id}','${esc(x.name).replace(/'/g,"\\'")}')">＋ PENDAFTARAN PALLET</button><button class="secondary smallbtn" onclick="epToggleMaster('ep_sto_suppliers','${x.id}',${!x.is_active})">${x.is_active?'NONAKTIFKAN':'AKTIFKAN'}</button></div></div>`).join('')+'<h3>Daftar Jenis Pallet</h3>'+b.data.map(x=>`<div class="record">${esc(x.name)} <button class="secondary smallbtn" onclick="epToggleMaster('ep_sto_pallet_types','${x.id}',${!x.is_active})">${x.is_active?'NONAKTIFKAN':'AKTIFKAN'}</button></div>`).join('')+'<h3>Standard Aktif</h3>'+c.data.map(x=>`<div class="record"><span>${esc(x.ep_sto_suppliers?.name||'')} • ${esc(x.ep_sto_pallet_types?.name||'')} : <b>${x.standard_qty}</b></span><button class="secondary smallbtn" onclick="epToggleMaster('ep_sto_standards','${x.id}',${!x.is_active})">${x.is_active?'NONAKTIFKAN':'AKTIFKAN'}</button></div>`).join('');
+}
+
+let epRegisterSupplierId=null;
+async function epOpenPalletModal(supplierId,supplierName){
+ epRegisterSupplierId=supplierId;
+ $('epRegisterSupplierName').textContent='Supplier: '+supplierName;
+ $('epRegisterQty').value='';
+ const [types,existing]=await Promise.all([
+  sb.from('ep_sto_pallet_types').select('id,name').eq('is_active',true).order('name'),
+  sb.from('ep_sto_standards').select('standard_qty,ep_sto_pallet_types(name)').eq('supplier_id',supplierId).eq('is_active',true)
+ ]);
+ if(types.error||existing.error)return showMessagePopup((types.error||existing.error).message,true);
+ const used=new Set(existing.data.map(x=>x.ep_sto_pallet_types?.name));
+ $('epRegisterType').innerHTML='<option value="">Pilih jenis pallet</option>'+types.data.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
+ $('epRegisterExisting').innerHTML='<b>Pallet yang sudah terdaftar</b>'+(existing.data.length?existing.data.map(x=>`<div class="record">${esc(x.ep_sto_pallet_types?.name||'')} • Standard ${x.standard_qty} pcs</div>`).join(''):'<p class="muted">Belum ada pallet terdaftar.</p>');
+ $('epRegisterPalletModal').classList.remove('hidden');
+}
+function epClosePalletModal(){ $('epRegisterPalletModal')?.classList.add('hidden'); epRegisterSupplierId=null; }
+async function epRegisterPallet(){
+ try{
+  if(!epRegisterSupplierId)throw Error('Supplier belum dipilih.');
+  const pallet_type_id=$('epRegisterType').value,raw=$('epRegisterQty').value;
+  if(!pallet_type_id)throw Error('Pilih jenis pallet.');
+  if(raw===''||!Number.isInteger(Number(raw))||Number(raw)<0)throw Error('Isi standard KYB dengan bilangan bulat minimal 0.');
+  const r=await sb.from('ep_sto_standards').upsert({supplier_id:epRegisterSupplierId,pallet_type_id,standard_qty:Number(raw),is_active:true},{onConflict:'supplier_id,pallet_type_id'});
+  if(r.error)throw r.error;
+  showMessagePopup('Jenis pallet berhasil didaftarkan untuk supplier.',false);
+  const sid=epRegisterSupplierId;
+  epClosePalletModal();
+  await epLoadMaster();
+  if($('epSupplier')?.value===sid)await epLoadSupplierLines();
+ }catch(e){showMessagePopup('Gagal mendaftarkan pallet: '+(e.message||e),true)}
 }
 async function epAddSupplier(){const name=$('epNewSupplier').value.trim();if(!name)return showMessagePopup('Nama supplier wajib diisi.',true);const r=await sb.from('ep_sto_suppliers').insert({name});if(r.error)return showMessagePopup(r.error.message,true);await epLoadMaster();}
 async function epAddType(){const name=$('epNewType').value.trim();if(!name)return showMessagePopup('Nama pallet wajib diisi.',true);const r=await sb.from('ep_sto_pallet_types').insert({name});if(r.error)return showMessagePopup(r.error.message,true);await epLoadMaster();}
