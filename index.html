@@ -16,7 +16,18 @@ async function spInit(){
  await spLoadHistory();
 }
 async function spLoadGroupPics(group){
- try{const r=await sb.from('sto_part_location_pic_master').select('pic_name').eq('location_group',group).eq('active',true).order('pic_name');if(r.error)throw r.error;const names=(r.data||[]).map(x=>x.pic_name);spMasterPicCache[group]=names;$('spPic').innerHTML='<option value="">Pilih PIC untuk kelompok '+spEsc(group)+'</option>'+names.map(n=>`<option value="${spEsc(n)}">${spEsc(n)}</option>`).join('');if(!names.length)$('spPic').innerHTML='<option value="">PIC belum terdaftar</option>';return names;}catch(e){$('spPic').innerHTML='<option value="">Master PIC lokasi belum siap</option>';throw e;}
+ try{
+  const previous=$('spPic').value;
+  const r=await sb.from('sto_part_location_pic_master').select('pic_name').eq('location_group',group).eq('active',true).order('pic_name');
+  if(r.error)throw r.error;
+  const names=[...new Set((r.data||[]).map(x=>x.pic_name).filter(Boolean))];
+  spMasterPicCache[group]=names;
+  $('spPic').innerHTML='<option value="">Pilih PIC untuk kelompok '+spEsc(group)+'</option>'+names.map(n=>`<option value="${spEsc(n)}">${spEsc(n)}</option>`).join('');
+  if(names.includes(previous))$('spPic').value=previous;
+  else if(names.length===1)$('spPic').value=names[0];
+  if(!names.length)$('spPic').innerHTML='<option value="">PIC belum terdaftar</option>';
+  return names;
+ }catch(e){$('spPic').innerHTML='<option value="">Master PIC lokasi belum siap</option>';throw e;}
 }
 async function spToggleNewGroupIgnore(chk){
  const group=chk.dataset.spGroup;
@@ -3118,8 +3129,7 @@ async function epToggleMaster(table,id,is_active){const r=await sb.from(table).u
    <div class="topline"><h2>Buat Session STO PART</h2><button class="secondary smallbtn" type="button" onclick="spOpenPicMaster()">MASTER PIC STO PART</button></div>
    <label>Tanggal STO</label><input id="spDate" type="date">
    
-   <label>PIC Bertugas (otomatis sesuai kelompok lokasi)</label><select id="spPic"><option value="">Pilih kelompok lokasi dahulu</option></select>
-   <label>Upload Checksheet (Excel / CSV)</label><input id="spFile" type="file" accept=".xlsx,.xls,.csv"><div id="spZoneWrap" class="hidden" style="margin-top:12px"><label>Pilih Kelompok Lokasi (3 karakter awal Location)</label><select id="spZone"><option value="">Pilih Lokasi</option></select></div>
+   <label>Upload Checksheet (Excel / CSV)</label><input id="spFile" type="file" accept=".xlsx,.xls,.csv"><div id="spZoneWrap" class="hidden" style="margin-top:12px"><label>Pilih Kelompok Lokasi PRM</label><select id="spZone"><option value="">Pilih Lokasi</option></select><label>PIC Bertugas</label><select id="spPic"><option value="">Pilih kelompok lokasi dahulu</option></select><div class="muted">PIC otomatis diisi jika hanya ada satu PIC terdaftar. Jika lebih dari satu, pilih PIC yang bertugas.</div></div>
    <button style="width:100%;margin-top:12px" onclick="spPreviewFile()">BACA & PREVIEW CHECKSHEET</button>
    <div id="spPreview"></div>
    <button id="spCreateBtn" class="hidden" style="width:100%;margin-top:10px" onclick="spCreateSession()">BUAT SESSION & MULAI STO</button>
