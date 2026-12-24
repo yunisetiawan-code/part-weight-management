@@ -3,7 +3,49 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#10243a"><title>Part Weight Management</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
+// STO PART independent guided session
+let spRows=[],spCurrent=null,spSessionId=null,spCurrentIndex=0,spPreviewRows=[];
+const spEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const spNorm=v=>String(v??'').trim().toLowerCase().replace(/[\s_\-./()]+/g,'');
+function spFind(row,keys){for(const w of keys){const k=Object.keys(row).find(x=>spNorm(x)===spNorm(w));if(k!==undefined)return row[k];}return '';}
+async function spInit(){
+ $('spDate').value=$('spDate').value||new Date().toLocaleDateString('en-CA');
+ try{const r=await sb.from('delivery_pics').select('id,pic_name').order('pic_name');if(r.error)throw r.error;$('spPic').innerHTML='<option value="">Pilih PIC</option>'+(r.data||[]).map(x=>`<option value="${spEsc(x.pic_name)}">${spEsc(x.pic_name)}</option>`).join('');}catch(e){$('spPic').innerHTML='<option value="">Gagal memuat Master PIC</option>';}
+ await spLoadHistory();
+}
+async function spPreviewFile(){
+ try{const f=$('spFile').files[0];if(!f)throw Error('Pilih file checksheet.');if(!window.XLSX)throw Error('Pembaca Excel belum termuat. Periksa internet.');
+ const wb=XLSX.read(await f.arrayBuffer(),{type:'array'}),data=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
+ spPreviewRows=data.map(r=>({rack:String(spFind(r,['No Rak','Nomor Rak','Lokasi Rak','Rack','Location','Lokasi'])).trim(),part:String(spFind(r,['Part Number','Part No','Kode Part','Part'])).trim(),name:String(spFind(r,['Nama Part','Part Name','Description','Nama'])).trim(),qty:Number(spFind(r,['Qty Checksheet','Qty','Quantity','Stock','Qty System']))})).filter(x=>x.rack||x.part||x.name);
+ if(!spPreviewRows.length||spPreviewRows.some(x=>!Number.isFinite(x.qty)))throw Error('Item tidak terbaca atau ada Qty kosong. Periksa header dan isi Excel.');
+ spPreviewRows.sort((a,b)=>a.rack.localeCompare(b.rack,'en',{numeric:true,sensitivity:'base'}));
+ $('spPreview').innerHTML=`<div class="notice ok">Checksheet terbaca: <b>${spPreviewRows.length} item</b>. Urutan rak ${spEsc(spPreviewRows[0].rack)} sampai ${spEsc(spPreviewRows.at(-1).rack)}.</div>`;$('spCreateBtn').classList.remove('hidden');
+ }catch(e){$('spPreview').innerHTML=`<div class="notice err">${spEsc(e.message||e)}</div>`;$('spCreateBtn').classList.add('hidden');}
+}
+async function spCreateSession(){
+ try{if(!$('spPic').value)throw Error('Pilih PIC STO.');if(!spPreviewRows.length)throw Error('Preview checksheet terlebih dahulu.');
+ const u=await sb.auth.getUser();if(u.error||!u.data.user)throw Error('Sesi login tidak ditemukan.');
+ const a=await sb.from('sto_part_sessions').insert({title:$('spTitle').value.trim()||'STO PART',sto_date:$('spDate').value,pic_name:$('spPic').value,status:'IN_PROGRESS',total_items:spPreviewRows.length,created_by:u.data.user.id}).select().single();if(a.error)throw a.error;spSessionId=a.data.id;
+ const rows=spPreviewRows.map((x,i)=>({...x,session_id:spSessionId,seq_no:i+1,actual_qty:null,status:'PENDING'}));
+ for(let i=0;i<rows.length;i+=100){const q=await sb.from('sto_part_items').insert(rows.slice(i,i+100));if(q.error)throw q.error;}
+ await spOpenSession(spSessionId);
+ }catch(e){alert('Gagal membuat STO PART: '+(e.message||e));}
+}
+async function spLoadHistory(){try{const r=await sb.from('sto_part_sessions').select('*').order('created_at',{ascending:false}).limit(30);if(r.error)throw r.error;$('spHistory').innerHTML=(r.data||[]).map(x=>`<div class="record"><b>${spEsc(x.title)}</b><br><small>${spEsc(x.sto_date)} • ${spEsc(x.pic_name)} • ${x.total_items} item • ${spEsc(x.status)}</small><button class="smallbtn" onclick="spOpenSession('${x.id}')">BUKA / LANJUTKAN</button></div>`).join('')||'Belum ada session.';}catch(e){$('spHistory').textContent=e.message||e;}}
+async function spOpenSession(id){try{spSessionId=id;const [a,b]=await Promise.all([sb.from('sto_part_sessions').select('*').eq('id',id).single(),sb.from('sto_part_items').select('*').eq('session_id',id).order('seq_no')]);if(a.error||b.error)throw a.error||b.error;spCurrent=a.data;spRows=b.data||[];$('spHome').classList.add('hidden');$('spWork').classList.remove('hidden');$('spSessionTitle').textContent=spCurrent.title;$('spSessionMeta').textContent=`${spCurrent.sto_date} • PIC: ${spCurrent.pic_name} • Dibuat: ${new Date(spCurrent.created_at).toLocaleString('id-ID')}`;const i=spRows.findIndex(x=>x.actual_qty===null);spRender(i<0?0:i);}catch(e){alert('Gagal membuka STO: '+e.message);}}
+function spCalc(){const p=Number($('spPcsBox').value)||0,b=Number($('spBoxCount').value)||0,r=Number($('spRemainder').value)||0,t=p*b+r;$('spCalcTotal').textContent=t.toLocaleString('id-ID')+' PCS';$('spCalcFormula').textContent=`${p} × ${b} + ${r}`;$('spDirectQty').value='';spCompare(t);}
+function spUseDirect(){if($('spDirectQty').value!=='')spCompare(Number($('spDirectQty').value));}
+function spCompare(v){const d=v-Number(spCurrent.qty);$('spCompare').className='notice '+(d===0?'ok':'err');$('spCompare').textContent=`Aktual ${v} • Checksheet ${spCurrent.qty} • Selisih ${d>0?'+':''}${d} • ${d===0?'OK':'NG'}`;}
+function spRender(i){if(!spRows.length)return;spCurrentIndex=Math.max(0,Math.min(i,spRows.length-1));spCurrent=spRows[spCurrentIndex];const done=spRows.filter(x=>x.actual_qty!==null).length,p=Math.round(done/spRows.length*100);$('spProgressText').textContent=`${done} / ${spRows.length} ITEM`;$('spProgressPct').textContent=p+'%';$('spProgressBar').style.width=p+'%';$('spProgressSub').textContent=`${spRows.length-done} item belum diperiksa`;$('spItemIndex').textContent=`ITEM ${spCurrentIndex+1} / ${spRows.length}`;$('spRack').textContent=spCurrent.rack||'-';$('spPartInfo').textContent=`${spCurrent.part||'-'} • ${spCurrent.name||'-'}`;$('spSheetQty').textContent=Number(spCurrent.qty).toLocaleString('id-ID')+' PCS';$('spPcsBox').value='';$('spBoxCount').value='';$('spRemainder').value='0';$('spDirectQty').value=spCurrent.actual_qty??'';$('spCalcTotal').textContent='0 PCS';$('spCalcFormula').textContent='0 × 0 + 0';if(spCurrent.actual_qty!==null)spCompare(Number(spCurrent.actual_qty));else $('spCompare').textContent='Masukkan hasil aktual.';
+ $('spItemList').innerHTML=spRows.map((x,j)=>`<div class="record"><b>${j+1}. ${spEsc(x.rack)}</b> • ${spEsc(x.part)}<br><small>Checksheet ${x.qty} • ${x.actual_qty===null?'BELUM CEK':`Aktual ${x.actual_qty} – ${x.status}`}</small> <button class="secondary smallbtn" onclick="spRender(${j})">BUKA / KOREKSI</button>${x.actual_qty!==null?`<button class="danger smallbtn" onclick="spDeleteItem('${x.id}')">HAPUS HASIL</button>`:''}</div>`).join('');}
+async function spSaveCurrent(next){const direct=$('spDirectQty').value;const v=direct!==''?Number(direct):(Number($('spPcsBox').value)||0)*(Number($('spBoxCount').value)||0)+(Number($('spRemainder').value)||0);if(!Number.isFinite(v)||v<0||direct===''&&!$('spPcsBox').value&&!$('spBoxCount').value){alert('Masukkan hasil aktual yang valid.');return;}const d=v-Number(spCurrent.qty),status=d===0?'OK':'NG';const r=await sb.from('sto_part_items').update({actual_qty:v,variance:d,status,checked_at:new Date().toISOString()}).eq('id',spCurrent.id);if(r.error){alert(r.error.message);return;}Object.assign(spCurrent,{actual_qty:v,variance:d,status,checked_at:new Date().toISOString()});spRows[spCurrentIndex]=spCurrent;const n=spRows.findIndex((x,j)=>j>spCurrentIndex&&x.actual_qty===null);spRender(next&&n>=0?n:spCurrentIndex);}
+function spMove(d){if(d>0){const n=spRows.findIndex((x,j)=>j>spCurrentIndex&&x.actual_qty===null);if(n<0){alert('Tidak ada item berikutnya yang belum dicek.');return;}spRender(n);}else spRender(spCurrentIndex-1);}
+async function spDeleteItem(id){if(!confirm('Hapus hasil aktual? Item akan kembali BELUM CEK.'))return;const r=await sb.from('sto_part_items').update({actual_qty:null,variance:null,status:'PENDING',checked_at:null}).eq('id',id);if(r.error){alert(r.error.message);return;}const i=spRows.findIndex(x=>x.id===id);Object.assign(spRows[i],{actual_qty:null,variance:null,status:'PENDING',checked_at:null});spRender(i);}
+async function spCompleteSession(){const n=spRows.filter(x=>x.actual_qty===null).length;if(n){alert(`Belum bisa finalisasi. Masih ${n} item belum diperiksa.`);return;}if(!confirm(`Semua ${spRows.length} item selesai. Finalisasi STO PART?`))return;const r=await sb.from('sto_part_sessions').update({status:'COMPLETED',completed_at:new Date().toISOString()}).eq('id',spSessionId);if(r.error){alert(r.error.message);return;}alert('STO PART berhasil difinalisasi.');spBackHome();}
+function spBackHome(){$('spWork').classList.add('hidden');$('spHome').classList.remove('hidden');spLoadHistory();}
+
+</script>
 <script src="https://unpkg.com/html5-qrcode"></script>
 <style>
 :root{--navy:#10243a;--blue:#1769aa;--bg:#f3f6fa;--ink:#172536;--muted:#6b7a8b;--line:#dce4ec;--green:#16834a;--red:#c43b3b}
@@ -748,6 +790,7 @@ header small{font-size:13px!important;line-height:1.1!important}
 }
 </style>
 
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
 <div id="appTopBar" class="app-topbar hidden"><div id="todayTop"></div><div class="topbar-right"><span class="pill" id="roleBadge">USER</span><button class="secondary smallbtn" onclick="logout()">Keluar</button></div></div>
@@ -756,7 +799,7 @@ header small{font-size:13px!important;line-height:1.1!important}
 <section id="config" class="card hidden" aria-hidden="true" style="display:none"></section>
 <section id="login" class="card hidden"><h2>Login Part Weight Management</h2><label>Email</label><input id="email" type="email" autocomplete="username"><label>Password</label><input id="password" type="password" autocomplete="current-password"><button style="width:100%;margin-top:14px" onclick="login()">Login</button><div id="loginMsg"></div></section>
 <section id="app" class="hidden">
-<div class="card dashboard-compact"><div class="topline"><div><div class="tabs"><button class="active" data-tab="delivery" onclick="showTab('delivery')">Bon Produksi</button><button data-tab="stock" onclick="showTab('stock')">Stock Taking</button><button data-tab="master" onclick="showTab('master')">Master Data</button><button data-tab="archive" onclick="showTab('archive')">Archive</button><button data-tab="supplier" onclick="showTab('supplier')">Cek Timbangan Supplier</button><button data-tab="emptyPallet" onclick="showTab('emptyPallet')">STO Pallet Kosong</button></div><b id="welcome" class="hidden">Dashboard</b></div></div><span id="dashPallet" class="hidden">0</span><span id="dashDev" class="hidden">0</span></div>
+<div class="card dashboard-compact"><div class="topline"><div><div class="tabs"><button class="active" data-tab="delivery" onclick="showTab('delivery')">Bon Produksi</button><button data-tab="stock" onclick="showTab('stock')">Stock Taking</button><button data-tab="master" onclick="showTab('master')">Master Data</button><button data-tab="archive" onclick="showTab('archive')">Archive</button><button data-tab="supplier" onclick="showTab('supplier')">Cek Timbangan Supplier</button><button data-tab="emptyPallet" onclick="showTab('emptyPallet')">STO Pallet Kosong</button><button data-tab="stoPart" onclick="showTab('stoPart')">STO PART</button></div><b id="welcome" class="hidden">Dashboard</b></div></div><span id="dashPallet" class="hidden">0</span><span id="dashDev" class="hidden">0</span></div>
 <div class="card today-batches-card" id="deliveryMonitoringCard"><div class="compact-monitor-head"><div class="compact-monitor-copy"><h2 id="monitoringHeading">Monitoring BON Hari Ini</h2></div><div class="compact-monitor-actions"><button class="secondary smallbtn" onclick="showTab('archive')">REKAP</button><button class="secondary smallbtn" onclick="loadTodayBatchOverview()">REFRESH</button></div></div><div id="todayBatchOverview"><p class="muted">Memuat...</p></div></div>
 <div class="card today-batches-card hidden" id="stockMonitoringCard"><div class="topline"><div><h2 style="margin:0">Monitoring Stock Taking Hari Ini</h2><p class="muted" style="margin:4px 0 0">Ringkasan hasil scan Stock Taking berdasarkan tanggal hari ini.</p></div><button class="secondary smallbtn" onclick="refreshStockDisplay()">REFRESH</button></div><div id="todayStockOverview"></div></div>
 <div id="reader" class="hidden"></div>
@@ -1072,6 +1115,7 @@ async function showTab(t){
  }
  if(t==='master')await showMasterPage('pic');
  if(t==='supplier'){await swInit();}
+ if(t==='stoPart'){await spInit();}
  if(t==='emptyPallet'){ $('epDate').value=$('epDate').value||new Date().toLocaleDateString('en-CA'); await epLoadPicsForSTO(); await epLoadHistory(); if(appRole==='admin')await epLoadMaster(); }
  if(t==='archive'){
   showArchiveType('home');
