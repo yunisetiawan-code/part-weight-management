@@ -380,24 +380,6 @@ body.scanner-active #reader{
 .sw-history-actions .sw-delete{width:100%;border-radius:12px;padding:11px;background:#fff0f0;color:#b8323b;font-weight:900}
 @media(max-width:360px){.sw-history-card{padding:13px}.sw-history-kpis{gap:5px}.sw-history-kpi b{font-size:19px}.sw-history-kpi span{font-size:9px}.sw-history-time{font-size:13px}}
 
-
-/* STO supplier picker: custom light menu, independent from Android native dark select */
-.ep-native-select{display:none!important}
-.ep-picker{position:relative;width:100%;z-index:3}
-.ep-picker-trigger{width:100%;min-height:54px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;background:#fff!important;color:#17324d!important;border:1.5px solid #cbd8e5!important;border-radius:13px;padding:14px 16px!important;font-size:16px!important;font-weight:600!important;box-shadow:0 2px 5px #17324d0a}
-.ep-picker-trigger.ep-picked-done{border:2px solid #16a34a!important;background:#f0fbf4!important}
-.ep-picker-trigger.ep-picked-pending{border:2px solid #e5a323!important;background:#fffaf0!important}
-.ep-chevron{font-size:22px;color:#55718d;line-height:1}
-.ep-picker-menu{position:absolute;left:0;right:0;top:calc(100% + 7px);max-height: min(58vh,430px);overflow-y:auto;background:#fff;border:1px solid #d9e3ed;border-radius:14px;box-shadow:0 12px 32px #10243a26;padding:6px;z-index:30}
-.ep-picker-option{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;background:#fff!important;color:#20364d!important;border:0!important;border-bottom:1px solid #edf1f5!important;border-radius:9px!important;padding:12px 10px!important;font-size:14px!important;font-weight:650!important;min-height:54px}
-.ep-picker-option:last-child{border-bottom:0!important}
-.ep-picker-option:active,.ep-picker-option.selected{background:#f0f6fc!important}
-.ep-picker-name{min-width:0;overflow-wrap:anywhere}
-.ep-status-chip{flex:0 0 auto;border-radius:20px;padding:5px 8px;font-size:10px;font-weight:800;white-space:nowrap}
-.ep-status-chip.done{background:#dcfce7;color:#166534}
-.ep-status-chip.pending{background:#fff1c2;color:#925b00}
-.ep-picker-empty{padding:14px;color:#64748b;font-size:13px}
-
 </style>
 <style>
 .stock-save-btn{font-size:18px!important;font-weight:900!important;padding:16px!important;background:#176fae!important;color:#fff!important;border-radius:14px!important}
@@ -847,23 +829,23 @@ header small{font-size:13px!important;line-height:1.1!important}
  <button class="batch-wa" style="width:100%;margin-top:14px;padding:15px;font-size:15px" onclick="submitStockTakingWhatsApp()">SUBMIT STOCK TAKING / WHATSAPP</button>
 </div>
 </div>
-<div id="master" class="panel hidden"><div class="card"><div class="topline"><h2 style="margin:0">Pengaturan Master Data</h2><button class="secondary smallbtn" onclick="showTab('delivery')">KEMBALI</button></div><p class="muted">Halaman khusus Admin. Pengaturan PIC dan Model terpisah dari halaman Entry Data.</p><div class="subtabs"><button class="active" data-master="pic" onclick="showMasterPage('pic')">Master PIC</button><button data-master="supplier" onclick="showMasterPage('supplier')">Master Supplier</button><button data-master="model" onclick="showMasterPage('model')">Master Model</button><button data-master="users" onclick="showMasterPage('users')">Pengguna</button><button data-master="whatsapp" onclick="showMasterPage('whatsapp')">WhatsApp</button><button data-master="sto" onclick="showMasterPage('sto')">Master STO Pallet</button></div></div><div id="masterStoPage" class="master-page hidden"><div class="card"><h2>Master Supplier & Jenis Pallet STO</h2><p class="muted">Kelola supplier, jenis pallet, dan standard KYB khusus STO. Data ini tidak mengubah master modul lain.</p><div id="epMaster">Memuat Master STO...</div></div></div><div id="masterPicPage" class="master-page"><div class="card"><h2>Master PIC Delivery</h2><p class="muted">Tambahkan nama PIC satu kali. Operator memilih nama yang tersedia saat Entry Data.</p><label>Nama PIC</label><input id="newPic" placeholder="Contoh: Budi Santoso"><button style="width:100%;margin-top:12px" onclick="addPic()">Tambah PIC</button><div id="picMsg"></div><div id="picList"></div></div></div><div id="masterSupplierPage" class="master-page hidden"><div class="card"><h2>Master Supplier Timbangan</h2><p class="muted">Atur target sampling dan toleransi per supplier. Operator hanya memilih supplier; target terisi otomatis.</p><label>Nama Supplier</label><input id="swMasterSupplierName" placeholder="Nama supplier"><label>Target Sampling (lot)</label><select id="swMasterTarget"><option value="2">2 Lot</option><option value="3">3 Lot</option><option value="5" selected>5 Lot</option><option value="10">10 Lot</option></select><label>Batas OK / Toleransi (%)</label><input id="swMasterTolerance" type="number" min="0" max="5" step="0.1" value="0.5"><button style="width:100%;margin-top:12px" onclick="swSaveMasterSupplier()">SIMPAN MASTER SUPPLIER</button><div id="swMasterMsg"></div><div id="swMasterList"></div></div></div><div id="masterPartPage" class="master-page hidden"><div class="card"><h2>Master Part Number Timbangan</h2><p class="muted">Daftarkan part number dan hubungkan ke model. Operator memilih part; model terisi otomatis.</p><label>Part Number</label><input id="swNewPartNo" placeholder="Contoh: 12345-ABC"><label>Model</label><select id="swNewPartModel"><option value="">Pilih model</option></select><button style="width:100%;margin-top:12px" onclick="swSavePartMaster()">SIMPAN MASTER PART</button><div id="swPartMasterMsg"></div><div id="swPartMasterList"></div></div></div>
+<div id="master" class="panel hidden"><div class="card"><div class="topline"><h2 style="margin:0">Pengaturan Master Data</h2><button class="secondary smallbtn" onclick="showTab('delivery')">KEMBALI</button></div><p class="muted">Halaman khusus Admin. Pengaturan PIC dan Model terpisah dari halaman Entry Data.</p><div class="subtabs"><button class="active" data-master="pic" onclick="showMasterPage('pic')">Master PIC</button><button data-master="supplier" onclick="showMasterPage('supplier')">Master Supplier</button><button data-master="model" onclick="showMasterPage('model')">Master Model</button><button data-master="users" onclick="showMasterPage('users')">Pengguna</button><button data-master="whatsapp" onclick="showMasterPage('whatsapp')">WhatsApp</button></div></div><div id="masterPicPage" class="master-page"><div class="card"><h2>Master PIC Delivery</h2><p class="muted">Tambahkan nama PIC satu kali. Operator memilih nama yang tersedia saat Entry Data.</p><label>Nama PIC</label><input id="newPic" placeholder="Contoh: Budi Santoso"><button style="width:100%;margin-top:12px" onclick="addPic()">Tambah PIC</button><div id="picMsg"></div><div id="picList"></div></div></div><div id="masterSupplierPage" class="master-page hidden"><div class="card"><h2>Master Supplier Timbangan</h2><p class="muted">Atur target sampling dan toleransi per supplier. Operator hanya memilih supplier; target terisi otomatis.</p><label>Nama Supplier</label><input id="swMasterSupplierName" placeholder="Nama supplier"><label>Target Sampling (lot)</label><select id="swMasterTarget"><option value="2">2 Lot</option><option value="3">3 Lot</option><option value="5" selected>5 Lot</option><option value="10">10 Lot</option></select><label>Batas OK / Toleransi (%)</label><input id="swMasterTolerance" type="number" min="0" max="5" step="0.1" value="0.5"><button style="width:100%;margin-top:12px" onclick="swSaveMasterSupplier()">SIMPAN MASTER SUPPLIER</button><div id="swMasterMsg"></div><div id="swMasterList"></div></div></div><div id="masterPartPage" class="master-page hidden"><div class="card"><h2>Master Part Number Timbangan</h2><p class="muted">Daftarkan part number dan hubungkan ke model. Operator memilih part; model terisi otomatis.</p><label>Part Number</label><input id="swNewPartNo" placeholder="Contoh: 12345-ABC"><label>Model</label><select id="swNewPartModel"><option value="">Pilih model</option></select><button style="width:100%;margin-top:12px" onclick="swSavePartMaster()">SIMPAN MASTER PART</button><div id="swPartMasterMsg"></div><div id="swPartMasterList"></div></div></div>
 <div id="masterModelPage" class="master-page hidden"><div class="card"><h2>Master Part Model</h2><label>Kode model baru</label><input id="newModel" placeholder="Contoh: AC6XY"><label>Nama model (opsional)</label><input id="newName" placeholder="Nama model"><button style="width:100%;margin-top:12px" onclick="addModel()">Tambah Model</button><div id="mMsg"></div><div id="modelList"></div></div></div><div id="masterUsersPage" class="master-page hidden"><div class="card"><h2>Manajemen Pengguna</h2><p class="muted">Buat akun terlebih dahulu melalui Supabase Authentication → Users. Setelah itu masukkan email pengguna di sini untuk menentukan role.</p><label>Email pengguna</label><input id="roleEmail" type="email" placeholder="operator@perusahaan.com"><label>Role</label><select id="roleValue"><option value="user">USER / OPERATOR</option><option value="admin">ADMIN</option></select><button style="width:100%;margin-top:12px" onclick="setUserRole()">Simpan Role Pengguna</button><div id="roleMsg"></div><div id="roleList"></div></div></div></div><div id="masterWhatsappPage" class="master-page hidden"><div class="card"><h2>Pengaturan WhatsApp Customer</h2><p class="muted">Admin mengatur nama grup dan link undangan satu kali. Anggota menggunakan tombol Push untuk menyiapkan laporan dan memilih grup di WhatsApp.</p><label>Nama grup WhatsApp</label><input id="waGroupName" placeholder="Contoh: Delivery Customer KYB"><label>Link undangan grup WhatsApp (opsional)</label><input id="waGroupLink" type="url" placeholder="https://chat.whatsapp.com/..."><button style="width:100%;margin-top:12px" onclick="saveWhatsAppSettings()">Simpan Pengaturan WhatsApp</button><div id="waSettingsMsg"></div><p class="muted">Catatan: WhatsApp tidak mengizinkan aplikasi web memilih grup tertentu secara otomatis. Saat Push, WhatsApp membuka pilihan berbagi; PIC memilih grup yang sudah ditetapkan. Link grup dapat dibuka melalui tombol di bawah.</p><button class="secondary" style="width:100%" onclick="openConfiguredWhatsAppGroup()">BUKA LINK GRUP</button></div></div>
 
 <div id="emptyPallet" class="panel hidden">
  <div class="card">
   <div class="topline"><div><h2 style="margin:0">STO PALLET KOSONG SUPPLIER</h2><p class="muted">Pemeriksaan fisik supplier • Pagi / Sore</p></div><span class="pill">MODUL BARU</span></div>
-  <div class="row"><div><label>Tanggal STO</label><input id="epDate" type="date"></div><div><label>Periode</label><select id="epShift" onchange="epToggleTimeField()"><option value="PAGI">Pagi</option><option value="SORE">Sore</option></select></div></div>
-  <div class="row" style="margin-top:10px"><div><label>PIC STO (sekali untuk seluruh sesi)</label><select id="epPic"><option value="">Pilih PIC STO</option></select></div><div id="epTimeWrap"><label>Jam STO</label><input id="epTime" type="time"></div></div>
+  <div class="row"><div><label>Tanggal STO</label><input id="epDate" type="date"></div><div><label>Periode</label><select id="epShift"><option value="PAGI">Pagi</option><option value="SORE">Sore</option></select></div></div>
   <button style="width:100%;margin-top:10px" onclick="epStartSession()">BUAT / LANJUTKAN STO</button>
   <div id="epSessionInfo" class="notice">Pilih tanggal dan periode untuk memulai STO.</div><div id="epProgress"></div>
  </div>
  <div class="card"><h2>Input Hasil Pemeriksaan</h2>
-  <div><label>Supplier</label><select id="epSupplier" class="ep-native-select" onchange="epLoadSupplierLines()"><option value="">Pilih supplier</option></select><div id="epSupplierPicker" class="ep-picker"><button type="button" id="epSupplierTrigger" class="ep-picker-trigger" onclick="epToggleSupplierPicker()"><span id="epSupplierTriggerText">Pilih supplier</span><span class="ep-chevron">⌄</span></button><div id="epSupplierMenu" class="ep-picker-menu hidden"></div></div></div>
-  <div class="muted" style="display:flex;gap:14px;flex-wrap:wrap;margin:8px 0 12px"><span style="color:#16834a;font-weight:700">✓ Sudah input</span><span style="color:#a66a00;font-weight:700">◷ Belum input</span></div><div id="epLines"><p class="muted">Pilih supplier untuk menampilkan jenis pallet.</p></div>
+  <div class="row"><div><label>Supplier</label><select id="epSupplier" onchange="epLoadSupplierLines()"><option value="">Pilih supplier</option></select></div><div><label>PIC STO</label><select id="epPic"><option value="">Pilih PIC STO</option></select></div></div>
+  <div id="epLines"><p class="muted">Pilih supplier untuk menampilkan jenis pallet.</p></div>
   <button id="epSaveBtn" style="width:100%;margin-top:12px" onclick="epSaveSupplier()" disabled>SIMPAN HASIL SUPPLIER</button><div id="epSaveResult"></div>
  </div>
-  <div class="card"><h2>Riwayat / Laporan STO</h2><p class="muted">Tombol WhatsApp muncul setelah seluruh supplier selesai diperiksa. Qty 0 tetap dianggap sudah diperiksa.</p><div id="epHistory"></div><button class="secondary" style="width:100%;margin-top:10px" onclick="epLoadHistory()">REFRESH RIWAYAT</button></div>
+ <div class="card"><div class="topline"><h2 style="margin:0">Master Supplier & Standard</h2><span class="pill">ADMIN</span></div><p class="muted">Master khusus STO. Tidak mengubah Master Data modul lain.</p><div id="epMaster">Menu ini hanya untuk Admin.</div></div>
+ <div class="card"><h2>Riwayat / Laporan</h2><div id="epHistory"></div><button class="secondary" style="width:100%;margin-top:10px" onclick="epLoadHistory()">REFRESH RIWAYAT</button></div>
 </div>
 <div id="supplier" class="panel hidden">
  <div class="card"><h2>CEK TIMBANGAN SUPPLIER</h2>
@@ -1090,7 +1072,7 @@ async function showTab(t){
  }
  if(t==='master')await showMasterPage('pic');
  if(t==='supplier'){await swInit();}
- if(t==='emptyPallet'){ $('epDate').value=$('epDate').value||new Date().toLocaleDateString('en-CA'); await epLoadSupplierOptions(); await epLoadPicsForSTO(); epToggleTimeField(); await epLoadHistory(); }
+ if(t==='emptyPallet'){ $('epDate').value=$('epDate').value||new Date().toLocaleDateString('en-CA'); await epLoadPicsForSTO(); await epLoadHistory(); if(appRole==='admin')await epLoadMaster(); }
  if(t==='archive'){
   showArchiveType('home');
   await refresh();await loadArchive();await loadStockArchive();
@@ -1101,7 +1083,7 @@ async function showTab(t){
   }
  }
 }
-async function showMasterPage(t){if(appRole!=='admin')return;document.querySelectorAll('.master-page').forEach(x=>x.classList.add('hidden'));$('master'+t.charAt(0).toUpperCase()+t.slice(1)+'Page').classList.remove('hidden');document.querySelectorAll('[data-master]').forEach(x=>x.classList.toggle('active',x.dataset.master===t));if(t==='pic')await loadPics();if(t==='supplier')await swLoadMasterSuppliers();if(t==='part')await swLoadPartMaster();if(t==='sto')await epLoadMaster();}
+async function showMasterPage(t){if(appRole!=='admin')return;document.querySelectorAll('.master-page').forEach(x=>x.classList.add('hidden'));$('master'+t.charAt(0).toUpperCase()+t.slice(1)+'Page').classList.remove('hidden');document.querySelectorAll('[data-master]').forEach(x=>x.classList.toggle('active',x.dataset.master===t));if(t==='pic')await loadPics();if(t==='supplier')await swLoadMasterSuppliers();if(t==='part')await swLoadPartMaster();}
 async function loadModels(){const {data,error}=await sb.from('part_models').select('*').eq('is_active',true).order('model_code');if(error){alert('Gagal membaca master model: '+error.message);return}models=data||[];['dModel','sModel'].forEach(id=>$(id).innerHTML=models.map(m=>`<option value="${m.id}">${esc(m.model_code)}</option>`).join(''));$('modelList').innerHTML=models.map(m=>`<div class="record"><span>${esc(m.model_code)} — ${esc(m.model_name||'')}</span><span class="pill">Aktif</span></div>`).join('')}
 
 
@@ -2707,75 +2689,46 @@ async function swOpenPhoto(path){const {data,error}=await sb.storage.from('suppl
 async function swFetchCheck(id){const {data,error}=await sb.from('supplier_weight_checks').select('*,supplier_weight_check_lots(*)').eq('id',id).single();if(error)throw error;return data;}
 async function swCanvasReport(c){
  const lots=c.supplier_weight_check_lots||[],bundle=c.bundle_record||null;
- const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
- // A4 landscape proportion (300 dpi-like working resolution for clear WhatsApp/PDF output)
- const W=1800,H=1273;canvas.width=W;canvas.height=H;
- const C={navy:'#07366f',navy2:'#0b4b88',blue:'#dceeff',line:'#6d8eae',ink:'#10243d',muted:'#536477',green:'#16a34a',yellow:'#facc15',orange:'#f59e0b',red:'#e11d48',paper:'#ffffff',soft:'#f5f8fc'};
- const rounded=(x,y,w,h,r,fill,stroke=C.line,lw=2)=>{ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke();}};
- const text=(str,x,y,size=24,color=C.ink,bold=false,align='left')=>{ctx.fillStyle=color;ctx.font=`${bold?'700':'500'} ${size}px Arial, sans-serif`;ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillText(String(str??'-'),x,y);};
- const wrap=(str,x,y,maxW,lineH,size=21,color=C.ink,bold=false,maxLines=3)=>{ctx.font=`${bold?'700':'500'} ${size}px Arial, sans-serif`;ctx.fillStyle=color;ctx.textAlign='left';ctx.textBaseline='middle';let words=String(str??'-').split(/\s+/),line='',n=0;for(const word of words){const test=line?line+' '+word:word;if(ctx.measureText(test).width>maxW&&line){ctx.fillText(line,x,y+n*lineH);line=word;n++;if(n>=maxLines-1)break;}else line=test;}if(line&&n<maxLines)ctx.fillText(line,x,y+n*lineH);};
- const photoObjectUrls=[];
- const loadPhoto=async(path)=>{
-  if(!path)return null;
-  try{
-   // Unduh melalui Supabase SDK, lalu gambar dari Blob lokal agar canvas tidak terkena CORS/tainted canvas.
-   const {data,error}=await sb.storage.from('supplier-weight-evidence').download(path);
-   if(error||!data)throw error||new Error('File foto tidak ditemukan.');
-   const localUrl=URL.createObjectURL(data);photoObjectUrls.push(localUrl);
-   const im=new Image();im.decoding='async';
-   await new Promise((resolve,reject)=>{im.onload=resolve;im.onerror=()=>reject(new Error('Foto bukti gagal dibaca.'));im.src=localUrl;});
-   if(!im.naturalWidth||!im.naturalHeight)throw new Error('Foto bukti kosong atau rusak.');
-   return im;
-  }catch(err){console.warn('Foto laporan dilewati:',path,err?.message||err);return null;}
- };
- const drawPhoto=(im,x,y,w,h,label)=>{rounded(x,y,w,h,10,'#f7f9fc','#6b829a',2);ctx.save();ctx.beginPath();ctx.roundRect(x+5,y+5,w-10,h-10,7);ctx.clip();if(im){const sc=Math.max((w-10)/im.width,(h-10)/im.height),dw=im.width*sc,dh=im.height*sc;ctx.drawImage(im,x+5+(w-10-dw)/2,y+5+(h-10-dh)/2,dw,dh);}else{ctx.fillStyle='#edf1f6';ctx.fillRect(x+5,y+5,w-10,h-10);text('📷',x+w/2,y+h/2-18,42,'#66788b',true,'center');text('BELUM ADA FOTO',x+w/2,y+h/2+27,19,'#66788b',true,'center');}ctx.restore();if(label)text(label,x+w/2,y+h+17,19,C.ink,true,'center');};
- const truckImg=await loadPhoto(bundle?.truck_photo_path),bundleImg=await loadPhoto(bundle?.photo_path),lotImgs=await Promise.all(lots.map(l=>loadPhoto(l.photo_path)));
+ const W=1800, headerH=330, bundleH=500, lotH=560, footerH=260;
+ const H=headerH+bundleH+(Math.max(1,lots.length)*lotH)+footerH;
+ const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');canvas.width=W;canvas.height=H;
+ const C={navy:'#07366f',navy2:'#0b4b88',blue:'#e5f1fc',line:'#9bb3ca',ink:'#10243d',muted:'#536477',green:'#16834a',yellow:'#facc15',orange:'#f59e0b',red:'#d92343',paper:'#ffffff',soft:'#f5f8fc'};
+ const round=(x,y,w,h,r,fill,stroke=C.line,lw=2)=>{ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke();}};
+ const txt=(v,x,y,size=26,color=C.ink,bold=false,align='left')=>{ctx.fillStyle=color;ctx.font=`${bold?'700':'500'} ${size}px Arial,sans-serif`;ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillText(String(v??'-'),x,y);};
+ const photoUrls=[];
+ const loadPhoto=async path=>{if(!path)return null;try{const {data,error}=await sb.storage.from('supplier-weight-evidence').download(path);if(error||!data)throw error||new Error('Foto tidak ditemukan');const u=URL.createObjectURL(data);photoUrls.push(u);const im=new Image();im.decoding='async';await new Promise((res,rej)=>{im.onload=res;im.onerror=rej;im.src=u;});return im.naturalWidth?im:null;}catch(e){console.warn('Foto laporan tidak dapat dimuat:',path,e?.message||e);return null;}};
+ const drawPhoto=(im,x,y,w,h,label)=>{round(x,y,w,h,12,'#f1f5f9','#8ca6bf',2);ctx.save();ctx.beginPath();ctx.roundRect(x+7,y+7,w-14,h-14,8);ctx.clip();if(im){const sc=Math.max((w-14)/im.width,(h-14)/im.height),dw=im.width*sc,dh=im.height*sc;ctx.drawImage(im,x+7+(w-14-dw)/2,y+7+(h-14-dh)/2,dw,dh);}else{ctx.fillStyle='#e8eef5';ctx.fillRect(x+7,y+7,w-14,h-14);txt('FOTO TIDAK TERSEDIA',x+w/2,y+h/2,25,C.muted,true,'center');}ctx.restore();txt(label,x+w/2,y+h+25,22,C.ink,true,'center');};
+ const truck=await loadPhoto(bundle?.truck_photo_path),bundlePhoto=await loadPhoto(bundle?.photo_path),lotPhotos=await Promise.all(lots.map(l=>loadPhoto(l.photo_path)));
  ctx.fillStyle=C.paper;ctx.fillRect(0,0,W,H);
- // Header
- ctx.fillStyle=C.navy;ctx.fillRect(0,0,W,116);text('KYB',38,46,64,'#ef233c',true);text('Our Precision, Your Advantage',42,88,17,'#ffffff',true);
- text('PT KAYABA INDONESIA',W/2,28,30,'#ffffff',true,'center');text('SUPPLIER WEIGHT VERIFICATION',W/2,65,42,'#ffffff',true,'center');text('LOGISTICS & WAREHOUSE',W/2,98,21,'#ffffff',true,'center');
- // Identity panel
- rounded(18,128,1764,116,12,'#eef6ff','#477ca8',2);
- text('SUPPLIER',42,158,22,C.navy,true);text(': '+(c.supplier_name||'-'),180,158,26,C.ink,true);
- text('TANGGAL',930,158,22,C.navy,true);text(': '+(c.check_date?new Date(c.check_date+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'}):'-'),1060,158,25,C.ink,true);
- text('NO. TRUCK',42,207,22,C.navy,true);text(': '+(bundle?.truck_number||bundle?.truck_no||'-'),180,207,25,C.ink,true);
- text('PIC',930,207,22,C.navy,true);text(': '+(c.pic_name||bundle?.pic_name||'-'),1060,207,25,C.ink,true);
- const bqty=bundle?`${bundle.actual_bundle_qty??'-'} / ${bundle.sj_bundle_qty??'-'}`:'- / -',bstatus=bundle?.status||'-';
- text('CEK BUNDEL',42,232,18,C.navy,true);text(': '+bqty+'   '+bstatus,180,232,20,bstatus==='MATCH'?C.green:C.ink,true);
- text('SAMPLING',930,232,18,C.navy,true);text(': '+lots.length+' / '+(c.target_lots??'-')+' LOT   '+(c.status==='COMPLETED'?'SELESAI':'DRAFT'),1060,232,20,C.navy,true);
- // Status counters
- const statuses=['OK','WARNING','MAJOR','NG'],fills=['#c9f7d5','#fff1a8','#ffe0b7','#ffd5df'],inks=['#087a35','#8b6500','#a54b00','#b31336'];
- const counts=statuses.map(st=>lots.filter(l=>String(l.status||'').toUpperCase()===st).length);
- for(let i=0;i<4;i++){let x=18+i*446;rounded(x,258,428,84,12,fills[i],fills[i],1);text(String(counts[i]),x+214,290,39,inks[i],true,'center');text(statuses[i],x+214,322,20,inks[i],true,'center');}
- // Photo evidence panels
- rounded(18,354,1040,240,12,'#fff','#477ca8',2);ctx.fillStyle=C.navy;ctx.fillRect(18,354,1040,42);text('FOTO TRUCK & BUNDEL',538,375,25,'#fff',true,'center');
- drawPhoto(truckImg,35,406,490,155,'FOTO TRUCK');drawPhoto(bundleImg,548,406,490,155,'FOTO BUNDEL DALAM TRUCK');
- rounded(1074,354,708,240,12,'#fff','#477ca8',2);ctx.fillStyle=C.navy;ctx.fillRect(1074,354,708,42);text('FOTO TIMBANGAN ACTUAL',1428,375,25,'#fff',true,'center');
- const firstScale=lotImgs.find(Boolean)||null;drawPhoto(firstScale,1090,406,676,155,'BUKTI TIMBANGAN LOT');
- text('Jumlah Bundel: '+bqty+'   '+bstatus,538,580,20,C.ink,true,'center');
- // Detail table
- ctx.fillStyle=C.navy;ctx.fillRect(18,610,1764,42);text('DETAIL BERAT SETIAP LOT (SAMPLING)',38,631,26,'#fff',true);
- const cols=[{t:'LOT',w:78},{t:'BARCODE ASN',w:145},{t:'PART NUMBER / MODEL',w:220},{t:'BERAT ASN\n(KG)',w:155},{t:'BERAT SUPPLIER\n(KG)',w:165},{t:'BERAT KYB\n(KG)',w:155},{t:'DEVIASI KYB vs\nSUPPLIER',w:155},{t:'STATUS',w:145},{t:'FOTO TIMBANGAN',w:546}];
- let xx=18;const xs=[];for(const col of cols){xs.push(xx);ctx.fillStyle=C.navy2;ctx.fillRect(xx,652,col.w,48);ctx.strokeStyle='#fff';ctx.strokeRect(xx,652,col.w,48);const lines=col.t.split('\n');lines.forEach((ln,i)=>text(ln,xx+col.w/2,670+i*18,16,'#fff',true,'center'));xx+=col.w;}
- const rowY=700,rowH=62,shown=Math.min(3,Math.max(3,lots.length));
- for(let i=0;i<shown;i++){const l=lots[i],y=rowY+i*rowH;ctx.fillStyle=i%2?'#eaf3fc':'#fff';ctx.fillRect(18,y,1764,rowH);let vals=[''+(i+1),l?.asn_barcode||'-',`${l?.part_number||'-'} / ${l?.model_code||'-'}`,l?`${Number(l.asn_lot_weight_kg||0).toFixed(3)}`:'-',l?`${Number(l.supplier_weight_kg||0).toFixed(3)}`:'-',l?`${Number(l.kyb_weight_kg||0).toFixed(3)}`:'-',l&&Number(l.supplier_weight_kg)>0?`${(((Number(l.kyb_weight_kg)-Number(l.supplier_weight_kg))/Number(l.supplier_weight_kg))*100)>=0?'+':''}${(((Number(l.kyb_weight_kg)-Number(l.supplier_weight_kg))/Number(l.supplier_weight_kg))*100).toFixed(3)}%`:'-',l?.status||'-'];
-  for(let j=0;j<8;j++){ctx.strokeStyle='#8ba8c4';ctx.strokeRect(xs[j],y,cols[j].w,rowH);wrap(vals[j],xs[j]+6,y+22,cols[j].w-12,19, j===2?15:17,C.ink,true,2);}
-  const im=lotImgs[i],px=xs[8]+10,py=y+6,pw=cols[8].w-20,ph=rowH-12;ctx.strokeStyle='#8ba8c4';ctx.strokeRect(xs[8],y,cols[8].w,rowH);if(im){const sc=Math.min(pw/im.width,ph/im.height);ctx.drawImage(im,px+(pw-im.width*sc)/2,py+(ph-im.height*sc)/2,im.width*sc,im.height*sc);}else{text('BELUM ADA FOTO',px+pw/2,y+rowH/2,17,'#64748b',true,'center');}
+ ctx.fillStyle=C.navy;ctx.fillRect(0,0,W,125);txt('KYB',42,52,60,'#ff4058',true);txt('PT KAYABA INDONESIA',W/2,30,28,'#fff',true,'center');txt('SUPPLIER WEIGHT VERIFICATION',W/2,72,42,'#fff',true,'center');txt('LOGISTICS & WAREHOUSE',W/2,108,20,'#dbeafe',true,'center');
+ round(28,145,W-56,160,14,'#edf6ff','#7c9fbd',2);
+ txt('SUPPLIER',55,180,22,C.navy,true);txt(': '+(c.supplier_name||'-'),210,180,28,C.ink,true);txt('TANGGAL',930,180,22,C.navy,true);txt(': '+(c.check_date||'-'),1080,180,27,C.ink,true);
+ txt('PIC',55,232,22,C.navy,true);txt(': '+(c.pic_name||'-'),210,232,27,C.ink,true);txt('SAMPLING',930,232,22,C.navy,true);txt(': '+lots.length+' / '+(c.target_lots||'-')+' LOT',1080,232,27,C.ink,true);
+ const st=['OK','WARNING','MAJOR','NG'],col=['#d9f7e4','#fff4c7','#ffe7ce','#ffe0e5'],ink=['#087a35','#8b6500','#a54b00','#b31336'];
+ st.forEach((a,i)=>{const n=lots.filter(l=>String(l.status||'').toUpperCase()===a).length,x=28+i*438;round(x,320,420,88,12,col[i],col[i],0);txt(n,x+210,354,38,ink[i],true,'center');txt(a,x+210,385,21,ink[i],true,'center');});
+ let y=430;round(28,y,W-56,bundleH-24,14,'#fff','#7c9fbd',2);ctx.fillStyle=C.navy;ctx.fillRect(28,y,W-56,48);txt('BUKTI TRUCK & PEMERIKSAAN BUNDEL',W/2,y+24,26,'#fff',true,'center');
+ drawPhoto(truck,55,y+72,800,330,'FOTO TRUCK');drawPhoto(bundlePhoto,945,y+72,800,330,'FOTO BUNDEL');
+ txt(`Jumlah bundel: ${bundle?.actual_bundle_qty??'-'} / ${bundle?.sj_bundle_qty??'-'}  |  Status: ${bundle?.status||'BELUM ADA DATA'}`,W/2,y+465,24,C.ink,true,'center');
+ y+=bundleH;
+ for(let i=0;i<Math.max(1,lots.length);i++){
+  const l=lots[i]||{},im=lotPhotos[i]||null;round(28,y,W-56,lotH-22,14,i%2?'#f7faff':'#fff','#8ca6bf',2);
+  ctx.fillStyle=C.navy;ctx.fillRect(28,y,W-56,58);txt(`DETAIL SAMPLING LOT ${i+1} DARI ${lots.length}`,55,y+29,28,'#fff',true);
+  const status=String(l.status||'-').toUpperCase(),statusColor=status==='OK'?C.green:(status==='NG'?C.red:(status==='MAJOR'?'#b45309':'#946200'));
+  round(1420,y+10,320,38,status==='OK'?'#d9f7e4':'#fff0d8',null,0);txt(status,1580,y+29,22,statusColor,true,'center');
+  const left=65, top=y+100;txt('BARCODE ASN',left,top,21,C.muted,true);txt(l.asn_barcode||'-',left,top+42,34,C.ink,true);
+  txt('PART NUMBER / MODEL',left,top+105,21,C.muted,true);txt(`${l.part_number||'-'} / ${l.model_code||'-'}`,left,top+146,28,C.ink,true);
+  const metrics=[['QTY',`${Number(l.qty||0).toLocaleString('id-ID')} pcs`],['BERAT ASN',`${Number(l.asn_lot_weight_kg||0).toFixed(3)} kg`],['BERAT SUPPLIER',`${Number(l.supplier_weight_kg||0).toFixed(3)} kg`],['BERAT KYB',`${Number(l.kyb_weight_kg||0).toFixed(3)} kg`]];
+  metrics.forEach((m,j)=>{const xx=left+(j%2)*330,yy=top+205+Math.floor(j/2)*78;round(xx,yy,305,62,9,'#eaf2fa',null,0);txt(m[0],xx+14,yy+18,16,C.muted,true);txt(m[1],xx+14,yy+43,24,C.ink,true);});
+  const dev=Number(l.supplier_weight_kg)>0?((Number(l.kyb_weight_kg)-Number(l.supplier_weight_kg))/Number(l.supplier_weight_kg)*100):null;
+  round(left,top+375,635,54,'#fff0d8',null,0);txt('DEVIASI KYB vs SUPPLIER',left+16,top+392,16,C.muted,true);txt(dev===null?'-':`${dev>=0?'+':''}${dev.toFixed(3)}%`,left+615,top+403,26,dev!==null&&Math.abs(dev)>2?C.red:C.ink,true,'right');
+  drawPhoto(im,800,y+82,930,400,`FOTO TIMBANGAN LOT ${i+1} · ${l.asn_barcode||'-'}`);
+  y+=lotH;
  }
- // Summary / conclusion / notes
- const sy=900,sh=208;rounded(18,sy,470,sh,12,'#fff','#477ca8',2);ctx.fillStyle=C.navy;ctx.fillRect(18,sy,470,38);text('RINGKASAN HASIL',253,sy+19,22,'#fff',true,'center');
- text('Total Sampling : '+lots.length+' Lot',36,sy+59,20,C.ink,true);for(let i=0;i<4;i++){rounded(32,sy+78+i*29,440,25,5,fills[i],fills[i],0);text(statuses[i],44,sy+91+i*29,17,C.ink,true);text(`${counts[i]} Lot`,450,sy+91+i*29,17,C.ink,true,'right');}
- rounded(506,sy,570,sh,12,'#fff','#16a34a',2);ctx.fillStyle='#baf4c9';ctx.fillRect(506,sy,570,38);text('KESIMPULAN',791,sy+19,22,'#064e2b',true,'center');
- const conclusion=lots.length===0?'Belum ada data sampling':counts[3]?'NG – PERLU TINDAKAN':counts[2]?'MAJOR – PERLU TINDAKAN':counts[1]?'WARNING – PERLU MONITORING':'OK';wrap(conclusion,530,sy+82,520,34,28,counts[3]||counts[2]?C.red:counts[1]?'#946200':C.green,true,2);wrap(`Pemeriksaan berat ${lots.length}/${c.target_lots??'-'} lot.`,530,sy+145,520,25,20,C.ink,false,2);
- rounded(1094,sy,688,sh,12,'#fff','#477ca8',2);ctx.fillStyle='#d8e8ff';ctx.fillRect(1094,sy,688,38);text('CATATAN',1438,sy+19,22,C.navy,true,'center');wrap('• Deviasi dihitung dari Berat KYB dibanding Berat Supplier.',1115,sy+67,640,26,18,C.ink,false,2);wrap('• Bukti foto berasal dari data yang tersimpan di sistem.',1115,sy+112,640,26,18,C.ink,false,2);wrap(bundle?`• Status cek bundel: ${bundle.status||'-'}.`:'• Data cek bundel belum tersedia.',1115,sy+157,640,26,18,C.ink,false,2);
- // Footer and approvals
- ctx.strokeStyle='#6d8eae';ctx.beginPath();ctx.moveTo(18,1123);ctx.lineTo(1782,1123);ctx.stroke();
- text('Report ID : '+(c.report_id||c.id||'-'),28,1150,17,C.ink,true);text('Tanggal Cetak : '+new Date().toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}),28,1177,17,C.ink,false);text('Sistem : Part Weight Management (Supabase)',28,1204,17,C.ink,false);
- rounded(1050,1135,340,112,10,'#fff','#334155',2);text('Diperiksa oleh (PIC)',1220,1155,18,C.ink,true,'center');text(c.pic_name||'-',1220,1190,23,C.ink,true,'center');text('(Operator Receiving)',1220,1225,16,C.muted,false,'center');
- rounded(1410,1135,372,112,10,'#fff','#334155',2);text('Disetujui oleh',1596,1155,18,C.ink,true,'center');text('-',1596,1190,23,C.ink,true,'center');text('(Supervisor Warehouse)',1596,1225,16,C.muted,false,'center');
- // Lepaskan URL foto lokal setelah seluruh foto selesai digambar ke canvas.
- photoObjectUrls.forEach(u=>{try{URL.revokeObjectURL(u)}catch(_){}});
- return canvas;
+ y+=8;round(28,y,W-56,footerH-24,14,'#edf6ff','#7c9fbd',2);txt('KESIMPULAN PEMERIKSAAN',55,y+42,24,C.navy,true);
+ const ng=lots.some(l=>l.status==='NG'),major=lots.some(l=>l.status==='MAJOR'),warning=lots.some(l=>l.status==='WARNING');const conclusion=ng?'NG – PERLU TINDAKAN':major?'MAJOR – PERLU TINDAKAN':warning?'WARNING – PERLU MONITORING':'OK';txt(conclusion,55,y+100,34,ng||major?C.red:warning?'#946200':C.green,true);
+ txt(`Total sampling: ${lots.length} lot  |  OK ${lots.filter(l=>l.status==='OK').length}  |  Warning ${lots.filter(l=>l.status==='WARNING').length}  |  Major ${lots.filter(l=>l.status==='MAJOR').length}  |  NG ${lots.filter(l=>l.status==='NG').length}`,55,y+160,22,C.ink,true);
+ txt('Dicetak: '+new Date().toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB',W-55,y+210,18,C.muted,false,'right');
+ photoUrls.forEach(u=>{try{URL.revokeObjectURL(u)}catch(_){}});return canvas;
 }
 async function swMakePng(c,share=false){
  const canvas=await swCanvasReport(c);
@@ -2799,23 +2752,19 @@ async function swExportPdf(c){
  setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 async function swBuildPdfBlob(canvas){
- const jpegData=canvas.toDataURL('image/jpeg',0.94).split(',')[1],bin=atob(jpegData),img=new Uint8Array(bin.length);
- for(let i=0;i<bin.length;i++)img[i]=bin.charCodeAt(i);
- const W=595.28,H=W*canvas.height/canvas.width,enc=new TextEncoder(),parts=[],offsets=[0];let length=0;
- const add=v=>{const a=typeof v==='string'?enc.encode(v):v;parts.push(a);length+=a.length;};
- add('%PDF-1.4\n%âãÏÓ\n');
+ const pageW=1800,pageH=1273,pages=[];
+ for(let sy=0;sy<canvas.height;sy+=pageH){const h=Math.min(pageH,canvas.height-sy),page=document.createElement('canvas');page.width=pageW;page.height=pageH;const cx=page.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,pageW,pageH);cx.drawImage(canvas,0,sy,pageW,h,0,0,pageW,h);pages.push(page);}
+ const enc=new TextEncoder(),parts=[],offsets=[0];let length=0;const add=v=>{const a=typeof v==='string'?enc.encode(v):v;parts.push(a);length+=a.length;};
  const obj=(n,body)=>{offsets[n]=length;add(`${n} 0 obj\n${body}\nendobj\n`);};
- obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
- obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
- obj(3,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W.toFixed(2)} ${H.toFixed(2)}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
- offsets[4]=length;add(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>\nstream\n`);add(img);add('\nendstream\nendobj\n');
- const content=`q\n${W.toFixed(2)} 0 0 ${H.toFixed(2)} 0 0 cm\n/Im0 Do\nQ\n`,cb=enc.encode(content);
- offsets[5]=length;add(`5 0 obj\n<< /Length ${cb.length} >>\nstream\n`);add(cb);add('endstream\nendobj\n');
- const xref=length;add(`xref\n0 6\n0000000000 65535 f \n`);for(let i=1;i<=5;i++)add(`${String(offsets[i]).padStart(10,'0')} 00000 n \n`);
- add(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
- return new Blob(parts,{type:'application/pdf'});
+ add('%PDF-1.4\n%âãÏÓ\n');
+ const pageIds=pages.map((_,i)=>3+i*3),kids=pageIds.map(id=>`${id} 0 R`).join(' ');obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,`<< /Type /Pages /Kids [${kids}] /Count ${pages.length} >>`);
+ for(let i=0;i<pages.length;i++){const page=pages[i],jpeg=page.toDataURL('image/jpeg',0.94).split(',')[1],bin=atob(jpeg),img=new Uint8Array(bin.length);for(let j=0;j<bin.length;j++)img[j]=bin.charCodeAt(j);const pid=pageIds[i],iid=pid+1,cid=pid+2,W=595.28,H=W*pageH/pageW;
+  obj(pid,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W.toFixed(2)} ${H.toFixed(2)}] /Resources << /XObject << /Im${i} ${iid} 0 R >> >> /Contents ${cid} 0 R >>`);
+  offsets[iid]=length;add(`${iid} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${pageW} /Height ${pageH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>\nstream\n`);add(img);add('\nendstream\nendobj\n');
+  const stream=enc.encode(`q\n${W.toFixed(2)} 0 0 ${H.toFixed(2)} 0 0 cm\n/Im${i} Do\nQ\n`);offsets[cid]=length;add(`${cid} 0 obj\n<< /Length ${stream.length} >>\nstream\n`);add(stream);add('endstream\nendobj\n');
+ }
+ const size=offsets.length,xref=length;add(`xref\n0 ${size}\n0000000000 65535 f \n`);for(let i=1;i<size;i++)add(`${String(offsets[i]).padStart(10,'0')} 00000 n \n`);add(`trailer\n<< /Size ${size} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);return new Blob(parts,{type:'application/pdf'});
 }
-
 // File laporan disiapkan lebih dahulu. Share dipanggil langsung dari klik kedua
 // agar Android/Chrome masih mengenali user gesture.
 window.swPreparedReportFile = null;
@@ -2893,83 +2842,6 @@ async function swReportAction(id,action){
 
 async function swShare(id){return swReportAction(id,'png');}
 
-
-
-async function epReportAction(sessionId,action){
- try{
-  const sr=await sb.from('ep_sto_sessions').select('*').eq('id',sessionId).single();if(sr.error)throw sr.error;
-  const session=sr.data;
-  if(session.status!=='COMPLETED')throw Error('Laporan hanya bisa dikirim setelah seluruh supplier selesai diperiksa.');
-  const [sup,lines]=await Promise.all([
-   sb.from('ep_sto_session_suppliers').select('*').eq('session_id',sessionId).order('supplier_name'),
-   sb.from('ep_sto_session_lines').select('*').eq('session_id',sessionId).order('supplier_name').order('pallet_type_name')
-  ]);
-  if(sup.error||lines.error)throw sup.error||lines.error;
-  const done=sup.data.filter(x=>{const z=lines.data.filter(y=>y.supplier_id===x.supplier_id);return z.length>0&&z.every(y=>y.qty_actual!==null)}).length;
-  if(!sup.data.length||done!==sup.data.length)throw Error(`Data belum lengkap: ${done}/${sup.data.length} supplier sudah diperiksa.`);
-  const pages=epBuildReportPages(session,sup.data,lines.data);
-  const pdfBlob=await swBuildMultiPagePdfBlob(pages);
-  const file=new File([pdfBlob],`Laporan-STO-Pallet-Kosong-${session.sto_date}-${session.shift}.pdf`,{type:'application/pdf'});
-  if(action==='wa')swShowPreparedShare(file,'Laporan STO Pallet Kosong (PDF multi-halaman)');
-  else {const url=URL.createObjectURL(pdfBlob),a=document.createElement('a');a.href=url;a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
- }catch(e){showMessagePopup('Laporan STO belum dapat dibuat: '+(e.message||e),true)}
-}
-function epBuildReportPages(session,suppliers,lines){
- const perPage=6,groups=suppliers.map(x=>({supplier:x,items:lines.filter(y=>y.supplier_id===x.supplier_id)}));
- const chunks=[];for(let i=0;i<groups.length;i+=perPage)chunks.push(groups.slice(i,i+perPage));
- const grand=lines.reduce((a,x)=>{a.std+=Number(x.standard_qty)||0;a.act+=Number(x.qty_actual)||0;return a;},{std:0,act:0});
- return chunks.map((chunk,pageIndex)=>{
-  const scale=2,W=1100,H=1500,pad=58,canvas=document.createElement('canvas');canvas.width=W*scale;canvas.height=H*scale;
-  const c=canvas.getContext('2d');c.scale(scale,scale);c.fillStyle='#f3f7fb';c.fillRect(0,0,W,H);
-  c.fillStyle='#10243d';c.fillRect(0,0,W,230);c.fillStyle='#fff';c.font='bold 32px Arial';c.fillText('LAPORAN STO PALLET KOSONG SUPPLIER',pad,62);
-  c.font='20px Arial';c.fillText('MANAGEMENT INGOT CKD • LOGISTICS & WAREHOUSE',pad,105);
-  c.font='bold 19px Arial';c.fillText(`Tanggal: ${session.sto_date}     Periode: ${session.shift}     Jam mulai: ${session.sto_time||'-'}`,pad,155);
-  c.fillText(`PIC STO: ${session.pic_name||'-'}     Supplier diperiksa: ${suppliers.length}/${suppliers.length}`,pad,192);
-  c.fillStyle='#dbeafe';c.fillRect(W-260,22,200,42);c.fillStyle='#164e83';c.font='bold 18px Arial';c.textAlign='center';c.fillText(`HALAMAN ${pageIndex+1} / ${chunks.length}`,W-160,50);c.textAlign='left';
-  let y=270,localStd=0,localAct=0;
-  chunk.forEach(g=>{
-   c.fillStyle='#dceaf6';c.fillRect(pad,y,W-pad*2,48);c.fillStyle='#123';c.font='bold 21px Arial';c.fillText(g.supplier.supplier_name||g.supplier.name||'Supplier',pad+14,y+31);y+=48;
-   g.items.forEach(x=>{
-    const std=Number(x.standard_qty)||0,act=Number(x.qty_actual)||0,diff=act-std;localStd+=std;localAct+=act;
-    c.fillStyle='#fff';c.fillRect(pad,y,W-pad*2,48);c.strokeStyle='#d7e0e8';c.strokeRect(pad,y,W-pad*2,48);
-    c.fillStyle='#334155';c.font='17px Arial';c.fillText(x.pallet_type_name||'-',pad+14,y+30);
-    c.textAlign='right';c.fillText(`STD ${std} pcs`,W-430,y+30);c.fillText(`AKTUAL ${act} pcs`,W-235,y+30);
-    c.fillStyle=diff>0?'#b42318':diff<0?'#b45309':'#15803d';c.font='bold 17px Arial';c.fillText(diff>0?`OVER +${diff}`:diff<0?`KURANG ${diff}`:'SESUAI',W-pad-12,y+30);c.textAlign='left';y+=48;
-   });
-   y+=12;
-  });
-  c.fillStyle='#10243d';c.fillRect(pad,1290,W-pad*2,105);c.fillStyle='#fff';c.font='bold 20px Arial';c.fillText(`REKAP HALAMAN ${pageIndex+1}`,pad+16,1325);
-  c.font='18px Arial';c.fillText(`Standard: ${localStd} pcs     Aktual: ${localAct} pcs     Selisih: ${localAct-localStd} pcs`,pad+16,1363);
-  c.fillStyle='#475569';c.font='bold 17px Arial';c.fillText(`TOTAL SELURUH STO: Standard ${grand.std} pcs • Aktual ${grand.act} pcs • Selisih ${grand.act-grand.std} pcs`,pad,1440);
-  c.font='15px Arial';c.fillText('Status COMPLETED • Qty aktual 0 tetap dihitung sebagai sudah diperiksa.',pad,1470);
-  return canvas;
- });
-}
-async function swBuildMultiPagePdfBlob(canvases){
- const enc=new TextEncoder(),parts=[],offsets=[0];let length=0;
- const add=v=>{const a=typeof v==='string'?enc.encode(v):v;parts.push(a);length+=a.length;};
- const obj=(n,body)=>{offsets[n]=length;add(`${n} 0 obj\n${body}\nendobj\n`);};
- const pageCount=canvases.length,firstPageObj=3,objsPerPage=3, maxObj=2+pageCount*objsPerPage;
- add('%PDF-1.4\n%âãÏÓ\n');
- obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
- const kids=Array.from({length:pageCount},(_,i)=>`${firstPageObj+i*objsPerPage} 0 R`).join(' ');
- obj(2,`<< /Type /Pages /Kids [${kids}] /Count ${pageCount} >>`);
- canvases.forEach((canvas,i)=>{
-  const pageObj=firstPageObj+i*objsPerPage,imgObj=pageObj+1,contentObj=pageObj+2;
-  const jpeg=canvas.toDataURL('image/jpeg',0.93).split(',')[1],bin=atob(jpeg),img=new Uint8Array(bin.length);
-  for(let j=0;j<bin.length;j++)img[j]=bin.charCodeAt(j);
-  const pw=595.28,ph=841.89;
-  obj(pageObj,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 ${imgObj} 0 R >> >> /Contents ${contentObj} 0 R >>`);
-  offsets[imgObj]=length;add(`${imgObj} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>\nstream\n`);add(img);add('\nendstream\nendobj\n');
-  const content=enc.encode(`q\n${pw} 0 0 ${ph} 0 0 cm\n/Im0 Do\nQ\n`);
-  offsets[contentObj]=length;add(`${contentObj} 0 obj\n<< /Length ${content.length} >>\nstream\n`);add(content);add('endstream\nendobj\n');
- });
- const xref=length;add(`xref\n0 ${maxObj+1}\n0000000000 65535 f \n`);
- for(let i=1;i<=maxObj;i++)add(`${String(offsets[i]).padStart(10,'0')} 00000 n \n`);
- add(`trailer\n<< /Size ${maxObj+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
- return new Blob(parts,{type:'application/pdf'});
-}
-
 // ===== STO PALLET KOSONG SUPPLIER: modul terpisah =====
 let epSession=null, epSupplierLines=[];
 async function epLoadPicsForSTO(){
@@ -2984,103 +2856,30 @@ async function epLoadPicsForSTO(){
   if(!rows.length)sel.innerHTML='<option value="">Belum ada PIC aktif — cek Master PIC</option>';
  }catch(e){sel.innerHTML='<option value="">Gagal memuat PIC</option>';showMessagePopup('Gagal memuat Master PIC: '+(e.message||e),true)}
 }
-
-function epToggleTimeField(){
- const wrap=$('epTimeWrap'),time=$('epTime');
- if(wrap)wrap.style.display='block';
- if(time&&!time.value){
-  const d=new Date();time.value=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
- }
-}
 async function epStartSession(){
- const date=$('epDate').value,shift=$('epShift').value,pic=$('epPic').value,sto_time=$('epTime').value;
- const missing=[];
- if(!date)missing.push('Tanggal STO belum dipilih.');
- if(!shift)missing.push('Periode Pagi/Sore belum dipilih.');
- if(!pic)missing.push('PIC STO belum dipilih.');
- if(!sto_time)missing.push('Jam STO belum diisi.');
- if(missing.length){
-  epShowStartError(missing);
-  if(!date)$('epDate').focus();else if(!shift)$('epShift').focus();else if(!pic)$('epPic').focus();else $('epTime').focus();
-  return;
- }
  try{
+  const date=$('epDate').value, shift=$('epShift').value;
+  if(!date)throw Error('Tanggal STO wajib dipilih.');
   let q=await sb.from('ep_sto_sessions').select('*').eq('sto_date',date).eq('shift',shift).maybeSingle();
   if(q.error)throw q.error;
-  let isNew=false;
-  if(q.data){
-   epSession=q.data;
-   if(epSession.pic_name&&epSession.pic_name!==pic)throw Error('Sesi ini sudah dibuat oleh PIC '+epSession.pic_name+'. Untuk melanjutkan, pilih PIC yang sama.');
-   if(epSession.sto_time&&epSession.sto_time!==sto_time)throw Error('Jam sesi tersimpan '+epSession.sto_time+'. Gunakan jam yang sama untuk melanjutkan.');
-   if(!epSession.pic_name||!epSession.sto_time){
-    const upd=await sb.from('ep_sto_sessions').update({pic_name:pic,sto_time}).eq('id',epSession.id).select().single();
-    if(upd.error)throw upd.error;epSession=upd.data;
-   }
-  }else{
+  if(q.data){epSession=q.data;$('epSessionInfo').textContent='STO dilanjutkan • '+date+' • '+shift+' • '+epSession.status;}
+  else{
+   const ins=await sb.from('ep_sto_sessions').insert({sto_date:date,shift,status:'IN_PROGRESS',created_by:user.id}).select().single();
+   if(ins.error)throw ins.error;epSession=ins.data;
    const active=await sb.from('ep_sto_suppliers').select('id,name').eq('is_active',true).order('name');
-   if(active.error)throw active.error;
-   if(!active.data.length)throw Error('Belum ada supplier aktif pada Master STO. Tambahkan dan aktifkan supplier terlebih dahulu.');
-   const st=await sb.from('ep_sto_standards').select('supplier_id,pallet_type_id,standard_qty,ep_sto_suppliers(name),ep_sto_pallet_types(name)').eq('is_active',true);
-   if(st.error)throw st.error;
-   const lines=st.data.filter(x=>active.data.some(a=>a.id===x.supplier_id)).map(x=>({supplier_id:x.supplier_id,supplier_name:x.ep_sto_suppliers.name,pallet_type_id:x.pallet_type_id,pallet_type_name:x.ep_sto_pallet_types.name,standard_qty:x.standard_qty}));
-   const noStd=active.data.filter(a=>!lines.some(l=>l.supplier_id===a.id)).map(a=>a.name);
-   if(noStd.length)throw Error('Standard pallet belum didaftarkan untuk supplier berikut:\n• '+noStd.join('\n• ')+'\nLengkapi Master STO terlebih dahulu agar sesi tidak dibuat setengah jalan.');
-   const ins=await sb.from('ep_sto_sessions').insert({sto_date:date,shift,status:'IN_PROGRESS',created_by:user.id,pic_name:pic,sto_time}).select().single();
-   if(ins.error)throw ins.error;epSession=ins.data;isNew=true;
+   if(active.error)throw active.error;if(!active.data.length)throw Error('Belum ada supplier aktif pada Master STO.');
    const snap=await sb.from('ep_sto_session_suppliers').insert(active.data.map(x=>({session_id:epSession.id,supplier_id:x.id,supplier_name:x.name})));
    if(snap.error)throw snap.error;
-   const li=await sb.from('ep_sto_session_lines').insert(lines.map(x=>({...x,session_id:epSession.id})));
-   if(li.error)throw li.error;
+   const st=await sb.from('ep_sto_standards').select('supplier_id,pallet_type_id,standard_qty,ep_sto_suppliers(name),ep_sto_pallet_types(name)').eq('is_active',true);
+   if(st.error)throw st.error;
+   const lines=st.data.filter(x=>active.data.some(a=>a.id===x.supplier_id)).map(x=>({session_id:epSession.id,supplier_id:x.supplier_id,supplier_name:x.ep_sto_suppliers.name,pallet_type_id:x.pallet_type_id,pallet_type_name:x.ep_sto_pallet_types.name,standard_qty:x.standard_qty}));
+   if(!lines.length)throw Error('Standard pallet belum dibuat.');
+   const li=await sb.from('ep_sto_session_lines').insert(lines);if(li.error)throw li.error;
+   $('epSessionInfo').textContent='STO baru dibuat • '+date+' • '+shift;
   }
-  $('epSessionInfo').textContent=(isNew?'STO baru berhasil dibuat':'STO berhasil dibuka untuk dilanjutkan')+' • '+date+' • '+shift+' • '+sto_time+' • PIC '+pic+' • '+epSession.status;
-  await epRefreshProgress();await epLoadHistory();
-  epShowStartSuccess(isNew);
- }catch(e){showMessagePopup('Gagal membuat/melanjutkan STO:\n'+(e.message||String(e)),true)}
+  await epRefreshProgress();await epLoadHistory();if(appRole==='admin')await epLoadMaster();
+ }catch(e){showMessagePopup('Gagal membuat/melanjutkan STO: '+(e.message||e),true)}
 }
-function epShowStartError(items){
- const old=document.getElementById('epStartErrorPopup');if(old)old.remove();
- const popup=document.createElement('div');popup.id='epStartErrorPopup';
- popup.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(12,27,48,.72);display:grid;place-items:center;padding:16px;box-sizing:border-box';
- popup.innerHTML=`<div role="alertdialog" aria-modal="true" style="width:100%;max-width:420px;background:#fff;border-radius:22px;overflow:hidden;box-shadow:0 18px 55px #07182d55;text-align:center">
-  <div style="background:#fdeaea;padding:22px 18px 16px"><div style="margin:0 auto 10px;width:64px;height:64px;border-radius:50%;background:#c62828;color:#fff;font-size:42px;line-height:64px;font-weight:800">!</div><div style="font-size:22px;font-weight:850;color:#a51f1f">DATA BELUM LENGKAP</div><div style="font-size:13px;color:#9b3333;margin-top:5px">STO belum dapat dibuat</div></div>
-  <div style="padding:20px;text-align:left"><div style="font-size:14px;font-weight:750;color:#26384b;margin-bottom:12px">Mohon lengkapi data berikut:</div><div style="display:grid;gap:9px">${items.map(x=>`<div style="display:flex;align-items:flex-start;gap:9px;padding:10px 11px;background:#fff5f5;border:1px solid #f4d1d1;border-radius:11px;color:#9f2929;font-size:14px"><span style="font-weight:900">✕</span><span>${esc(x)}</span></div>`).join('')}</div>
-  <button type="button" style="width:100%;margin-top:18px;background:#1769aa;color:#fff;border:0;border-radius:13px;padding:15px;font-size:16px;font-weight:800" onclick="document.getElementById('epStartErrorPopup')?.remove()">OK, PERBAIKI DATA</button></div></div>`;
- document.body.appendChild(popup);
-}
-
-function epShowStartSuccess(isNew){
- const old=document.getElementById('epStartSuccessPopup');if(old)old.remove();
- const popup=document.createElement('div');popup.id='epStartSuccessPopup';
- popup.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(12,27,48,.68);display:grid;place-items:center;padding:16px;box-sizing:border-box';
- popup.innerHTML=`<div style="width:100%;max-width:420px;background:#fff;border-radius:22px;overflow:hidden;box-shadow:0 18px 55px #07182d55;text-align:center">
-  <div style="background:#e8f7ee;padding:24px 18px 14px"><div style="margin:auto auto 10px;width:66px;height:66px;border-radius:50%;background:#16a05a;color:white;font-size:42px;line-height:66px;font-weight:800">✓</div><div style="font-size:23px;font-weight:800;color:#12643b">${isNew?'STO BERHASIL DIBUAT':'STO SIAP DILANJUTKAN'}</div></div>
-  <div style="padding:20px"><div style="font-size:16px;color:#334155;line-height:1.6">${isNew?'Sesi STO berhasil disimpan.':'Sesi STO ditemukan dan berhasil dibuka.'}<br><b>${esc(epSession.sto_date)} • ${esc(epSession.shift)} • ${esc(epSession.pic_name||'-')}</b><br>Jam STO: <b>${esc(epSession.sto_time||'-')}</b></div>
-  <button type="button" style="width:100%;margin-top:20px;background:#1672b5;color:white;border:0;border-radius:13px;padding:15px;font-size:17px;font-weight:800" onclick="epContinueAfterStart()">OK, LANJUTKAN INPUT</button></div></div>`;
- document.body.appendChild(popup);
-}
-function epContinueAfterStart(){
- const popup=document.getElementById('epStartSuccessPopup');if(popup)popup.remove();
- const card=$('epSupplier');if(card){card.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>{$('epSupplierTrigger')?.focus();},350);}
-}
-
-function epRenderSupplierPicker(){
- const sel=$('epSupplier'),menu=$('epSupplierMenu'),trigger=$('epSupplierTrigger'),label=$('epSupplierTriggerText');
- if(!sel||!menu||!trigger||!label)return;
- const opts=[...sel.options].filter(o=>o.value);
- const current=sel.selectedOptions?.[0];
- label.textContent=current?current.textContent.replace(/^✓\s*/, '').replace(/^◷\s*/, '').replace(/\s+—\s+(SUDAH INPUT|BELUM INPUT)$/,''):'Pilih supplier';
- trigger.classList.toggle('ep-picked-done',!!current&&current.textContent.includes('SUDAH INPUT'));
- trigger.classList.toggle('ep-picked-pending',!!current&&current.textContent.includes('BELUM INPUT'));
- menu.innerHTML=opts.length?opts.map(o=>{
-  const done=o.textContent.includes('SUDAH INPUT');
-  const name=o.textContent.replace(/^✓\s*/, '').replace(/^◷\s*/, '').replace(/\s+—\s+(SUDAH INPUT|BELUM INPUT)$/,'');
-  return `<button type="button" class="ep-picker-option ${o.selected?'selected':''}" onclick="epChooseSupplier('${o.value}')"><span class="ep-picker-name">${done?'✓':'◷'} ${esc(name)}</span><span class="ep-status-chip ${done?'done':'pending'}">${done?'SUDAH INPUT':'BELUM INPUT'}</span></button>`;
- }).join(''):'<div class="ep-picker-empty">Belum ada supplier aktif pada sesi ini.</div>';
-}
-function epToggleSupplierPicker(){const m=$('epSupplierMenu');if(!m)return;m.classList.toggle('hidden');}
-async function epChooseSupplier(id){const sel=$('epSupplier');sel.value=id;$('epSupplierMenu').classList.add('hidden');epRenderSupplierPicker();await epLoadSupplierLines();}
-document.addEventListener('click',e=>{const p=$('epSupplierPicker');if(p&&!p.contains(e.target))$('epSupplierMenu')?.classList.add('hidden')});
-
 async function epRefreshProgress(){
  if(!epSession)return;
  const [a,b]=await Promise.all([sb.from('ep_sto_session_suppliers').select('id,supplier_id,supplier_name').eq('session_id',epSession.id).order('supplier_name'),sb.from('ep_sto_session_lines').select('id,supplier_id,qty_actual').eq('session_id',epSession.id)]);
@@ -3088,239 +2887,45 @@ async function epRefreshProgress(){
  const done=a.data.filter(s=>{const ls=b.data.filter(x=>x.supplier_id===s.supplier_id);return ls.length>0&&ls.every(x=>x.qty_actual!==null)}).length;
  const total=a.data.length,remain=total-done;
  $('epProgress').innerHTML=`<div class="metric"><span class="muted">PROGRESS SUPPLIER</span><b>${done}/${total}</b><div class="muted">${remain} belum diperiksa • Qty 0 tetap Checked</div><div style="height:9px;background:#e7edf3;border-radius:9px;margin-top:9px;overflow:hidden"><div style="height:9px;width:${total?done/total*100:0}%;background:#16834a"></div></div></div><div class="record"><span>Checked</span><b class="ok">${done}</b></div><div class="record"><span>Outstanding</span><b class="bad">${remain}</b></div>`;
- const supplierSelect=$('epSupplier');
- const selectedSupplier=supplierSelect.value;
- const statusBySupplier=new Map(a.data.map(s=>{
-  const ls=b.data.filter(x=>x.supplier_id===s.supplier_id);
-  const checked=ls.length>0&&ls.every(x=>x.qty_actual!==null&&x.qty_actual!==undefined);
-  return [s.supplier_id,checked];
- }));
- supplierSelect.innerHTML='<option value="">Pilih supplier</option>'+a.data.map((x,i)=>{
-  const checked=statusBySupplier.get(x.supplier_id);
-  const mark=checked?'✓':'◷';
-  const label=checked?'SUDAH INPUT':'BELUM INPUT';
-  return `<option value="${x.supplier_id}" style="color:${checked?'#16834a':'#a66a00'};font-weight:700">${mark} ${esc(x.supplier_name)} — ${label}</option>`;
- }).join('');
- if(selectedSupplier&&a.data.some(x=>x.supplier_id===selectedSupplier))supplierSelect.value=selectedSupplier;
- supplierSelect.style.borderColor=selectedSupplier?(statusBySupplier.get(selectedSupplier)?'#16a34a':'#d69e2e'):'';
- supplierSelect.style.borderWidth=selectedSupplier?'2px':'';
- supplierSelect.title=`${done} dari ${total} supplier sudah diperiksa`;
- epRenderSupplierPicker();
+ $('epSupplier').innerHTML='<option value="">Pilih supplier</option>'+a.data.map(x=>`<option value="${x.supplier_id}">${esc(x.supplier_name)}</option>`).join('');
  if(total>0&&done===total&&epSession.status!=='COMPLETED'){const u=await sb.from('ep_sto_sessions').update({status:'COMPLETED',completed_at:new Date().toISOString()}).eq('id',epSession.id);if(!u.error)epSession.status='COMPLETED';}
  $('epSaveBtn').disabled=epSession.status==='COMPLETED';
 }
-
-async function epLoadSupplierOptions(){
- try{
-  const r=await sb.from('ep_sto_suppliers').select('id,name').eq('is_active',true).order('name');
-  if(r.error)throw r.error;
-  const sel=$('epSupplier'),current=sel.value;
-  sel.innerHTML='<option value="">Pilih supplier</option>'+r.data.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
-  epRenderSupplierPicker();
-  if(current&&r.data.some(x=>x.id===current))sel.value=current;
- }catch(e){
-  $('epSupplier').innerHTML='<option value="">Gagal memuat supplier</option>';
-  $('epLines').innerHTML='<div class="notice err">Gagal memuat Master Supplier: '+esc(e.message||e)+'</div>';
- }
-}
 async function epLoadSupplierLines(){
  try{
-  const sid=$('epSupplier').value;
-  const selectedText=$('epSupplier').selectedOptions?.[0]?.textContent||'';
-  $('epSupplier').style.borderColor=selectedText.includes('SUDAH INPUT')?'#16a34a':(selectedText.includes('BELUM INPUT')?'#d69e2e':'');
-  $('epSupplier').style.borderWidth=sid?'2px':'';
-  $('epSaveBtn').disabled=!sid||!epSession||epSession.status==='COMPLETED';
-  epRenderSupplierPicker();
-  epSupplierLines=[];
-  if(!sid){$('epLines').innerHTML='<div class="notice">Pilih supplier untuk melihat jenis pallet yang sudah ditetapkan.</div>';return;}
-  let rows=[],isPreview=!epSession;
-  if(epSession){
-   const r=await sb.from('ep_sto_session_lines').select('*').eq('session_id',epSession.id).eq('supplier_id',sid).order('pallet_type_name');
-   if(r.error)throw r.error;
-   rows=r.data;
-   if(!rows.length){
-    const m=await sb.from('ep_sto_standards').select('supplier_id,pallet_type_id,standard_qty,ep_sto_suppliers(name),ep_sto_pallet_types(name)').eq('supplier_id',sid).eq('is_active',true);
-    if(m.error)throw m.error;
-    if(m.data.length){
-     const inserts=m.data.map(x=>({session_id:epSession.id,supplier_id:sid,supplier_name:x.ep_sto_suppliers?.name||'',pallet_type_id:x.pallet_type_id,pallet_type_name:x.ep_sto_pallet_types?.name||'',standard_qty:x.standard_qty}));
-     const ins=await sb.from('ep_sto_session_lines').upsert(inserts,{onConflict:'session_id,supplier_id,pallet_type_id'});
-     if(ins.error)throw ins.error;
-     const again=await sb.from('ep_sto_session_lines').select('*').eq('session_id',epSession.id).eq('supplier_id',sid).order('pallet_type_name');
-     if(again.error)throw again.error;rows=again.data;
-    }
-   }
-  }else{
-   const r=await sb.from('ep_sto_standards').select('supplier_id,pallet_type_id,standard_qty,ep_sto_pallet_types(name)').eq('supplier_id',sid).eq('is_active',true).order('created_at');
-   if(r.error)throw r.error;
-   rows=r.data.map(x=>({id:null,pallet_type_name:x.ep_sto_pallet_types?.name||'Jenis pallet',standard_qty:x.standard_qty,qty_actual:null}));
-  }
-  if(!rows.length){$('epLines').innerHTML='<div class="notice err">Belum ada jenis pallet yang ditetapkan untuk supplier ini. Admin: buka Master Supplier & Standard, lalu tambahkan mapping Supplier + Jenis Pallet + Standard.</div>';return;}
-  if(!isPreview)epSupplierLines=rows;
-  $('epLines').innerHTML=(isPreview?'<div class="notice">Pallet yang sudah ditetapkan untuk supplier ini. Buat / lanjutkan STO untuk mengisi qty aktual.</div>':'')+
-   rows.map((x,i)=>`<div class="modelbox"><h3>${esc(x.pallet_type_name)}</h3><div class="row"><div><span class="muted">Standard KYB</span><div class="total">${x.standard_qty}</div></div><div><label>Aktual (pcs)</label><input type="number" min="0" step="1" id="epQty${i}" value="${x.qty_actual===null?'':x.qty_actual}" placeholder="Boleh 0" ${isPreview?'disabled':''}></div></div><div class="muted">${isPreview?'Mapping aktif':(x.qty_actual===null?'Belum diperiksa':'Sudah diperiksa • '+x.qty_actual+' pcs')}</div></div>`).join('');
- }catch(e){$('epLines').innerHTML='<div class="notice err">'+esc(e.message||String(e))+'</div>';showMessagePopup(e.message||String(e),true)}
+  const sid=$('epSupplier').value;$('epSaveBtn').disabled=!sid||epSession?.status==='COMPLETED';if(!sid||!epSession)return;
+  const r=await sb.from('ep_sto_session_lines').select('*').eq('session_id',epSession.id).eq('supplier_id',sid).order('pallet_type_name');
+  if(r.error)throw r.error;epSupplierLines=r.data;
+  if(!r.data.length){$('epLines').innerHTML='<div class="notice err">Supplier ini tidak memiliki standard pallet pada saat STO dimulai.</div>';$('epSaveBtn').disabled=true;return;}
+  $('epLines').innerHTML=r.data.map((x,i)=>`<div class="modelbox"><h3>${esc(x.pallet_type_name)}</h3><div class="row"><div><span class="muted">Standard KYB</span><div class="total">${x.standard_qty}</div></div><div><label>Aktual (pcs)</label><input type="number" min="0" step="1" id="epQty${i}" value="${x.qty_actual===null?'':x.qty_actual}" placeholder="Boleh 0"></div></div><div class="muted">${x.qty_actual===null?'Belum diperiksa':'Sudah diperiksa • '+x.qty_actual+' pcs'}</div></div>`).join('');
+ }catch(e){showMessagePopup(e.message||String(e),true)}
 }
-
 async function epSaveSupplier(){
  try{
   if(!epSession||epSession.status==='COMPLETED')throw Error('STO selesai atau belum dimulai.');
-  const sid=$('epSupplier').value,pic=epSession?.pic_name||$('epPic').value;if(!sid||!pic)throw Error('PIC STO belum dipilih pada informasi sesi.');
+  const sid=$('epSupplier').value,pic=$('epPic').value;if(!sid||!pic)throw Error('Pilih supplier dan PIC STO.');
   const updates=[];
   for(let i=0;i<epSupplierLines.length;i++){const raw=$('epQty'+i)?.value;if(raw===''||raw===undefined)throw Error('Semua jenis pallet harus diisi. Jika tidak ada, isi 0.');const qty=Number(raw);if(!Number.isInteger(qty)||qty<0)throw Error('Qty harus bilangan bulat minimal 0.');updates.push(sb.from('ep_sto_session_lines').update({qty_actual:qty,pic_name:pic,counted_at:new Date().toISOString()}).eq('id',epSupplierLines[i].id));}
   const results=await Promise.all(updates);const bad=results.find(x=>x.error);if(bad)throw bad.error;
   $('epSaveResult').innerHTML='<div class="notice good">Data supplier tersimpan.</div>';await epRefreshProgress();await epLoadSupplierLines();await epLoadHistory();showMessagePopup('Pemeriksaan supplier berhasil disimpan.',false);
  }catch(e){showMessagePopup('Gagal menyimpan: '+(e.message||e),true)}
 }
-
 async function epLoadHistory(){
  if(!$('epHistory')||!sb)return;
- try{
-  const r=await sb.from('ep_sto_sessions').select('*').order('sto_date',{ascending:false}).limit(30);if(r.error)throw r.error;
-  $('epHistory').innerHTML=r.data.length?r.data.map(x=>{
-   const done=x.status==='COMPLETED';
-   return `<div class="record ep-history-card" style="display:block;padding:14px;margin:12px 0;border:1px solid #dce5ee;border-radius:16px;background:#fff">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-     <div><b style="font-size:17px">${esc(x.sto_date)} • ${esc(x.shift)}</b><div class="muted" style="margin-top:5px">👤 PIC STO: <b>${esc(x.pic_name||'-')}</b>　🕒 Mulai: <b>${esc(x.sto_time||'-')}</b></div></div>
-     <span class="pill" style="background:${done?'#dcfce7':'#fff3cd'};color:${done?'#166534':'#946200'}">${done?'✓ COMPLETED':'◷ IN PROGRESS'}</span>
-    </div>
-    <div id="epHistSummary_${x.id}" class="muted" style="margin:10px 0">Tekan BUKA DETAIL untuk melihat jumlah supplier, jam selesai, durasi, dan hasil pemeriksaan.</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-     <button class="secondary smallbtn" onclick="epToggleHistoryDetail('${x.id}')">▤ BUKA DETAIL</button>
-     ${done?`<button class="smallbtn" onclick="epReportAction('${x.id}','wa')">🟢 WHATSAPP</button><button class="secondary smallbtn" onclick="epReportAction('${x.id}','download')">⬇ UNDUH LAPORAN</button>`:`<button class="smallbtn" onclick="epOpenSession('${x.id}')">LANJUTKAN STO</button>`}
-     ${(!done && appRole==='admin')?`<button class="smallbtn" style="background:#fff0f0;color:#b42318;border:1px solid #fecaca" onclick="epDeleteInProgressSession('${x.id}')">🗑 HAPUS STO</button>`:''}
-    </div>
-    <div id="epHistDetail_${x.id}" class="hidden" style="margin-top:14px"></div>
-   </div>`;
-  }).join(''):'<p class="muted">Belum ada riwayat.</p>';
+ try{const r=await sb.from('ep_sto_sessions').select('*').order('sto_date',{ascending:false}).limit(20);if(r.error)throw r.error;
+ $('epHistory').innerHTML=r.data.length?r.data.map(x=>`<div class="record"><span><b>${esc(x.sto_date)} • ${esc(x.shift)}</b><br><span class="muted">${esc(x.status)}</span></span><button class="secondary smallbtn" onclick="epOpenSession('${x.id}')">BUKA</button></div>`).join(''):'<p class="muted">Belum ada riwayat.</p>';
  }catch(e){$('epHistory').innerHTML='<div class="notice err">'+esc(e.message||e)+'</div>'}
 }
-async function epDeleteInProgressSession(id){
- try{
-  if(appRole!=='admin')throw Error('Hanya Admin yang boleh menghapus sesi STO.');
-  if(!sb||!user)throw Error('Sesi login tidak tersedia. Silakan login kembali.');
-  const sr=await sb.from('ep_sto_sessions').select('*').eq('id',id).single();
-  if(sr.error)throw sr.error;
-  const session=sr.data;
-  if(session.status!=='IN_PROGRESS')throw Error('Hanya STO berstatus IN PROGRESS yang dapat dihapus. STO COMPLETED tidak dapat dihapus dari menu ini.');
-  const [sup,lines]=await Promise.all([
-   sb.from('ep_sto_session_suppliers').select('id').eq('session_id',id),
-   sb.from('ep_sto_session_lines').select('id,qty_actual').eq('session_id',id)
-  ]);
-  if(sup.error||lines.error)throw sup.error||lines.error;
-  const filled=(lines.data||[]).filter(x=>x.qty_actual!==null&&x.qty_actual!==undefined).length;
-  const ok=await appConfirm(
-   `STO ${session.sto_date} • ${session.shift}\nPIC: ${session.pic_name||'-'}\nData supplier: ${(sup.data||[]).length}\nDetail pallet yang sudah diisi: ${filled}\n\nSeluruh data pada sesi ini akan dihapus.`,
-   {title:'HAPUS SESI STO?',warning:'Tindakan ini permanen dan hanya menghapus data pada sesi STO ini. Data modul lain tidak ikut dihapus.',confirmText:'YA, HAPUS STO'}
-  );
-  if(!ok)return;
-  // Delete only child records belonging to this session, then the session header.
-  const delLines=await sb.from('ep_sto_session_lines').delete().eq('session_id',id);
-  if(delLines.error)throw delLines.error;
-  const delSuppliers=await sb.from('ep_sto_session_suppliers').delete().eq('session_id',id);
-  if(delSuppliers.error)throw delSuppliers.error;
-  const delSession=await sb.from('ep_sto_sessions').delete().eq('id',id).eq('status','IN_PROGRESS');
-  if(delSession.error)throw delSession.error;
-  if(epSession&&epSession.id===id){epSession=null;$('epSessionInfo').textContent='STO dihapus. Pilih tanggal dan periode untuk membuat sesi baru.';$('epLines').innerHTML='<p class="muted">Belum ada sesi STO aktif.</p>';}
-  await epLoadHistory();
-  await epRefreshProgress();
-  showMessagePopup('Sesi STO '+session.sto_date+' • '+session.shift+' berhasil dihapus.',false);
- }catch(e){
-  showMessagePopup('Gagal menghapus STO: '+(e.message||String(e))+'\nPastikan kebijakan RLS Supabase mengizinkan Admin menghapus data ep_sto_sessions, ep_sto_session_suppliers, dan ep_sto_session_lines.',true);
- }
-}
-
-async function epToggleHistoryDetail(id){
- const panel=$('epHistDetail_'+id);if(!panel)return;
- if(!panel.classList.contains('hidden')){panel.classList.add('hidden');return;}
- panel.classList.remove('hidden');panel.innerHTML='<div class="notice">Memuat detail STO...</div>';
- try{
-  const [sr,ur,lr]=await Promise.all([
-   sb.from('ep_sto_sessions').select('*').eq('id',id).single(),
-   sb.from('ep_sto_session_suppliers').select('*').eq('session_id',id).order('supplier_name'),
-   sb.from('ep_sto_session_lines').select('*').eq('session_id',id).order('supplier_name').order('pallet_type_name')
-  ]);
-  if(sr.error||ur.error||lr.error)throw sr.error||ur.error||lr.error;
-  const session=sr.data,suppliers=ur.data||[],lines=lr.data||[];
-  const supplierStates=suppliers.map(sp=>{const rows=lines.filter(z=>z.supplier_id===sp.supplier_id);const checked=rows.length>0&&rows.every(z=>z.qty_actual!==null&&z.qty_actual!==undefined);return {...sp,rows,checked};});
-  const done=supplierStates.filter(x=>x.checked).length,total=supplierStates.length,remaining=total-done;
-  const start=session.sto_time||'-';
-  const endDate=session.completed_at?new Date(session.completed_at):null;
-  const end=endDate?endDate.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})+' WIB':'Belum selesai';
-  let duration='-';
-  if(endDate){const created=session.created_at?new Date(session.created_at):null;const startDate=created||new Date(session.sto_date+'T'+(session.sto_time||'00:00:00'));const mins=Math.max(0,Math.round((endDate-startDate)/60000));duration=Math.floor(mins/60)+' jam '+(mins%60)+' menit';}
-  const totalStd=lines.reduce((a,x)=>a+(Number(x.standard_qty)||0),0),totalActual=lines.reduce((a,x)=>a+(x.qty_actual===null?0:Number(x.qty_actual)||0),0);
-  const less=lines.filter(x=>x.qty_actual!==null&&Number(x.qty_actual)<Number(x.standard_qty)).length;
-  const more=lines.filter(x=>x.qty_actual!==null&&Number(x.qty_actual)>Number(x.standard_qty)).length;
-  const equal=lines.filter(x=>x.qty_actual!==null&&Number(x.qty_actual)===Number(x.standard_qty)).length;
-  const pct=total?Math.round(done/total*100):0;
-  panel.innerHTML=`<div style="border:1px solid #d8e3ee;border-radius:14px;overflow:hidden;background:#f8fbff">
-   <div style="background:#1769aa;color:#fff;padding:11px 14px;font-weight:800">DETAIL STO – CEK STOCK PALLET</div>
-   <div style="display:grid;grid-template-columns:1fr 1fr;gap:0;padding:12px">
-    <div style="padding:5px"><div class="muted">📅 Tanggal</div><b>${esc(session.sto_date)}</b><div class="muted" style="margin-top:8px">☀️ Periode</div><b>${esc(session.shift)}</b><div class="muted" style="margin-top:8px">👤 PIC STO</div><b>${esc(session.pic_name||'-')}</b></div>
-    <div style="padding:5px;border-left:1px solid #dce5ee"><div class="muted">🕒 Jam mulai</div><b>${esc(start)}</b><div class="muted" style="margin-top:8px">🏁 Jam selesai</div><b>${esc(end)}</b><div class="muted" style="margin-top:8px">⏱ Durasi</div><b>${esc(duration)}</b></div>
-   </div>
-   <div style="padding:12px;border-top:1px solid #dce5ee"><b>PROGRESS PEMERIKSAAN</b><div style="display:flex;justify-content:space-between;margin:8px 0"><b>${done}/${total} Supplier selesai</b><b>${pct}%</b></div><div style="height:10px;background:#e2e8f0;border-radius:9px;overflow:hidden"><div style="height:10px;width:${pct}%;background:#16a34a"></div></div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px;text-align:center"><div style="background:#dcfce7;padding:9px;border-radius:9px"><b style="font-size:20px;color:#166534">${done}</b><div class="muted">Selesai</div></div><div style="background:#fff3cd;padding:9px;border-radius:9px"><b style="font-size:20px;color:#946200">${remaining}</b><div class="muted">Belum</div></div><div style="background:#e0efff;padding:9px;border-radius:9px"><b style="font-size:20px;color:#17528a">${total}</b><div class="muted">Total</div></div></div></div>
-   <div style="padding:12px;border-top:1px solid #dce5ee"><b>REKAP HASIL PEMERIKSAAN</b><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;text-align:center"><div style="background:#dcfce7;padding:8px;border-radius:8px"><b style="color:#166534">${equal}</b><div class="muted">Sesuai</div></div><div style="background:#fff3cd;padding:8px;border-radius:8px"><b style="color:#946200">${less}</b><div class="muted">Kurang</div></div><div style="background:#fee2e2;padding:8px;border-radius:8px"><b style="color:#b91c1c">${more}</b><div class="muted">Lebih</div></div></div><div class="muted" style="margin-top:8px">Total standard: <b>${totalStd} pcs</b> • Aktual: <b>${totalActual} pcs</b> • Selisih: <b>${totalActual-totalStd} pcs</b></div></div>
-   <div style="padding:12px;border-top:1px solid #dce5ee"><b>DETAIL PER SUPPLIER & JENIS PALLET</b>${supplierStates.map(sp=>`<div style="margin-top:10px;padding:10px;background:#fff;border:1px solid #dce5ee;border-radius:10px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${esc(sp.supplier_name||'-')}</b><span style="font-size:12px;font-weight:800;color:${sp.checked?'#166534':'#946200'}">${sp.checked?'✓ SELESAI':'BELUM LENGKAP'}</span></div>${sp.rows.map(z=>{const checked=z.qty_actual!==null&&z.qty_actual!==undefined,diff=checked?Number(z.qty_actual)-Number(z.standard_qty):null;return `<div style="display:grid;grid-template-columns:1fr auto;gap:8px;padding:7px 0;border-top:1px solid #edf1f5;margin-top:6px"><span>${esc(z.pallet_type_name||'-')}<br><small class="muted">STD ${Number(z.standard_qty)||0} pcs • ${checked?'Aktual '+Number(z.qty_actual)+' pcs':'Belum diisi'}</small></span><b style="color:${!checked?'#946200':diff>0?'#b91c1c':diff<0?'#946200':'#166534'}">${!checked?'PENDING':diff>0?'OVER +'+diff:diff<0?'KURANG '+diff:'SESUAI'}</b></div>`}).join('')||'<small class="muted">Belum ada jenis pallet.</small>'}</div>`).join('')}</div>
-  </div>`;
-  const sum=$('epHistSummary_'+id);if(sum)sum.innerHTML=`<b>${done}/${total} supplier selesai (${pct}%)</b> • ${remaining} belum • Jam mulai ${esc(start)} • ${endDate?'Selesai '+esc(end):'Masih berjalan'}`;
- }catch(e){panel.innerHTML='<div class="notice err">Gagal memuat detail: '+esc(e.message||e)+'</div>';}
-}
-
 async function epOpenSession(id){
- try{const r=await sb.from('ep_sto_sessions').select('*').eq('id',id).single();if(r.error)throw r.error;epSession=r.data;$('epDate').value=epSession.sto_date;$('epShift').value=epSession.shift;if(epSession.pic_name)$('epPic').value=epSession.pic_name;if(epSession.sto_time)$('epTime').value=epSession.sto_time;$('epSessionInfo').textContent='STO '+epSession.sto_date+' • '+epSession.shift+' • '+(epSession.sto_time||'')+' • PIC '+(epSession.pic_name||'-')+' • '+epSession.status;await epRefreshProgress();$('epLines').innerHTML='<p class="muted">Pilih supplier.</p>';}catch(e){showMessagePopup(e.message||String(e),true)}
+ try{const r=await sb.from('ep_sto_sessions').select('*').eq('id',id).single();if(r.error)throw r.error;epSession=r.data;$('epDate').value=epSession.sto_date;$('epShift').value=epSession.shift;$('epSessionInfo').textContent='STO '+epSession.sto_date+' • '+epSession.shift+' • '+epSession.status;await epRefreshProgress();$('epLines').innerHTML='<p class="muted">Pilih supplier.</p>';}catch(e){showMessagePopup(e.message||String(e),true)}
 }
 async function epLoadMaster(){
  if(appRole!=='admin')return;
- $('epMaster').innerHTML=`<h3>Tambah Supplier</h3><div class="row"><input id="epNewSupplier" placeholder="Nama supplier"><button onclick="epAddSupplier()">TAMBAH</button></div><h3>Tambah Jenis Pallet</h3><div class="row"><input id="epNewType" placeholder="Nama jenis pallet"><button onclick="epAddType()">TAMBAH</button></div><div id="epMasterList"></div>
- <div id="epRegisterPalletModal" class="modal hidden" style="position:fixed;inset:0;z-index:9999;background:#07182dcc;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto">
-  <div style="width:100%;max-width:480px;background:#fff;border-radius:18px;padding:20px;box-shadow:0 20px 60px #0004">
-   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h3 style="margin:0">Pendaftaran Pallet Supplier</h3><button class="secondary smallbtn" onclick="epClosePalletModal()">TUTUP</button></div>
-   <p id="epRegisterSupplierName" class="muted"></p>
-   <label>Jenis pallet</label><select id="epRegisterType" style="width:100%;margin:6px 0 12px"></select>
-   <label>Standard KYB (pcs)</label><input id="epRegisterQty" type="number" min="0" step="1" placeholder="Masukkan standard" style="width:100%;margin:6px 0 14px">
-   <button onclick="epRegisterPallet()" style="width:100%">＋ DAFTARKAN PALLET</button>
-   <div id="epRegisterExisting" style="margin-top:14px"></div>
-  </div>
- </div>
- <h3>Atur Standard</h3><div class="row"><select id="epStdSupplier"></select><select id="epStdType"></select></div><div class="row"><input id="epStdQty" type="number" min="0" placeholder="Standard KYB (pcs)"><button onclick="epSaveStandard()">SIMPAN</button></div>`;
+ $('epMaster').innerHTML=`<h3>Tambah Supplier</h3><div class="row"><input id="epNewSupplier" placeholder="Nama supplier"><button onclick="epAddSupplier()">TAMBAH</button></div><h3>Tambah Jenis Pallet</h3><div class="row"><input id="epNewType" placeholder="Nama jenis pallet"><button onclick="epAddType()">TAMBAH</button></div><div id="epMasterList"></div><h3>Atur Standard</h3><div class="row"><select id="epStdSupplier"></select><select id="epStdType"></select></div><div class="row"><input id="epStdQty" type="number" min="0" placeholder="Standard KYB (pcs)"><button onclick="epSaveStandard()">SIMPAN</button></div>`;
  const [a,b,c]=await Promise.all([sb.from('ep_sto_suppliers').select('*').order('name'),sb.from('ep_sto_pallet_types').select('*').order('name'),sb.from('ep_sto_standards').select('*,ep_sto_suppliers(name),ep_sto_pallet_types(name)').order('created_at',{ascending:false})]);
  if(a.error||b.error||c.error)throw a.error||b.error||c.error;
- await epLoadSupplierOptions();
  $('epStdSupplier').innerHTML=a.data.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');$('epStdType').innerHTML=b.data.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
- $('epMasterList').innerHTML='<h3>Daftar Supplier</h3>'+a.data.map(x=>`<div class="record" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(x.name)}</b><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="smallbtn" ${!x.is_active?'disabled':''} onclick="epOpenPalletModal('${x.id}','${esc(x.name).replace(/'/g,"\\'")}')">＋ PENDAFTARAN PALLET</button><button class="secondary smallbtn" onclick="epToggleMaster('ep_sto_suppliers','${x.id}',${!x.is_active})">${x.is_active?'NONAKTIFKAN':'AKTIFKAN'}</button></div></div>`).join('')+'<h3>Daftar Jenis Pallet</h3>'+b.data.map(x=>`<div class="record">${esc(x.name)} <button class="secondary smallbtn" onclick="epToggleMaster('ep_sto_pallet_types','${x.id}',${!x.is_active})">${x.is_active?'NONAKTIFKAN':'AKTIFKAN'}</button></div>`).join('')+'<h3>Standard Aktif</h3>'+c.data.map(x=>`<div class="record"><span>${esc(x.ep_sto_suppliers?.name||'')} • ${esc(x.ep_sto_pallet_types?.name||'')} : <b>${x.standard_qty}</b></span><button class="secondary smallbtn" onclick="epToggleMaster('ep_sto_standards','${x.id}',${!x.is_active})">${x.is_active?'NONAKTIFKAN':'AKTIFKAN'}</button></div>`).join('');
-}
-
-let epRegisterSupplierId=null;
-async function epOpenPalletModal(supplierId,supplierName){
- epRegisterSupplierId=supplierId;
- $('epRegisterSupplierName').textContent='Supplier: '+supplierName;
- $('epRegisterQty').value='';
- const [types,existing]=await Promise.all([
-  sb.from('ep_sto_pallet_types').select('id,name').eq('is_active',true).order('name'),
-  sb.from('ep_sto_standards').select('standard_qty,ep_sto_pallet_types(name)').eq('supplier_id',supplierId).eq('is_active',true)
- ]);
- if(types.error||existing.error)return showMessagePopup((types.error||existing.error).message,true);
- const used=new Set(existing.data.map(x=>x.ep_sto_pallet_types?.name));
- $('epRegisterType').innerHTML='<option value="">Pilih jenis pallet</option>'+types.data.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
- $('epRegisterExisting').innerHTML='<b>Pallet yang sudah terdaftar</b>'+(existing.data.length?existing.data.map(x=>`<div class="record">${esc(x.ep_sto_pallet_types?.name||'')} • Standard ${x.standard_qty} pcs</div>`).join(''):'<p class="muted">Belum ada pallet terdaftar.</p>');
- $('epRegisterPalletModal').classList.remove('hidden');
-}
-function epClosePalletModal(){ $('epRegisterPalletModal')?.classList.add('hidden'); epRegisterSupplierId=null; }
-async function epRegisterPallet(){
- try{
-  if(!epRegisterSupplierId)throw Error('Supplier belum dipilih.');
-  const pallet_type_id=$('epRegisterType').value,raw=$('epRegisterQty').value;
-  if(!pallet_type_id)throw Error('Pilih jenis pallet.');
-  if(raw===''||!Number.isInteger(Number(raw))||Number(raw)<0)throw Error('Isi standard KYB dengan bilangan bulat minimal 0.');
-  const r=await sb.from('ep_sto_standards').upsert({supplier_id:epRegisterSupplierId,pallet_type_id,standard_qty:Number(raw),is_active:true},{onConflict:'supplier_id,pallet_type_id'});
-  if(r.error)throw r.error;
-  showMessagePopup('Jenis pallet berhasil didaftarkan untuk supplier.',false);
-  const sid=epRegisterSupplierId;
-  epClosePalletModal();
-  await epLoadMaster();
-  if($('epSupplier')?.value===sid)await epLoadSupplierLines();
- }catch(e){showMessagePopup('Gagal mendaftarkan pallet: '+(e.message||e),true)}
+ $('epMasterList').innerHTML='<h3>Daftar Supplier</h3>'+a.data.map(x=>`<div class="record">${esc(x.name)} <button class="secondary smallbtn" onclick="epToggleMaster('ep_sto_suppliers','${x.id}',${!x.is_active})">${x.is_active?'NONAKTIFKAN':'AKTIFKAN'}</button></div>`).join('')+'<h3>Daftar Jenis Pallet</h3>'+b.data.map(x=>`<div class="record">${esc(x.name)} <button class="secondary smallbtn" onclick="epToggleMaster('ep_sto_pallet_types','${x.id}',${!x.is_active})">${x.is_active?'NONAKTIFKAN':'AKTIFKAN'}</button></div>`).join('')+'<h3>Standard Aktif</h3>'+c.data.map(x=>`<div class="record"><span>${esc(x.ep_sto_suppliers?.name||'')} • ${esc(x.ep_sto_pallet_types?.name||'')} : <b>${x.standard_qty}</b></span><button class="secondary smallbtn" onclick="epToggleMaster('ep_sto_standards','${x.id}',${!x.is_active})">${x.is_active?'NONAKTIFKAN':'AKTIFKAN'}</button></div>`).join('');
 }
 async function epAddSupplier(){const name=$('epNewSupplier').value.trim();if(!name)return showMessagePopup('Nama supplier wajib diisi.',true);const r=await sb.from('ep_sto_suppliers').insert({name});if(r.error)return showMessagePopup(r.error.message,true);await epLoadMaster();}
 async function epAddType(){const name=$('epNewType').value.trim();if(!name)return showMessagePopup('Nama pallet wajib diisi.',true);const r=await sb.from('ep_sto_pallet_types').insert({name});if(r.error)return showMessagePopup(r.error.message,true);await epLoadMaster();}
