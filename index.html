@@ -3187,12 +3187,48 @@ async function epLoadHistory(){
     <div style="display:flex;gap:8px;flex-wrap:wrap">
      <button class="secondary smallbtn" onclick="epToggleHistoryDetail('${x.id}')">▤ BUKA DETAIL</button>
      ${done?`<button class="smallbtn" onclick="epReportAction('${x.id}','wa')">🟢 WHATSAPP</button><button class="secondary smallbtn" onclick="epReportAction('${x.id}','download')">⬇ UNDUH LAPORAN</button>`:`<button class="smallbtn" onclick="epOpenSession('${x.id}')">LANJUTKAN STO</button>`}
+     ${(!done && appRole==='admin')?`<button class="smallbtn" style="background:#fff0f0;color:#b42318;border:1px solid #fecaca" onclick="epDeleteInProgressSession('${x.id}')">🗑 HAPUS STO</button>`:''}
     </div>
     <div id="epHistDetail_${x.id}" class="hidden" style="margin-top:14px"></div>
    </div>`;
   }).join(''):'<p class="muted">Belum ada riwayat.</p>';
  }catch(e){$('epHistory').innerHTML='<div class="notice err">'+esc(e.message||e)+'</div>'}
 }
+async function epDeleteInProgressSession(id){
+ try{
+  if(appRole!=='admin')throw Error('Hanya Admin yang boleh menghapus sesi STO.');
+  if(!sb||!user)throw Error('Sesi login tidak tersedia. Silakan login kembali.');
+  const sr=await sb.from('ep_sto_sessions').select('*').eq('id',id).single();
+  if(sr.error)throw sr.error;
+  const session=sr.data;
+  if(session.status!=='IN_PROGRESS')throw Error('Hanya STO berstatus IN PROGRESS yang dapat dihapus. STO COMPLETED tidak dapat dihapus dari menu ini.');
+  const [sup,lines]=await Promise.all([
+   sb.from('ep_sto_session_suppliers').select('id').eq('session_id',id),
+   sb.from('ep_sto_session_lines').select('id,qty_actual').eq('session_id',id)
+  ]);
+  if(sup.error||lines.error)throw sup.error||lines.error;
+  const filled=(lines.data||[]).filter(x=>x.qty_actual!==null&&x.qty_actual!==undefined).length;
+  const ok=await appConfirm(
+   `STO ${session.sto_date} • ${session.shift}\nPIC: ${session.pic_name||'-'}\nData supplier: ${(sup.data||[]).length}\nDetail pallet yang sudah diisi: ${filled}\n\nSeluruh data pada sesi ini akan dihapus.`,
+   {title:'HAPUS SESI STO?',warning:'Tindakan ini permanen dan hanya menghapus data pada sesi STO ini. Data modul lain tidak ikut dihapus.',confirmText:'YA, HAPUS STO'}
+  );
+  if(!ok)return;
+  // Delete only child records belonging to this session, then the session header.
+  const delLines=await sb.from('ep_sto_session_lines').delete().eq('session_id',id);
+  if(delLines.error)throw delLines.error;
+  const delSuppliers=await sb.from('ep_sto_session_suppliers').delete().eq('session_id',id);
+  if(delSuppliers.error)throw delSuppliers.error;
+  const delSession=await sb.from('ep_sto_sessions').delete().eq('id',id).eq('status','IN_PROGRESS');
+  if(delSession.error)throw delSession.error;
+  if(epSession&&epSession.id===id){epSession=null;$('epSessionInfo').textContent='STO dihapus. Pilih tanggal dan periode untuk membuat sesi baru.';$('epLines').innerHTML='<p class="muted">Belum ada sesi STO aktif.</p>';}
+  await epLoadHistory();
+  await epRefreshProgress();
+  showMessagePopup('Sesi STO '+session.sto_date+' • '+session.shift+' berhasil dihapus.',false);
+ }catch(e){
+  showMessagePopup('Gagal menghapus STO: '+(e.message||String(e))+'\nPastikan kebijakan RLS Supabase mengizinkan Admin menghapus data ep_sto_sessions, ep_sto_session_suppliers, dan ep_sto_session_lines.',true);
+ }
+}
+
 async function epToggleHistoryDetail(id){
  const panel=$('epHistDetail_'+id);if(!panel)return;
  if(!panel.classList.contains('hidden')){panel.classList.add('hidden');return;}
