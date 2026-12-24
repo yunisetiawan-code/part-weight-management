@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#10243a"><title>Part Weight Management</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
 // STO PART independent guided session
 let spRows=[],spCurrent=null,spSessionId=null,spCurrentIndex=0,spPreviewRows=[];
 const spEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2579,7 +2580,9 @@ function swPeriodPrint(){
  if(!el)return;
  const w=window.open('','_blank');
  if(!w){alert('Izinkan pop-up untuk mencetak laporan.');return;}
- w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Laporan Periode Sampling</title><style>body{font:12px Arial;color:#17365f;padding:20px}table{border-collapse:collapse;width:100%;font-size:10px;margin-bottom:18px}th,td{border:1px solid #ccd5df;padding:6px;text-align:left}th{background:#e7eff5}h3{margin-top:22px}.notice,.record{padding:10px;background:#f1f7f5;margin:6px 0;border-radius:8px}</style></head><body>${el.innerHTML}</body></html>`);
+ w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Laporan Periode Sampling</title><style>body{font:12px Arial;color:#17365f;padding:20px}table{border-collapse:collapse;width:100%;font-size:10px;margin-bottom:18px}th,td{border:1px solid #ccd5df;padding:6px;text-align:left}th{background:#e7eff5}h3{margin-top:22px}.notice,.record{padding:10px;background:#f1f7f5;margin:6px 0;border-radius:8px}</style></head><body>${el.innerHTML}
+
+</body></html>`);
  w.document.close();
  w.onload=()=>w.print();
 }
@@ -3025,6 +3028,44 @@ async function epToggleMaster(table,id,is_active){const r=await sb.from(table).u
 @media(max-width:360px){#supplier #swOperator .sw-entry-field label{font-size:14px!important}#supplier #swOperator #swAsnLotWeight,#supplier #swOperator #swSupplierWeight,#supplier #swOperator #swKybWeight{font-size:18px!important}}
 </style>
 
+
+<div id="stoPart" class="panel hidden">
+ <div class="card">
+  <div class="topline"><h2 style="margin:0">STO PART – Stock Opname Part</h2><button class="secondary smallbtn" onclick="showTab('delivery')">KEMBALI</button></div>
+  <p class="muted">Buat session baru dari checksheet Excel, lalu periksa item satu per satu sesuai urutan rak.</p>
+ </div>
+ <div id="spHome">
+  <div class="card">
+   <h2>Buat Session STO PART</h2>
+   <label>Tanggal STO</label><input id="spDate" type="date">
+   <label>Judul Session</label><input id="spTitle" placeholder="Contoh: STO PART Desember 2026">
+   <label>PIC</label><select id="spPic"><option value="">Memuat Master PIC...</option></select>
+   <label>Upload Checksheet (Excel / CSV)</label><input id="spFile" type="file" accept=".xlsx,.xls,.csv">
+   <button style="width:100%;margin-top:12px" onclick="spPreviewFile()">BACA & PREVIEW CHECKSHEET</button>
+   <div id="spPreview"></div>
+   <button id="spCreateBtn" class="hidden" style="width:100%;margin-top:10px" onclick="spCreateSession()">BUAT SESSION & MULAI STO</button>
+  </div>
+  <div class="card"><h2>Riwayat Session STO PART</h2><div id="spHistory">Memuat riwayat...</div></div>
+ </div>
+ <div id="spWork" class="hidden">
+  <div class="card"><div class="topline"><div><h2 id="spSessionTitle">STO PART</h2><div id="spSessionMeta" class="muted"></div></div><button class="secondary smallbtn" onclick="spBackHome()">DAFTAR SESSION</button></div>
+   <div style="margin-top:14px"><div class="topline"><b id="spProgressText">0 / 0 ITEM</b><b id="spProgressPct">0%</b></div><div style="height:10px;background:#e8eef5;border-radius:10px;overflow:hidden;margin-top:7px"><div id="spProgressBar" style="height:100%;width:0%;background:#16834a"></div></div><div id="spProgressSub" class="muted" style="margin-top:6px"></div></div>
+  </div>
+  <div class="card">
+   <div class="topline"><span class="pill" id="spItemIndex">ITEM 1 / 1</span><span class="pill">GUIDED CHECK</span></div>
+   <div class="notice" style="margin-top:12px"><div class="muted">LOKASI RAK</div><div class="total" id="spRack">-</div><div id="spPartInfo" style="font-weight:700;margin-top:5px">-</div><div class="muted" style="margin-top:8px">QTY CHECKSHEET</div><b id="spSheetQty">0 PCS</b></div>
+   <h2>Input Aktual</h2>
+   <div class="grid"><div><label>PCS per Box</label><input id="spPcsBox" type="number" min="0" inputmode="numeric" oninput="spCalc()"></div><div><label>Jumlah Box</label><input id="spBoxCount" type="number" min="0" inputmode="numeric" oninput="spCalc()"></div><div><label>Sisa PCS</label><input id="spRemainder" type="number" min="0" value="0" inputmode="numeric" oninput="spCalc()"></div><div><label>Total Hasil Hitung</label><div class="total" id="spCalcTotal">0 PCS</div></div></div>
+   <div class="notice" id="spCalcFormula">0 × 0 + 0</div>
+   <label>Atau input total aktual langsung (PCS)</label><input id="spDirectQty" type="number" min="0" inputmode="numeric" oninput="spUseDirect()">
+   <div id="spCompare" class="notice">Masukkan hasil aktual.</div>
+   <div class="row"><button class="secondary" onclick="spMove(-1)">ITEM SEBELUMNYA</button><button onclick="spSaveCurrent(true)">SIMPAN & LANJUT</button></div>
+  </div>
+  <div class="card"><h2>Daftar Item & Koreksi</h2><div id="spItemList"></div></div>
+  <div class="card"><button style="width:100%;background:#16834a" onclick="spCompleteSession()">FINALISASI SESSION STO</button></div>
+ </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </body></html>
 <style>
 .stock-dashboard-model-summary{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
