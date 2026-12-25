@@ -3689,6 +3689,29 @@ body:has(#stoPart:not(.hidden)) #stoPart #spHome>.card:first-child{margin-top:10
 body:has(#stoPart:not(.hidden)) #stoPart #spHome>.card{margin-bottom:10px!important}
 body:has(#stoPart:not(.hidden)) .wrap{min-height:0!important}
 </style>
+
+<style id="sp-item-qty-large-final">
+/* STO PART: perbesar identitas lokasi/item dan angka qty untuk layar HP */
+#spWork .sp-item-compact{padding:12px 14px!important}
+#spWork .sp-loc-line{align-items:center;gap:8px}
+#spWork #spRack{font-size:clamp(32px,8.2vw,42px)!important;line-height:1.12!important;font-weight:950!important;letter-spacing:.2px}
+#spWork #spSheetQty{font-size:clamp(23px,6vw,29px)!important;font-weight:950!important;padding:7px 11px!important}
+#spWork .sp-part-line{font-size:clamp(18px,4.8vw,22px)!important;line-height:1.3!important;gap:5px 9px}
+#spWork #spPartInfo{font-size:clamp(19px,5vw,23px)!important;font-weight:950!important}
+#spWork #spDescription{font-size:clamp(16px,4.2vw,19px)!important}
+#spWork #spItemIndex{font-size:15px!important;font-weight:900!important;padding:5px 9px!important}
+#spWork .sp-direct-frame h3{font-size:1.08rem!important}
+#spWork #spDirectQty{font-size:1.65rem!important;font-weight:900!important;min-height:64px!important}
+#spWork .sp-location-row label{font-size:15px!important;font-weight:800!important}
+#spWork .sp-location-row select,#spWork .sp-location-row input{font-size:18px!important;min-height:58px!important;padding:12px 10px!important}
+#spWork .sp-multi-location-total span{font-size:19px!important}
+#spWork .sp-multi-location-total b{font-size:clamp(25px,6.5vw,32px)!important}
+/* Ukuran tetap besar walau keyboard numeric sedang terbuka */
+body.sp-keyboard-open #spWork #spRack{font-size:clamp(30px,7.8vw,39px)!important}
+body.sp-keyboard-open #spWork #spPartInfo{font-size:clamp(18px,4.8vw,22px)!important}
+body.sp-keyboard-open #spWork #spSheetQty{font-size:clamp(22px,5.7vw,27px)!important}
+body.sp-keyboard-open #spWork .sp-location-row select,body.sp-keyboard-open #spWork .sp-location-row input{font-size:17px!important;min-height:54px!important}
+</style>
 </body></html>
 
 <style id="sp-multi-location-and-readable-text">
