@@ -3472,4 +3472,43 @@ body.sp-keyboard-open #spWork #spSavedNotice{display:none!important}
  update();
 })();
 </script>
+
+<style id="sp-keep-save-inside-qty-frame">
+/* Keep the existing Actual Qty textbox and its Save button together in normal flow. */
+#spWork .sp-direct-frame{display:flex!important;flex-direction:column!important;align-items:stretch!important}
+#spWork .sp-direct-frame #spDirectQty{width:100%!important;box-sizing:border-box!important}
+#spWork .sp-direct-frame .sp-save-btn{
+  position:static!important;inset:auto!important;transform:none!important;
+  display:block!important;width:100%!important;max-width:none!important;
+  min-height:48px!important;margin:8px 0 0!important;
+  box-shadow:0 2px 0 #08713e!important;border-radius:12px!important;
+}
+body.sp-keyboard-open #spWork .sp-direct-frame{
+  display:flex!important;position:relative!important;
+  padding:8px!important;margin:0!important;gap:6px!important;
+}
+body.sp-keyboard-open #spWork .sp-direct-frame #spDirectQty{
+  display:block!important;min-height:46px!important;width:100%!important;
+  font-size:1.15rem!important;padding:7px 10px!important;
+}
+body.sp-keyboard-open #spWork .sp-direct-frame .sp-save-btn{
+  position:static!important;right:auto!important;bottom:auto!important;
+  width:100%!important;max-width:none!important;min-height:44px!important;
+  margin:5px 0 0!important;font-size:.9rem!important;
+}
+body.sp-keyboard-open #spWork .sp-nav-status{display:none!important}
+body.sp-keyboard-open #spWork .sp-direct-frame h3{margin:0!important}
+</style>
+<script id="sp-qty-frame-focus-fix">
+(function(){
+  const input=document.getElementById('spDirectQty');
+  if(!input)return;
+  input.addEventListener('focus',()=>{
+    document.body.classList.add('sp-keyboard-open');
+    setTimeout(()=>{
+      try{input.scrollIntoView({block:'center',behavior:'smooth'});}catch(e){}
+    },220);
+  });
+})();
+</script>
 </body></html>
