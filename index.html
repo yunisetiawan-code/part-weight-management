@@ -133,8 +133,44 @@ function spCompare(v){const d=v-Number(spCurrent.qty);$('spCompare').className='
 function spRender(i){if(!spRows.length)return;spCurrentIndex=Math.max(0,Math.min(i,spRows.length-1));spCurrent=spRows[spCurrentIndex];const done=spRows.filter(x=>x.actual_qty!==null).length,p=Math.round(done/spRows.length*100);$('spProgressText').textContent=`${done} / ${spRows.length} ITEM`;$('spProgressPct').textContent=p+'%';$('spProgressBar').style.width=p+'%';$('spProgressSub').textContent=`${spRows.length-done} item belum diperiksa`;$('spItemIndex').textContent=`ITEM ${spCurrentIndex+1} / ${spRows.length}`;$('spRack').textContent=(spCurrent.rack||'-');$('spPartInfo').textContent=`ITEM: ${spCurrent.part||'-'}`;$('spDescription').textContent=spCurrent.name||'-';$('spSheetQty').textContent=Number(spCurrent.qty).toLocaleString('id-ID')+' PCS';$('spPcsBox').value='';$('spBoxCount').value='';$('spDirectQty').value=spCurrent.actual_qty??'';$('spCalcTotal').textContent='0';if($('spCalcFormula'))$('spCalcFormula').textContent='0 × 0 = 0';if(spCurrent.actual_qty!==null)spCompare(Number(spCurrent.actual_qty));else $('spCompare').textContent='Masukkan hasil aktual.';
  $('spItemList').innerHTML=spRows.map((x,j)=>`<div class="record"><b>${j+1}. ${spEsc(x.rack)}</b> • ${spEsc(x.part)}<br><small>Checksheet ${x.qty} • ${x.actual_qty===null?'BELUM CEK':`Aktual ${x.actual_qty} – ${x.status}`}</small> <button class="secondary smallbtn" onclick="spRender(${j})">BUKA / KOREKSI</button>${x.actual_qty!==null?`<button class="danger smallbtn" onclick="spDeleteItem('${x.id}')">HAPUS HASIL</button>`:''}</div>`).join('');}
 let spSaving=false,spAutoNextTimer=null;
-function spShowSavedNotice(v,delta,status,nextIndex){const el=$('spSavedNotice');if(!el)return;el.classList.remove('hidden');el.innerHTML=`<div class="sp-saved-icon">✓</div><div><b>Berhasil Disimpan!</b><div>Aktual: ${Number(v).toLocaleString('id-ID')} PCS • Checksheet: ${Number(spCurrent.qty).toLocaleString('id-ID')} PCS</div><div>Selisih: ${delta>0?'+':''}${delta} • <b>${status}</b></div><small>${nextIndex>=0?'Memuat item berikutnya...':'Semua item sudah diperiksa.'}</small></div>`;}
-async function spSaveCurrent(){if(spSaving||!spCurrent)return;const btn=document.querySelector('.sp-save-btn');const direct=$('spDirectQty').value;const v=direct!==''?Number(direct):(Number($('spPcsBox').value)||0)*(Number($('spBoxCount').value)||0);if(!Number.isFinite(v)||v<0||direct===''&&!$('spPcsBox').value&&!$('spBoxCount').value){alert('Masukkan hasil aktual yang valid.');return;}spSaving=true;if(btn){btn.disabled=true;btn.textContent='MENYIMPAN...';}const d=v-Number(spCurrent.qty),status=d===0?'OK':'NG';try{const r=await sb.from('sto_part_items').update({actual_qty:v,variance:d,status,checked_at:new Date().toISOString()}).eq('id',spCurrent.id);if(r.error)throw r.error;Object.assign(spCurrent,{actual_qty:v,variance:d,status,checked_at:new Date().toISOString()});spRows[spCurrentIndex]=spCurrent;const n=spRows.findIndex((x,j)=>j>spCurrentIndex&&x.actual_qty===null);spRenderSavedList();spShowSavedNotice(v,d,status,n);if(spAutoNextTimer)clearTimeout(spAutoNextTimer);spAutoNextTimer=setTimeout(()=>{if(n>=0){spRender(n);}else{const note=$('spSavedNotice');if(note)note.classList.add('hidden');spRender(spCurrentIndex);}},1300);}catch(e){alert('Gagal menyimpan hasil: '+(e.message||e));}finally{spSaving=false;if(btn){btn.disabled=false;btn.textContent='✓ SIMPAN';}}}
+function spShowSavedPopup(v,delta,status,nextIndex,sheetQty){
+ const old=$('spSaveSuccessPopup');if(old)old.remove();
+ const popup=document.createElement('div');popup.id='spSaveSuccessPopup';
+ popup.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(10,25,45,.68);display:grid;place-items:center;padding:16px;box-sizing:border-box;';
+ const nextText=nextIndex>=0?'Item berikutnya siap diperiksa.':'Semua item dalam session sudah diperiksa.';
+ popup.innerHTML=`<div role="dialog" aria-modal="true" style="width:min(100%,360px);background:#fff;border-radius:20px;padding:22px 20px 18px;box-shadow:0 18px 55px #0005;text-align:center;color:#172b43">
+ <div style="width:58px;height:58px;border-radius:50%;background:#e6f7ec;color:#16834a;display:grid;place-items:center;font-size:36px;font-weight:900;margin:0 auto 10px">✓</div>
+ <h3 style="margin:0 0 8px;font-size:21px">Berhasil Disimpan</h3>
+ <div style="font-size:15px;line-height:1.55;color:#42536a">Aktual <b>${Number(v).toLocaleString('id-ID')} PCS</b><br>Checksheet <b>${Number(sheetQty).toLocaleString('id-ID')} PCS</b><br>Selisih <b>${delta>0?'+':''}${delta} PCS</b> · <b style="color:${status==='OK'?'#16834a':'#c0392b'}">${status}</b></div>
+ <p style="margin:10px 0 16px;color:#64748b;font-size:13px">${nextText}</p>
+ <button type="button" id="spSavePopupOk" style="width:100%;border:0;border-radius:12px;background:#1769aa;color:#fff;padding:14px;font-size:17px;font-weight:850">OK</button>
+ </div>`;
+ document.body.appendChild(popup);
+ const finish=()=>{popup.remove();if(nextIndex>=0){spRender(nextIndex);setTimeout(()=>{const input=$('spDirectQty');if(input){input.focus({preventScroll:true});input.select();}},180);}else{const input=$('spDirectQty');if(input){input.blur();}}};
+ $('spSavePopupOk').addEventListener('click',finish);
+}
+async function spSaveCurrent(){
+ if(spSaving||!spCurrent)return;
+ const btn=document.querySelector('.sp-save-btn');
+ const direct=$('spDirectQty').value;
+ const v=direct!==''?Number(direct):(Number($('spPcsBox').value)||0)*(Number($('spBoxCount').value)||0);
+ if(!Number.isFinite(v)||v<0||(direct===''&&!$('spPcsBox').value&&!$('spBoxCount').value)){showMessagePopup('Masukkan hasil aktual yang valid.',true);return;}
+ spSaving=true;if(btn){btn.disabled=true;btn.textContent='MENYIMPAN...';}
+ const d=v-Number(spCurrent.qty),status=d===0?'OK':'NG';
+ try{
+  const r=await sb.from('sto_part_items').update({actual_qty:v,variance:d,status,checked_at:new Date().toISOString()}).eq('id',spCurrent.id);
+  if(r.error)throw r.error;
+  Object.assign(spCurrent,{actual_qty:v,variance:d,status,checked_at:new Date().toISOString()});
+  spRows[spCurrentIndex]=spCurrent;
+  const n=spRows.findIndex((x,j)=>j>spCurrentIndex&&x.actual_qty===null);
+  spRenderSavedList();
+  spSaving=false;if(btn){btn.disabled=false;btn.textContent='✓ SIMPAN';}
+  spShowSavedPopup(v,d,status,n,spCurrent.qty);
+ }catch(e){
+  spSaving=false;if(btn){btn.disabled=false;btn.textContent='✓ SIMPAN';}
+  showMessagePopup('Gagal menyimpan hasil: '+(e.message||e),true);
+ }
+}
 function spRenderSavedList(){const el=$('spItemList');if(!el)return;el.innerHTML=spRows.map((x,j)=>`<div class="record"><b>${j+1}. ${spEsc(x.rack)}</b> • ${spEsc(x.part)}<br><small>Checksheet ${x.qty} • ${x.actual_qty===null?'BELUM CEK':`Aktual ${x.actual_qty} – ${x.status}`}</small> <button class="secondary smallbtn" onclick="spRender(${j})">BUKA / KOREKSI</button>${x.actual_qty!==null?`<button class="danger smallbtn" onclick="spDeleteItem('${x.id}')">HAPUS HASIL</button>`:''}</div>`).join('');}
 function spMove(d){if(d>0){const n=spRows.findIndex((x,j)=>j>spCurrentIndex&&x.actual_qty===null);if(n<0){alert('Tidak ada item berikutnya yang belum dicek.');return;}spRender(n);}else spRender(spCurrentIndex-1);}
 async function spDeleteItem(id){if(!confirm('Hapus hasil aktual? Item akan kembali BELUM CEK.'))return;const r=await sb.from('sto_part_items').update({actual_qty:null,variance:null,status:'PENDING',checked_at:null}).eq('id',id);if(r.error){alert(r.error.message);return;}const i=spRows.findIndex(x=>x.id===id);Object.assign(spRows[i],{actual_qty:null,variance:null,status:'PENDING',checked_at:null});spRender(i);}
@@ -887,6 +923,7 @@ header small{font-size:13px!important;line-height:1.1!important}
 </style>
 
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style id="sp-save-popup-focus-style">#spSaveSuccessPopup{position:fixed!important;inset:0!important;z-index:2147483647!important}#spSaveSuccessPopup button{min-height:48px;touch-action:manipulation}</style>
 </head>
 <body>
 <div id="appTopBar" class="app-topbar hidden"><div id="todayTop"></div><div class="topbar-right"><span class="pill" id="roleBadge">USER</span><button class="secondary smallbtn" onclick="logout()">Keluar</button></div></div>
@@ -3168,7 +3205,7 @@ async function epToggleMaster(table,id,is_active){const r=await sb.from(table).u
     </section>
    </div>
    <div class="sp-nav-status"><button type="button" class="sp-arrow-btn" onclick="spMove(-1)" aria-label="Item sebelumnya">‹</button><div id="spCompare" class="notice sp-compare">Masukkan hasil aktual.</div><button type="button" class="sp-arrow-btn" onclick="spMove(1)" aria-label="Item berikutnya">›</button></div>
-   <div id="spSavedNotice" class="sp-saved-notice hidden" role="status" aria-live="polite"></div>
+   
   </div>
   <div class="card"><h2>Daftar Item & Koreksi</h2><div id="spItemList"></div></div>
   <div class="card"><button style="width:100%;background:#16834a" onclick="spCompleteSession()">FINALISASI SESSION STO</button></div>
