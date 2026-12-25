@@ -125,7 +125,7 @@ async function spCreateSession(){
 }
 async function spLoadHistory(){try{const r=await sb.from('sto_part_sessions').select('*').order('created_at',{ascending:false}).limit(30);if(r.error)throw r.error;$('spHistory').innerHTML=(r.data||[]).map(x=>`<div class="record"><b>${spEsc(x.zone||x.title)}</b><br><small>${spEsc(x.sto_date)} • ${spEsc(x.pic_name)} • ${x.total_items} item • ${spEsc(x.status)}</small><button class="smallbtn" onclick="spOpenSession('${x.id}')">BUKA / LANJUTKAN</button></div>`).join('')||'Belum ada session.';}catch(e){$('spHistory').textContent=e.message||e;}}
 async function spOpenSession(id){try{spSessionId=id;const [a,b]=await Promise.all([sb.from('sto_part_sessions').select('*').eq('id',id).single(),sb.from('sto_part_items').select('*').eq('session_id',id).order('seq_no')]);if(a.error||b.error)throw a.error||b.error;spCurrent=a.data;spRows=b.data||[];$('spHome').classList.add('hidden');$('spWork').classList.remove('hidden');$('spSessionTitle').textContent='LOKASI '+(spCurrent.zone||spCurrent.title); $('spSessionMeta').textContent=`${spCurrent.sto_date} • PIC: ${spCurrent.pic_name} • Dibuat: ${new Date(spCurrent.created_at).toLocaleString('id-ID')}`;const i=spRows.findIndex(x=>x.actual_qty===null);spRender(i<0?0:i);}catch(e){alert('Gagal membuka STO: '+e.message);}}
-function spCalc(){const p=Number($('spPcsBox').value)||0,b=Number($('spBoxCount').value)||0,r=Number($('spRemainder').value)||0,t=p*b+r;$('spCalcTotal').textContent=t.toLocaleString('id-ID')+' PCS';$('spCalcFormula').textContent=`${p} × ${b} + ${r}`;$('spDirectQty').value='';spCompare(t);}
+function spCalc(){const p=Number($('spPcsBox').value)||0,b=Number($('spBoxCount').value)||0,r=Number($('spRemainder').value)||0,t=p*b+r;$('spCalcTotal').textContent=t.toLocaleString('id-ID')+' PCS';$('spCalcFormula').textContent=`${p} × ${b} + ${r}`;$('spDirectQty').value=String(t);spCompare(t);}
 function spUseDirect(){if($('spDirectQty').value!=='')spCompare(Number($('spDirectQty').value));}
 function spCompare(v){const d=v-Number(spCurrent.qty);$('spCompare').className='notice '+(d===0?'ok':'err');$('spCompare').textContent=`Aktual ${v} • Checksheet ${spCurrent.qty} • Selisih ${d>0?'+':''}${d} • ${d===0?'OK':'NG'}`;}
 function spRender(i){if(!spRows.length)return;spCurrentIndex=Math.max(0,Math.min(i,spRows.length-1));spCurrent=spRows[spCurrentIndex];const done=spRows.filter(x=>x.actual_qty!==null).length,p=Math.round(done/spRows.length*100);$('spProgressText').textContent=`${done} / ${spRows.length} ITEM`;$('spProgressPct').textContent=p+'%';$('spProgressBar').style.width=p+'%';$('spProgressSub').textContent=`${spRows.length-done} item belum diperiksa`;$('spItemIndex').textContent=`ITEM ${spCurrentIndex+1} / ${spRows.length}`;$('spRack').textContent=(spCurrent.rack||'-');$('spPartInfo').textContent=`ITEM: ${spCurrent.part||'-'}`;$('spDescription').textContent=spCurrent.name||'-';$('spSheetQty').textContent=Number(spCurrent.qty).toLocaleString('id-ID')+' PCS';$('spPcsBox').value='';$('spBoxCount').value='';$('spRemainder').value='0';$('spDirectQty').value=spCurrent.actual_qty??'';$('spCalcTotal').textContent='0 PCS';$('spCalcFormula').textContent='0 × 0 + 0';if(spCurrent.actual_qty!==null)spCompare(Number(spCurrent.actual_qty));else $('spCompare').textContent='Masukkan hasil aktual.';
@@ -3144,12 +3144,28 @@ async function epToggleMaster(table,id,is_active){const r=await sb.from(table).u
   <div class="card">
    <div class="topline"><span class="pill" id="spItemIndex">ITEM 1 / 1</span><span class="pill">GUIDED CHECK</span></div>
    <div class="notice" style="margin-top:12px"><div class="muted">LOKASI</div><div class="total" id="spRack">-</div><div id="spPartInfo" style="font-weight:700;margin-top:5px">ITEM: -</div><div class="muted" style="margin-top:9px">DESCRIPTION</div><div id="spDescription" style="font-weight:600;margin-top:3px">-</div><div class="muted" style="margin-top:8px">QTY CHECKSHEET</div><b id="spSheetQty">0 PCS</b></div>
-   <h2>Input Aktual</h2>
-   <div class="grid"><div><label>PCS per Box</label><input id="spPcsBox" type="number" min="0" inputmode="numeric" oninput="spCalc()"></div><div><label>Jumlah Box</label><input id="spBoxCount" type="number" min="0" inputmode="numeric" oninput="spCalc()"></div><div><label>Sisa PCS</label><input id="spRemainder" type="number" min="0" value="0" inputmode="numeric" oninput="spCalc()"></div><div><label>Total Hasil Hitung</label><div class="total" id="spCalcTotal">0 PCS</div></div></div>
-   <div class="notice" id="spCalcFormula">0 × 0 + 0</div>
-   <label>Atau input total aktual langsung (PCS)</label><input id="spDirectQty" type="number" min="0" inputmode="numeric" oninput="spUseDirect()">
-   <div id="spCompare" class="notice">Masukkan hasil aktual.</div>
-   <div class="row"><button class="secondary" onclick="spMove(-1)">ITEM SEBELUMNYA</button><button onclick="spSaveCurrent(true)">SIMPAN & LANJUT</button></div>
+   <div class="sp-input-layout">
+    <section class="sp-calc-frame">
+     <div class="sp-frame-title">▦ KALKULATOR HITUNG PCS</div>
+     <div class="sp-calc-fields">
+      <div><label>PCS per Box</label><input id="spPcsBox" type="number" min="0" inputmode="numeric" oninput="spCalc()"></div>
+      <div><label>Jumlah Box</label><input id="spBoxCount" type="number" min="0" inputmode="numeric" oninput="spCalc()"></div>
+      <div><label>Sisa PCS</label><input id="spRemainder" type="number" min="0" value="0" inputmode="numeric" oninput="spCalc()"></div>
+      <div class="sp-total-box"><label>Total Hasil Hitung</label><div class="total" id="spCalcTotal">0 PCS</div></div>
+     </div>
+     <div class="notice" id="spCalcFormula">0 × 0 + 0</div>
+    </section>
+    <section class="sp-direct-frame">
+     <h3>Input Aktual Langsung</h3><div class="muted">Total PCS</div>
+     <input id="spDirectQty" type="number" min="0" inputmode="numeric" oninput="spUseDirect()" placeholder="Qty aktual">
+     <div class="sp-action-stack">
+      <button type="button" class="sp-save-btn" onclick="spSaveCurrent(false)">▣ SIMPAN</button>
+      <button type="button" class="sp-next-btn" onclick="spMove(1)">NEXT ›</button>
+     </div>
+     <button type="button" class="secondary sp-prev-btn" onclick="spMove(-1)">‹ ITEM SEBELUMNYA</button>
+    </section>
+   </div>
+   <div id="spCompare" class="notice sp-compare">Masukkan hasil aktual.</div>
   </div>
   <div class="card"><h2>Daftar Item & Koreksi</h2><div id="spItemList"></div></div>
   <div class="card"><button style="width:100%;background:#16834a" onclick="spCompleteSession()">FINALISASI SESSION STO</button></div>
@@ -3186,4 +3202,26 @@ async function epToggleMaster(table,id,is_active){const r=await sb.from(table).u
 #supplier #swOperator .sw-asn-control button{flex:0 0 auto;padding:10px 11px;font-size:13px}
 #supplier #swOperator .sw-entry-grid+.sw-entry-grid{margin-top:0}
 @media(max-width:360px){#supplier #swOperator .sw-entry-grid{gap:9px}#supplier #swOperator .sw-entry-field label{font-size:12px}#supplier #swOperator .sw-entry-field input,#supplier #swOperator .sw-entry-field select{font-size:14px;padding:10px 8px}#supplier #swOperator .sw-asn-control button{padding:9px 7px;font-size:12px}}
+</style>
+
+<style id="sp-guided-input-layout">
+.sp-input-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(150px,.9fr);gap:12px;align-items:stretch;margin-top:12px}
+.sp-calc-frame,.sp-direct-frame{border:2px solid #c7d9ef;border-radius:18px;overflow:hidden;background:#fff;min-width:0}
+.sp-frame-title{background:#0756a8;color:#fff;font-weight:800;padding:12px 14px;font-size:1.02rem}
+.sp-calc-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px}
+.sp-calc-fields label{display:block;font-size:.88rem;font-weight:700;margin-bottom:5px}
+.sp-calc-fields input,.sp-direct-frame input{width:100%;min-width:0;box-sizing:border-box}
+.sp-total-box{background:#e8f2ff;border-radius:12px;padding:8px}.sp-total-box .total{font-size:1.45rem;color:#1766b1;font-weight:900}
+.sp-calc-frame>.notice{margin:0 12px 12px}
+.sp-direct-frame{padding:12px;background:#f4faff;border-color:#1685d8;display:flex;flex-direction:column;gap:9px}
+.sp-direct-frame h3{font-size:1rem;line-height:1.2;margin:2px 0 0;color:#12345b}
+.sp-direct-frame>.muted{text-align:center;font-size:.85rem}
+.sp-direct-frame input{font-size:1.35rem;font-weight:800;text-align:center;border:2px solid #9cc7ed;border-radius:12px;padding:12px 8px;background:#fff}
+.sp-action-stack{display:grid;gap:9px;margin-top:4px}
+.sp-action-stack button{width:100%;min-height:48px;font-weight:800;border-radius:12px}
+.sp-save-btn{background:#078b49!important;color:#fff!important}
+.sp-next-btn{background:#0862bd!important;color:#fff!important}
+.sp-prev-btn{font-size:.78rem;padding:9px 5px;margin-top:auto}
+.sp-compare{margin-top:12px}
+@media(max-width:520px){.sp-input-layout{grid-template-columns:minmax(0,1.18fr) minmax(132px,.82fr);gap:8px}.sp-frame-title{font-size:.82rem;padding:10px 8px}.sp-calc-fields{gap:7px;padding:8px}.sp-calc-fields label{font-size:.75rem}.sp-calc-fields input{padding:9px 6px;font-size:1rem}.sp-total-box .total{font-size:1.08rem}.sp-direct-frame{padding:9px;gap:7px}.sp-direct-frame h3{font-size:.86rem}.sp-direct-frame input{font-size:1.15rem;padding:10px 5px}.sp-action-stack button{min-height:43px;font-size:.86rem;padding:8px 4px}.sp-prev-btn{font-size:.68rem;padding:8px 3px}}
 </style>
