@@ -123,7 +123,9 @@ async function spCreateSession(){
  await spOpenSession(spSessionId);
  }catch(e){alert('Gagal membuat STO PART: '+(e.message||e));}
 }
-async function spLoadHistory(){try{const r=await sb.from('sto_part_sessions').select('*').order('created_at',{ascending:false}).limit(30);if(r.error)throw r.error;$('spHistory').innerHTML=(r.data||[]).map(x=>`<div class="record"><b>${spEsc(x.zone||x.title)}</b><br><small>${spEsc(x.sto_date)} • ${spEsc(x.pic_name)} • ${x.total_items} item • ${spEsc(x.status)}</small><button class="smallbtn" onclick="spOpenSession('${x.id}')">BUKA / LANJUTKAN</button></div>`).join('')||'Belum ada session.';}catch(e){$('spHistory').textContent=e.message||e;}}
+let spHistoryData=[];
+async function spLoadHistory(){try{const r=await sb.from('sto_part_sessions').select('*').order('created_at',{ascending:false}).limit(100);if(r.error)throw r.error;spHistoryData=r.data||[];spRenderHistory();}catch(e){$('spHistory').textContent=e.message||e;}}
+function spRenderHistory(){const q=($('spHistorySearch')?.value||'').trim().toLowerCase(),dt=$('spHistoryDate')?.value||'';const rows=spHistoryData.filter(x=>(!q||[x.zone,x.title,x.pic_name,x.status].join(' ').toLowerCase().includes(q))&&(!dt||x.sto_date===dt));$('spHistoryCount').textContent=rows.length+' session';$('spHistoryRows').innerHTML=rows.map(x=>`<div class="sp-history-row"><div class="sp-history-main"><b>${spEsc(x.zone||x.title||'PRM')}</b><small>${spEsc(x.sto_date||'')} · ${spEsc(x.pic_name||'-')}</small></div><div class="sp-history-meta"><b>${Number(x.total_items||0).toLocaleString('id-ID')}</b><small>${x.status==='COMPLETED'?'Selesai':'Berjalan'}</small></div><button class="sp-icon-btn" title="Buka session" aria-label="Buka session" onclick="spOpenSession('${x.id}')">↗</button></div>`).join('')||'<div class="sp-history-empty">Tidak ada riwayat.</div>'; }
 async function spOpenSession(id){try{spSessionId=id;const [a,b]=await Promise.all([sb.from('sto_part_sessions').select('*').eq('id',id).single(),sb.from('sto_part_items').select('*').eq('session_id',id).order('seq_no')]);if(a.error||b.error)throw a.error||b.error;spCurrent=a.data;spRows=b.data||[];$('spHome').classList.add('hidden');$('spWork').classList.remove('hidden');$('spSessionTitle').textContent='LOKASI '+(spCurrent.zone||spCurrent.title); $('spSessionMeta').textContent=`${spCurrent.sto_date} • PIC: ${spCurrent.pic_name} • Dibuat: ${new Date(spCurrent.created_at).toLocaleString('id-ID')}`;const i=spRows.findIndex(x=>x.actual_qty===null);spRender(i<0?0:i);}catch(e){alert('Gagal membuka STO: '+e.message);}}
 function spCalc(){const p=Number($('spPcsBox').value)||0,b=Number($('spBoxCount').value)||0,r=Number($('spRemainder').value)||0,t=p*b+r;$('spCalcTotal').textContent=t.toLocaleString('id-ID')+' PCS';$('spCalcFormula').textContent=`${p} × ${b} + ${r}`;$('spDirectQty').value=String(t);spCompare(t);}
 function spUseDirect(){if($('spDirectQty').value!=='')spCompare(Number($('spDirectQty').value));}
@@ -3138,7 +3140,7 @@ async function epToggleMaster(table,id,is_active){const r=await sb.from(table).u
    <button id="spCreateBtn" class="hidden" style="width:100%;margin-top:10px" onclick="spCreateSession()">BUAT SESSION & MULAI STO</button>
   </div>
   <div id="spPicMasterPanel" class="card hidden"><div class="topline"><h2>Master PIC STO PART</h2><button class="secondary smallbtn" onclick="$('spPicMasterPanel').classList.add('hidden')">TUTUP</button></div><p class="muted">Master ini khusus STO PART, terpisah dari Master PIC Delivery dan modul lainnya. Data lokasi aktif dan diabaikan tersimpan permanen.</p><div id="spPicMasterList">Memuat master...</div></div>
-  <div class="card"><h2>Riwayat Session STO PART</h2><div id="spHistory">Memuat riwayat...</div></div>
+  <div class="card sp-history-card"><div class="sp-history-head"><b>Riwayat STO</b><span id="spHistoryCount">0 session</span></div><div class="sp-history-filters"><label class="sp-history-search"><span>⌕</span><input id="spHistorySearch" type="search" placeholder="Cari lokasi / PIC" oninput="spRenderHistory()"></label><label class="sp-history-date"><span>▦</span><input id="spHistoryDate" type="date" onchange="spRenderHistory()"></label><button class="sp-icon-btn" title="Reset filter" aria-label="Reset filter" onclick="$('spHistorySearch').value='';$('spHistoryDate').value='';spRenderHistory()">↻</button></div><div id="spHistoryRows" class="sp-history-list">Memuat riwayat...</div></div>
  </div>
  <div id="spWork" class="hidden">
   <div class="card"><div class="topline"><div><h2 id="spSessionTitle">STO PART</h2><div id="spSessionMeta" class="muted"></div></div><button class="secondary smallbtn" onclick="spBackHome()">DAFTAR SESSION</button></div>
@@ -3227,6 +3229,19 @@ async function epToggleMaster(table,id,is_active){const r=await sb.from(table).u
 .sp-prev-btn{font-size:.78rem;padding:9px 5px;margin-top:auto}
 .sp-compare{margin-top:12px}
 @media(max-width:520px){.sp-input-layout{grid-template-columns:minmax(0,1.18fr) minmax(132px,.82fr);gap:8px}.sp-frame-title{font-size:.82rem;padding:10px 8px}.sp-calc-fields{gap:7px;padding:8px}.sp-calc-fields label{font-size:.75rem}.sp-calc-fields input{padding:9px 6px;font-size:1rem}.sp-total-box .total{font-size:1.08rem}.sp-direct-frame{padding:9px;gap:7px}.sp-direct-frame h3{font-size:.86rem}.sp-direct-frame input{font-size:1.15rem;padding:10px 5px}.sp-action-stack button{min-height:43px;font-size:.86rem;padding:8px 4px}.sp-prev-btn{font-size:.68rem;padding:8px 3px}}
+</style>
+<style id="sp-compact-history">
+.sp-history-card{padding:12px!important;margin-top:12px!important}
+.sp-history-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;color:#17365f}
+.sp-history-head b{font-size:1.05rem}.sp-history-head span{font-size:.75rem;color:#718096}
+.sp-history-filters{display:grid;grid-template-columns:minmax(0,1fr) 42px 38px;gap:6px;align-items:center;margin-bottom:8px}
+.sp-history-search,.sp-history-date{height:38px;display:flex;align-items:center;gap:6px;border:1px solid #cbd8e8;border-radius:10px;background:#f8fbff;padding:0 8px;min-width:0}
+.sp-history-search span,.sp-history-date span{font-size:19px;color:#315b86;line-height:1}
+.sp-history-search input,.sp-history-date input{border:0!important;background:transparent!important;box-shadow:none!important;padding:5px 0!important;margin:0!important;min-width:0;width:100%;font-size:13px!important}
+.sp-history-date input{font-size:0!important}.sp-history-date input::-webkit-calendar-picker-indicator{opacity:1}
+.sp-icon-btn{width:38px;height:38px;padding:0!important;border:1px solid #cbd8e8!important;border-radius:10px!important;background:#edf5ff!important;color:#17365f!important;font-size:21px!important;display:grid;place-items:center;min-width:0}
+.sp-history-list{display:grid;gap:5px}.sp-history-row{display:grid;grid-template-columns:minmax(0,1fr) auto 36px;align-items:center;gap:8px;padding:8px 7px;border-bottom:1px solid #e8eef5;min-width:0}
+.sp-history-main,.sp-history-meta{display:flex;flex-direction:column;min-width:0;gap:2px}.sp-history-main b{font-size:14px;color:#17365f}.sp-history-main small,.sp-history-meta small{font-size:11px;color:#718096;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sp-history-meta{text-align:right}.sp-history-meta b{font-size:13px;color:#17365f}.sp-history-empty{padding:12px;text-align:center;color:#718096;font-size:13px}
 </style>
 
 <style>
