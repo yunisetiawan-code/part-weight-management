@@ -1286,7 +1286,7 @@ async function showTab(t){
  }
  if(t==='master')await showMasterPage('pic');
  if(t==='supplier'){await swInit();}
- if(t==='stoPart'){await spInit();}
+ if(t==='stoPart'){await spInit(); requestAnimationFrame(()=>window.scrollTo({top:0,behavior:'smooth'}));}
  if(t==='emptyPallet'){ $('epDate').value=$('epDate').value||new Date().toLocaleDateString('en-CA'); await epLoadPicsForSTO(); await epLoadHistory(); if(appRole==='admin')await epLoadMaster(); }
  if(t==='archive'){
   showArchiveType('home');
@@ -2828,6 +2828,17 @@ body:has(#spWork:not(.hidden)) #spWork{
   margin-bottom:0!important;
 }
 </style>
+
+<style id="sto-part-dashboard-gap-fix">
+/* STO PART: rapatkan konten tepat setelah navigasi dashboard. */
+body:has(#stoPart:not(.hidden)) .wrap{padding-top:8px!important;padding-bottom:18px!important}
+body:has(#stoPart:not(.hidden)) .dashboard-compact{margin-top:0!important;margin-bottom:8px!important}
+body:has(#stoPart:not(.hidden)) #stoPart{margin-top:0!important;padding-top:0!important}
+body:has(#stoPart:not(.hidden)) #stoPart>.card:first-child{margin-top:8px!important}
+body:has(#stoPart:not(.hidden)) #stoPart #spHome>.card:first-child{margin-top:10px!important}
+body:has(#stoPart:not(.hidden)) #stoPart #spHome>.card{margin-bottom:10px!important}
+body:has(#stoPart:not(.hidden)) .wrap{min-height:0!important}
+</style>
 </body></html>`);
  w.document.close();
  w.onload=()=>w.print();
@@ -3666,6 +3677,17 @@ body:has(#spWork:not(.hidden)) #spWork{
   padding-bottom:18px!important;
   margin-bottom:0!important;
 }
+</style>
+
+<style id="sto-part-dashboard-gap-fix">
+/* STO PART: rapatkan konten tepat setelah navigasi dashboard. */
+body:has(#stoPart:not(.hidden)) .wrap{padding-top:8px!important;padding-bottom:18px!important}
+body:has(#stoPart:not(.hidden)) .dashboard-compact{margin-top:0!important;margin-bottom:8px!important}
+body:has(#stoPart:not(.hidden)) #stoPart{margin-top:0!important;padding-top:0!important}
+body:has(#stoPart:not(.hidden)) #stoPart>.card:first-child{margin-top:8px!important}
+body:has(#stoPart:not(.hidden)) #stoPart #spHome>.card:first-child{margin-top:10px!important}
+body:has(#stoPart:not(.hidden)) #stoPart #spHome>.card{margin-bottom:10px!important}
+body:has(#stoPart:not(.hidden)) .wrap{min-height:0!important}
 </style>
 </body></html>
 
