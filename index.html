@@ -118,7 +118,7 @@ async function spCreateSession(){
  try{if(!spPreviewRows.length)throw Error('Preview checksheet terlebih dahulu.');spSelectedLocGroup=$('spZone').value;if(!spSelectedLocGroup)throw Error('Pilih kelompok lokasi yang akan diperiksa.');spSelectedZone=spSelectedLocGroup;const groupPics=await spLoadGroupPics(spSelectedLocGroup);if(!groupPics.length)throw Error('Master PIC untuk kelompok '+spSelectedLocGroup+' belum terdaftar. Isi dan simpan PIC saat preview upload.');if(!$('spPic').value)throw Error('Pilih PIC yang bertugas untuk kelompok lokasi ini.');const selectedRows=spPreviewRows.filter(x=>(x.rack||'').trim().slice(0,3).toUpperCase()===spSelectedLocGroup).sort((a,b)=>a.rack.localeCompare(b.rack,'id',{numeric:true,sensitivity:'base'}));if(!selectedRows.length)throw Error('Tidak ada item pada zona tersebut.');
  const u=await sb.auth.getUser();if(u.error||!u.data.user)throw Error('Sesi login tidak ditemukan.');
  const a=await sb.from('sto_part_sessions').insert({title:'STO PART - '+spSelectedZone,zone:spSelectedZone,sto_date:$('spDate').value,pic_name:$('spPic').value,status:'IN_PROGRESS',total_items:selectedRows.length,created_by:u.data.user.id}).select().single();if(a.error)throw a.error;spSessionId=a.data.id;
- const rows=selectedRows.map((x,i)=>({...x,session_id:spSessionId,seq_no:i+1,actual_qty:null,status:'PENDING'}));
+ const rows=selectedRows.map((x,i)=>({session_id:spSessionId,seq_no:i+1,rack:x.rack,part:x.part,name:x.name,qty:x.qty,actual_qty:null,status:'PENDING'}));
  for(let i=0;i<rows.length;i+=100){const q=await sb.from('sto_part_items').insert(rows.slice(i,i+100));if(q.error)throw q.error;}
  await spOpenSession(spSessionId);
  }catch(e){alert('Gagal membuat STO PART: '+(e.message||e));}
