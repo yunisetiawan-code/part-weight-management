@@ -152,11 +152,18 @@ async function spCreateSession(){
 let spHistoryData=[];
 async function spLoadHistory(){try{const r=await sb.from('sto_part_sessions').select('*').order('created_at',{ascending:false}).limit(100);if(r.error)throw r.error;spHistoryData=r.data||[];spRenderHistory();}catch(e){$('spHistory').textContent=e.message||e;}}
 function spRenderHistory(){const q=($('spHistorySearch')?.value||'').trim().toLowerCase(),dt=$('spHistoryDate')?.value||'';const rows=spHistoryData.filter(x=>(!q||[x.zone,x.title,x.pic_name,x.status].join(' ').toLowerCase().includes(q))&&(!dt||x.sto_date===dt));$('spHistoryCount').textContent=rows.length+' session';$('spHistoryRows').innerHTML=rows.map(x=>`<div class="sp-history-row"><div class="sp-history-main"><b>${spEsc(x.zone||x.title||'PRM')}</b><small>${spEsc(x.sto_date||'')} · ${spEsc(x.pic_name||'-')}</small></div><div class="sp-history-meta"><b>${Number(x.total_items||0).toLocaleString('id-ID')}</b><small>${x.status==='COMPLETED'?'Selesai':'Berjalan'}</small></div><button class="sp-icon-btn" title="Buka session" aria-label="Buka session" onclick="spOpenSession('${x.id}')">↗</button></div>`).join('')||'<div class="sp-history-empty">Tidak ada riwayat.</div>'; }
-async function spOpenSession(id){try{spSessionId=id;const [a,b]=await Promise.all([sb.from('sto_part_sessions').select('*').eq('id',id).single(),sb.from('sto_part_items').select('*').eq('session_id',id).order('seq_no')]);if(a.error||b.error)throw a.error||b.error;spCurrent=a.data;spRows=b.data||[];$('spHome').classList.add('hidden');$('spWork').classList.remove('hidden');$('spSessionTitle').textContent='LOKASI '+(spCurrent.zone||spCurrent.title); $('spSessionMeta').textContent=`${spCurrent.sto_date} • PIC: ${spCurrent.pic_name} • Dibuat: ${new Date(spCurrent.created_at).toLocaleString('id-ID')}`;const i=spRows.findIndex(x=>x.actual_qty===null);spRender(i<0?0:i);}catch(e){alert('Gagal membuka STO: '+e.message);}}
+let spLocationEntries=[];
+function spEscAttr(v){return String(v??'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/'/g,'&#39;');}
+function spLocationOptions(selected){const vals=[...new Set(spRows.map(x=>String(x.rack||'').trim()).filter(Boolean))];if(selected&&!vals.includes(selected))vals.unshift(selected);return vals.map(v=>`<option value="${spEscAttr(v)}" ${v===selected?'selected':''}>${spEsc(v)}</option>`).join('');}
+function spRenderLocationEntries(){const host=$('spLocationEntries');if(!host)return;host.innerHTML=spLocationEntries.map((r,i)=>`<div class="sp-location-row"><label>Titik ${i+1}</label><select aria-label="Lokasi titik ${i+1}" onchange="spLocationEntries[${i}].location=this.value">${spLocationOptions(r.location)}</select><input type="number" min="0" step="1" inputmode="numeric" placeholder="Qty aktual" value="${r.actual_qty??''}" aria-label="Qty titik ${i+1}" oninput="spLocationEntries[${i}].actual_qty=this.value;spUpdateLocationTotal()"><button type="button" class="sp-location-remove" onclick="spRemoveLocationEntry(${i})" ${spLocationEntries.length===1?'disabled':''}>HAPUS</button></div>`).join('');spUpdateLocationTotal();}
+function spAddLocationEntry(){spLocationEntries.push({location:spCurrent?.rack||'',actual_qty:''});spRenderLocationEntries();}
+function spRemoveLocationEntry(i){if(spLocationEntries.length<=1)return;spLocationEntries.splice(i,1);spRenderLocationEntries();}
+function spUpdateLocationTotal(){const filled=spLocationEntries.some(r=>String(r.actual_qty??'').trim()!=='');const total=spLocationEntries.reduce((a,r)=>a+(String(r.actual_qty??'').trim()===''?0:Number(r.actual_qty)||0),0);const el=$('spLocationTotal');if(el)el.textContent=total.toLocaleString('id-ID')+' PCS';const input=$('spDirectQty');if(input&&filled){input.value=String(total);spUseDirect();}else if(input&&!filled){input.value='';$('spCompare').textContent='Masukkan hasil aktual.';}}
+async function spOpenSession(id){try{spSessionId=id;const [a,b,c]=await Promise.all([sb.from('sto_part_sessions').select('*').eq('id',id).single(),sb.from('sto_part_items').select('*').eq('session_id',id).order('seq_no'),sb.from('sto_part_item_locations').select('*').eq('session_id',id).order('created_at')]);if(a.error||b.error||c.error)throw a.error||b.error||c.error;spCurrent=a.data;spRows=b.data||[];const byItem={};(c.data||[]).forEach(r=>(byItem[r.item_id]??=[]).push({location:r.location,actual_qty:String(r.actual_qty)}));spRows.forEach(x=>{x.location_entries=byItem[x.id]||(x.actual_qty!==null?[{location:x.rack||'',actual_qty:String(x.actual_qty)}]:[{location:x.rack||'',actual_qty:''}]);});$('spHome').classList.add('hidden');$('spWork').classList.remove('hidden');$('spSessionTitle').textContent='LOKASI '+(spCurrent.zone||spCurrent.title); $('spSessionMeta').textContent=`${spCurrent.sto_date} • PIC: ${spCurrent.pic_name} • Dibuat: ${new Date(spCurrent.created_at).toLocaleString('id-ID')}`;const i=spRows.findIndex(x=>x.actual_qty===null);spRender(i<0?0:i);}catch(e){alert('Gagal membuka STO: '+e.message);}}
 function spCalc(){const p=Number($('spPcsBox').value)||0,b=Number($('spBoxCount').value)||0,t=p*b;$('spCalcTotal').textContent=t.toLocaleString('id-ID');if($('spCalcFormula'))$('spCalcFormula').textContent=`${p} × ${b} = ${t}`;$('spDirectQty').value=String(t);spCompare(t);}
 function spUseDirect(){if($('spDirectQty').value!=='')spCompare(Number($('spDirectQty').value));}
 function spCompare(v){const d=v-Number(spCurrent.qty);$('spCompare').className='notice '+(d===0?'ok':'err');$('spCompare').textContent=`Aktual ${v} • Checksheet ${spCurrent.qty} • Selisih ${d>0?'+':''}${d} • ${d===0?'OK':'NG'}`;}
-function spRender(i){if(!spRows.length)return;spCurrentIndex=Math.max(0,Math.min(i,spRows.length-1));spCurrent=spRows[spCurrentIndex];const done=spRows.filter(x=>x.actual_qty!==null).length,p=Math.round(done/spRows.length*100);$('spProgressText').textContent=`${done} / ${spRows.length} ITEM`;$('spProgressPct').textContent=p+'%';$('spProgressBar').style.width=p+'%';$('spProgressSub').textContent=`${spRows.length-done} item belum diperiksa`;$('spItemIndex').textContent=`ITEM ${spCurrentIndex+1} / ${spRows.length}`;$('spRack').textContent=(spCurrent.rack||'-');$('spPartInfo').textContent=`ITEM: ${spCurrent.part||'-'}`;$('spDescription').textContent=spCurrent.name||'-';$('spSheetQty').textContent=Number(spCurrent.qty).toLocaleString('id-ID')+' PCS';$('spPcsBox').value='';$('spBoxCount').value='';$('spDirectQty').value=spCurrent.actual_qty??'';$('spCalcTotal').textContent='0';if($('spCalcFormula'))$('spCalcFormula').textContent='0 × 0 = 0';if(spCurrent.actual_qty!==null)spCompare(Number(spCurrent.actual_qty));else $('spCompare').textContent='Masukkan hasil aktual.';
+function spRender(i){if(!spRows.length)return;spCurrentIndex=Math.max(0,Math.min(i,spRows.length-1));spCurrent=spRows[spCurrentIndex];const done=spRows.filter(x=>x.actual_qty!==null).length,p=Math.round(done/spRows.length*100);$('spProgressText').textContent=`${done} / ${spRows.length} ITEM`;$('spProgressPct').textContent=p+'%';$('spProgressBar').style.width=p+'%';$('spProgressSub').textContent=`${spRows.length-done} item belum diperiksa`;$('spItemIndex').textContent=`ITEM ${spCurrentIndex+1} / ${spRows.length}`;$('spRack').textContent=(spCurrent.rack||'-');$('spPartInfo').textContent=`ITEM: ${spCurrent.part||'-'}`;$('spDescription').textContent=spCurrent.name||'-';$('spSheetQty').textContent=Number(spCurrent.qty).toLocaleString('id-ID')+' PCS';$('spPcsBox').value='';$('spBoxCount').value='';$('spDirectQty').value=spCurrent.actual_qty??'';spLocationEntries=(spCurrent.location_entries||[{location:spCurrent.rack||'',actual_qty:spCurrent.actual_qty===null?'':String(spCurrent.actual_qty)}]).map(x=>({...x}));spRenderLocationEntries();$('spCalcTotal').textContent='0';if($('spCalcFormula'))$('spCalcFormula').textContent='0 × 0 = 0';if(spCurrent.actual_qty!==null)spCompare(Number(spCurrent.actual_qty));else $('spCompare').textContent='Masukkan hasil aktual.';
  $('spItemList').innerHTML=spRows.map((x,j)=>`<div class="record"><b>${j+1}. ${spEsc(x.rack)}</b> • ${spEsc(x.part)}<br><small>Checksheet ${x.qty} • ${x.actual_qty===null?'BELUM CEK':`Aktual ${x.actual_qty} – ${x.status}`}</small> <button class="secondary smallbtn" onclick="spRender(${j})">BUKA / KOREKSI</button>${x.actual_qty!==null?`<button class="danger smallbtn" onclick="spDeleteItem('${x.id}')">HAPUS HASIL</button>`:''}</div>`).join('');}
 let spSaving=false,spAutoNextTimer=null;
 function spShowSavedPopup(v,delta,status,nextIndex,sheetQty){
@@ -179,14 +186,19 @@ async function spSaveCurrent(){
  if(spSaving||!spCurrent)return;
  const btn=document.querySelector('.sp-save-btn');
  const direct=$('spDirectQty').value;
- const v=direct!==''?Number(direct):(Number($('spPcsBox').value)||0)*(Number($('spBoxCount').value)||0);
- if(!Number.isFinite(v)||v<0||(direct===''&&!$('spPcsBox').value&&!$('spBoxCount').value)){showMessagePopup('Masukkan hasil aktual yang valid.',true);return;}
+ const hasLocationInput=spLocationEntries.some(x=>String(x.actual_qty??'').trim()!=='');
+ const v=hasLocationInput?spLocationEntries.reduce((a,x)=>a+(String(x.actual_qty??'').trim()===''?0:Number(x.actual_qty)),0):(direct!==''?Number(direct):(Number($('spPcsBox').value)||0)*(Number($('spBoxCount').value)||0));
+ if(!Number.isFinite(v)||v<0||( !hasLocationInput && direct==='' && !$('spPcsBox').value && !$('spBoxCount').value)){showMessagePopup('Masukkan qty aktual minimal pada satu titik lokasi.',true);return;}
+ if(hasLocationInput&&spLocationEntries.some(x=>!String(x.location||'').trim()||String(x.actual_qty??'').trim()===''||!Number.isFinite(Number(x.actual_qty))||Number(x.actual_qty)<0)){showMessagePopup('Lengkapi lokasi dan qty pada setiap titik. Hapus baris yang tidak digunakan.',true);return;}
  spSaving=true;if(btn){btn.disabled=true;btn.textContent='MENYIMPAN...';}
  const d=v-Number(spCurrent.qty),status=d===0?'OK':'NG';
  try{
   const r=await sb.from('sto_part_items').update({actual_qty:v,variance:d,status,checked_at:new Date().toISOString()}).eq('id',spCurrent.id);
   if(r.error)throw r.error;
-  Object.assign(spCurrent,{actual_qty:v,variance:d,status,checked_at:new Date().toISOString()});
+  const delLoc=await sb.from('sto_part_item_locations').delete().eq('item_id',spCurrent.id);if(delLoc.error)throw delLoc.error;
+  const entries=hasLocationInput?spLocationEntries.map(x=>({session_id:spSessionId,item_id:spCurrent.id,location:String(x.location).trim(),actual_qty:Number(x.actual_qty)})):[{session_id:spSessionId,item_id:spCurrent.id,location:spCurrent.rack||'',actual_qty:v}];
+  const insLoc=await sb.from('sto_part_item_locations').insert(entries);if(insLoc.error)throw insLoc.error;
+  Object.assign(spCurrent,{actual_qty:v,variance:d,status,checked_at:new Date().toISOString(),location_entries:entries.map(x=>({location:x.location,actual_qty:String(x.actual_qty)}))});
   spRows[spCurrentIndex]=spCurrent;
   const n=spRows.findIndex((x,j)=>j>spCurrentIndex&&x.actual_qty===null);
   spRenderSavedList();
@@ -199,7 +211,7 @@ async function spSaveCurrent(){
 }
 function spRenderSavedList(){const el=$('spItemList');if(!el)return;el.innerHTML=spRows.map((x,j)=>`<div class="record"><b>${j+1}. ${spEsc(x.rack)}</b> • ${spEsc(x.part)}<br><small>Checksheet ${x.qty} • ${x.actual_qty===null?'BELUM CEK':`Aktual ${x.actual_qty} – ${x.status}`}</small> <button class="secondary smallbtn" onclick="spRender(${j})">BUKA / KOREKSI</button>${x.actual_qty!==null?`<button class="danger smallbtn" onclick="spDeleteItem('${x.id}')">HAPUS HASIL</button>`:''}</div>`).join('');}
 function spMove(d){if(d>0){const n=spRows.findIndex((x,j)=>j>spCurrentIndex&&x.actual_qty===null);if(n<0){alert('Tidak ada item berikutnya yang belum dicek.');return;}spRender(n);}else spRender(spCurrentIndex-1);}
-async function spDeleteItem(id){if(!confirm('Hapus hasil aktual? Item akan kembali BELUM CEK.'))return;const r=await sb.from('sto_part_items').update({actual_qty:null,variance:null,status:'PENDING',checked_at:null}).eq('id',id);if(r.error){alert(r.error.message);return;}const i=spRows.findIndex(x=>x.id===id);Object.assign(spRows[i],{actual_qty:null,variance:null,status:'PENDING',checked_at:null});spRender(i);}
+async function spDeleteItem(id){if(!confirm('Hapus hasil aktual? Item akan kembali BELUM CEK.'))return;const dl=await sb.from('sto_part_item_locations').delete().eq('item_id',id);if(dl.error){alert(dl.error.message);return;}const r=await sb.from('sto_part_items').update({actual_qty:null,variance:null,status:'PENDING',checked_at:null}).eq('id',id);if(r.error){alert(r.error.message);return;}const i=spRows.findIndex(x=>x.id===id);Object.assign(spRows[i],{actual_qty:null,variance:null,status:'PENDING',checked_at:null});spRender(i);}
 async function spCompleteSession(){const n=spRows.filter(x=>x.actual_qty===null).length;if(n){alert(`Belum bisa finalisasi. Masih ${n} item belum diperiksa.`);return;}if(!confirm(`Semua ${spRows.length} item selesai. Finalisasi STO PART?`))return;const r=await sb.from('sto_part_sessions').update({status:'COMPLETED',completed_at:new Date().toISOString()}).eq('id',spSessionId);if(r.error){alert(r.error.message);return;}alert('STO PART berhasil difinalisasi.');spBackHome();}
 function spBackHome(){$('spWork').classList.add('hidden');$('spHome').classList.remove('hidden');spLoadHistory();}
 
@@ -3303,6 +3315,7 @@ async function epToggleMaster(table,id,is_active){const r=await sb.from(table).u
      <button type="button" class="sp-save-btn" onclick="spSaveCurrent()">✓ SIMPAN</button>
     </section>
    </div>
+   <section class="sp-multi-location-card"><div class="sp-multi-location-head"><b>INPUT AKTUAL PER TITIK LOKASI</b><button type="button" onclick="spAddLocationEntry()">+ TAMBAH TITIK</button></div><div id="spLocationEntries"></div><div class="sp-multi-location-total"><span>TOTAL AKTUAL</span><b id="spLocationTotal">0 PCS</b></div><small>Qty dari setiap titik dijumlahkan otomatis untuk dibandingkan dengan checksheet.</small></section>
    <div class="sp-nav-status"><button type="button" class="sp-arrow-btn" onclick="spMove(-1)" aria-label="Item sebelumnya">‹</button><div id="spCompare" class="notice sp-compare">Masukkan hasil aktual.</div><button type="button" class="sp-arrow-btn" onclick="spMove(1)" aria-label="Item berikutnya">›</button></div>
    
   </div>
@@ -3655,3 +3668,21 @@ body:has(#spWork:not(.hidden)) #spWork{
 }
 </style>
 </body></html>
+
+<style id="sp-multi-location-and-readable-text">
+#spWork .sp-loc-line b{font-size:clamp(27px,7vw,36px)!important;font-weight:950!important;letter-spacing:.2px}
+#spWork .sp-part-line{font-size:clamp(16px,4.2vw,19px)!important;line-height:1.35!important;gap:6px 10px}
+#spWork .sp-part-line b{font-size:1.05em!important;font-weight:900!important}
+.sp-multi-location-card{margin-top:12px;padding:12px;border:1.5px solid #cbdced;border-radius:14px;background:#f8fbff}
+.sp-multi-location-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;color:#17365f;font-size:13px}
+.sp-multi-location-head button{padding:9px 10px;font-size:12px;white-space:nowrap}
+.sp-location-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,.72fr) auto;gap:7px;align-items:end;padding:7px 0;border-bottom:1px solid #e2eaf3}
+.sp-location-row label{grid-column:1/-1;margin:0;font-size:12px;color:#526276}
+.sp-location-row select,.sp-location-row input{min-width:0;padding:10px 8px;font-size:14px;border-radius:9px}
+.sp-location-remove{padding:10px 8px!important;font-size:11px!important;background:#fff0f0!important;color:#a52a2a!important}
+.sp-location-remove:disabled{display:none}
+.sp-multi-location-total{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:10px;border-radius:10px;background:#e5f1ff;color:#17365f;font-weight:900}
+.sp-multi-location-total b{font-size:20px;color:#1769aa}
+.sp-multi-location-card>small{display:block;color:#64748b;font-size:11px;margin-top:7px;line-height:1.4}
+@media(max-width:380px){.sp-multi-location-head{font-size:11px}.sp-multi-location-head button{font-size:11px;padding:8px 7px}.sp-location-row{grid-template-columns:minmax(0,1fr) minmax(78px,.7fr) auto;gap:5px}.sp-location-row select,.sp-location-row input{font-size:13px;padding:9px 6px}.sp-location-remove{padding:9px 6px!important}}
+</style>
