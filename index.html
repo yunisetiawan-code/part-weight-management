@@ -2805,6 +2805,17 @@ body.sp-keyboard-open #spWork .sp-direct-frame .sp-save-btn{position:static!impo
 body.sp-keyboard-open #spWork .sp-compare{margin:5px 0!important}
 @media(max-width:380px){body.sp-keyboard-open #spWork .sp-input-layout{grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr)!important}}
 </style>
+
+<style id="sp-footer-no-overlap-final">
+/* STO PART: footer global tidak boleh menimpa area kerja operator. */
+body:has(#spWork:not(.hidden)) .bottom{
+  display:none!important;
+}
+body:has(#spWork:not(.hidden)) #spWork{
+  padding-bottom:18px!important;
+  margin-bottom:0!important;
+}
+</style>
 </body></html>`);
  w.document.close();
  w.onload=()=>w.print();
@@ -3632,4 +3643,15 @@ body.sp-keyboard-open #spWork #spSavedNotice{display:none!important}
  window.addEventListener('resize',sync);
 })();
 </script>
+
+<style id="sp-footer-no-overlap-final">
+/* STO PART: footer global tidak boleh menimpa area kerja operator. */
+body:has(#spWork:not(.hidden)) .bottom{
+  display:none!important;
+}
+body:has(#spWork:not(.hidden)) #spWork{
+  padding-bottom:18px!important;
+  margin-bottom:0!important;
+}
+</style>
 </body></html>
