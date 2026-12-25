@@ -146,7 +146,7 @@ function spShowSavedPopup(v,delta,status,nextIndex,sheetQty){
  <button type="button" id="spSavePopupOk" style="width:100%;border:0;border-radius:12px;background:#1769aa;color:#fff;padding:14px;font-size:17px;font-weight:850">OK</button>
  </div>`;
  document.body.appendChild(popup);
- const finish=()=>{popup.remove();if(nextIndex>=0){spRender(nextIndex);setTimeout(()=>{const input=$('spDirectQty');if(input){input.focus({preventScroll:true});input.select();}},180);}else{const input=$('spDirectQty');if(input){input.blur();}}};
+ const finish=()=>{popup.remove();if(nextIndex>=0){spRender(nextIndex);const input=$('spDirectQty');if(input){input.setAttribute('inputmode','numeric');input.focus({preventScroll:true});input.select();}}else{const input=$('spDirectQty');if(input){input.blur();}}};
  $('spSavePopupOk').addEventListener('click',finish);
 }
 async function spSaveCurrent(){
