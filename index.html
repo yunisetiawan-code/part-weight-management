@@ -3556,4 +3556,37 @@ body.sp-keyboard-open #spWork .sp-direct-frame h3{margin:0!important}
   });
 })();
 </script>
+
+<style id="sp-final-calculator-keyboard-visible">
+/* Keep calculator and actual quantity side-by-side while Android keyboard is open. */
+body.sp-keyboard-open #spWork .sp-input-layout{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:6px!important;margin:4px 0 0!important;align-items:stretch!important}
+body.sp-keyboard-open #spWork .sp-calc-frame{display:flex!important;visibility:visible!important;opacity:1!important;flex-direction:column!important;min-width:0!important;padding:5px!important}
+body.sp-keyboard-open #spWork .sp-calc-frame .sp-frame-title{display:block!important;padding:6px!important;font-size:.76rem!important}
+body.sp-keyboard-open #spWork .sp-calc-fields{display:grid!important;grid-template-columns:1fr 1fr!important;gap:5px!important;padding:6px!important}
+body.sp-keyboard-open #spWork .sp-calc-fields label{font-size:.68rem!important;line-height:1.1!important}
+body.sp-keyboard-open #spWork .sp-calc-fields input{display:block!important;width:100%!important;min-width:0!important;min-height:38px!important;box-sizing:border-box!important;padding:5px!important;font-size:.95rem!important}
+body.sp-keyboard-open #spWork .sp-total-box{grid-column:1/-1!important;display:flex!important;justify-content:space-between!important;align-items:center!important;padding:5px 7px!important;min-height:34px!important}
+body.sp-keyboard-open #spWork .sp-total-box .total{font-size:1.25rem!important}
+body.sp-keyboard-open #spWork .sp-direct-frame{display:flex!important;flex-direction:column!important;min-width:0!important;padding:6px!important;gap:5px!important;position:relative!important}
+body.sp-keyboard-open #spWork .sp-direct-frame h3{font-size:.78rem!important;margin:0!important}
+body.sp-keyboard-open #spWork .sp-direct-frame #spDirectQty{display:block!important;width:100%!important;min-width:0!important;min-height:42px!important;box-sizing:border-box!important;padding:5px!important;font-size:1.05rem!important}
+body.sp-keyboard-open #spWork .sp-direct-frame .sp-save-btn{display:block!important;position:static!important;inset:auto!important;transform:none!important;width:100%!important;max-width:none!important;min-height:40px!important;margin:2px 0 0!important;padding:5px!important;font-size:.78rem!important;box-shadow:none!important}
+body.sp-keyboard-open #spWork .sp-nav-status{display:grid!important;grid-template-columns:30px minmax(0,1fr) 30px!important;gap:4px!important;margin-top:5px!important}
+body.sp-keyboard-open #spWork .sp-arrow-btn{min-height:30px!important;font-size:22px!important}
+body.sp-keyboard-open #spWork .sp-compare{min-height:30px!important;padding:3px!important;font-size:.62rem!important}
+body.sp-keyboard-open #spWork #spSavedNotice{display:none!important}
+@media(max-width:380px){body.sp-keyboard-open #spWork .sp-input-layout{grid-template-columns:minmax(0,.98fr) minmax(0,1.02fr)!important}body.sp-keyboard-open #spWork .sp-frame-title{font-size:.7rem!important}body.sp-keyboard-open #spWork .sp-calc-fields label{font-size:.62rem!important}body.sp-keyboard-open #spWork .sp-direct-frame .sp-save-btn{font-size:.72rem!important}}
+</style>
+<script id="sp-calculator-keyboard-focus-handler">
+(function(){
+ const ids=['spDirectQty','spPcsBox','spBoxCount'];
+ const fields=ids.map(id=>document.getElementById(id)).filter(Boolean);
+ if(!fields.length)return;
+ const isEntry=el=>fields.includes(el);
+ function sync(){document.body.classList.toggle('sp-keyboard-open',isEntry(document.activeElement));}
+ fields.forEach(el=>{el.addEventListener('focus',()=>document.body.classList.add('sp-keyboard-open'));el.addEventListener('blur',()=>setTimeout(sync,100));});
+ if(window.visualViewport){window.visualViewport.addEventListener('resize',sync);window.visualViewport.addEventListener('scroll',sync);}
+ window.addEventListener('resize',sync);
+})();
+</script>
 </body></html>
