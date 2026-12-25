@@ -2693,6 +2693,66 @@ function swPeriodPrint(){
 .sp-auto-hint{display:none!important}
 @media(max-width:380px){.sp-input-layout{grid-template-columns:minmax(0,1.12fr) minmax(116px,.88fr);gap:6px}.sp-frame-title{font-size:.82rem}.sp-calc-fields{padding:7px}.sp-calc-fields label{font-size:.72rem}.sp-direct-frame{padding:8px}.sp-direct-frame h3{font-size:.86rem}.sp-direct-frame input{font-size:1.2rem}.sp-save-btn{font-size:.78rem!important}.sp-loc-line b{font-size:1.3rem}}
 </style>
+
+<style id="sp-keyboard-safe-layout">
+/* Operator-first viewport: keep Save reachable while Android numeric keyboard is open. */
+#spWork .sp-item-compact{padding:7px 9px!important;margin:0 0 6px!important}
+#spWork .sp-loc-line b{font-size:1.28rem!important}
+#spWork .sp-part-line{font-size:.75rem!important;line-height:1.2!important}
+#spWork .sp-input-layout{margin-top:5px!important}
+#spWork .sp-calc-frame,#spWork .sp-direct-frame{border-radius:14px!important}
+#spWork .sp-direct-frame{gap:7px!important}
+#spWork .sp-save-btn{min-height:46px!important}
+body.sp-keyboard-open header{display:none!important}
+body.sp-keyboard-open #spWork>.card:first-child{display:none!important}
+body.sp-keyboard-open #spWork>.card:nth-of-type(3),
+body.sp-keyboard-open #spWork>.card:nth-of-type(4){display:none!important}
+body.sp-keyboard-open #spWork>.card:nth-of-type(2){padding:6px!important;margin:0!important;border-radius:12px!important;box-shadow:none!important}
+body.sp-keyboard-open #spWork .sp-item-compact{padding:5px 8px!important;margin:0 0 5px!important}
+body.sp-keyboard-open #spWork .sp-loc-line b{font-size:1.12rem!important}
+body.sp-keyboard-open #spWork .sp-part-line{font-size:.68rem!important;gap:2px 6px!important}
+body.sp-keyboard-open #spWork .sp-item-compact>.pill{font-size:.65rem!important;padding:3px 7px!important;margin-top:2px!important}
+body.sp-keyboard-open #spWork .sp-input-layout{display:block!important;margin:0!important}
+body.sp-keyboard-open #spWork .sp-calc-frame{display:none!important}
+body.sp-keyboard-open #spWork .sp-direct-frame{padding:6px 8px!important;border-width:1px!important;gap:5px!important;background:#f4faff!important}
+body.sp-keyboard-open #spWork .sp-direct-frame h3{font-size:.78rem!important}
+body.sp-keyboard-open #spWork .sp-direct-frame input{font-size:1.12rem!important;min-height:42px!important;padding:6px!important}
+body.sp-keyboard-open #spWork .sp-save-btn{position:fixed!important;z-index:9999!important;right:12px!important;bottom:calc(var(--sp-vv-bottom, 0px) + 8px)!important;width:46vw!important;max-width:260px!important;min-height:48px!important;margin:0!important;border-radius:12px!important;box-shadow:0 3px 12px #0004!important;font-size:.9rem!important}
+body.sp-keyboard-open #spWork .sp-nav-status{grid-template-columns:34px minmax(0,1fr) 34px!important;margin-top:5px!important;gap:5px!important}
+body.sp-keyboard-open #spWork .sp-arrow-btn{min-height:34px!important}
+body.sp-keyboard-open #spWork .sp-compare{min-height:34px!important;font-size:.68rem!important;padding:4px!important}
+body.sp-keyboard-open #spWork #spSavedNotice{display:none!important}
+@media(max-width:380px){body.sp-keyboard-open #spWork .sp-direct-frame input{font-size:1rem!important}body.sp-keyboard-open #spWork .sp-save-btn{width:48vw!important;right:8px!important}}
+</style>
+<script id="sp-keyboard-viewport-handler">
+(function(){
+ const input=document.getElementById('spDirectQty');
+ if(!input)return;
+ const vv=window.visualViewport;
+ let focusTimer=null;
+ function update(){
+   const focused=document.activeElement===input;
+   let keyboardOpen=focused;
+   if(vv){
+     const covered=Math.max(0,window.innerHeight-(vv.height+vv.offsetTop));
+     document.documentElement.style.setProperty('--sp-vv-bottom',covered+'px');
+     keyboardOpen=focused && (covered>90 || vv.height<window.innerHeight-120);
+   }
+   document.body.classList.toggle('sp-keyboard-open',keyboardOpen);
+ }
+ input.addEventListener('focus',()=>{
+   clearTimeout(focusTimer);
+   document.body.classList.add('sp-keyboard-open');
+   focusTimer=setTimeout(()=>{update();},180);
+ });
+ input.addEventListener('blur',()=>{clearTimeout(focusTimer);setTimeout(update,120);});
+ if(vv){vv.addEventListener('resize',update);vv.addEventListener('scroll',update);}
+ window.addEventListener('resize',update);
+ document.addEventListener('visibilitychange',update);
+ update();
+})();
+</script>
+
 </body></html>`);
  w.document.close();
  w.onload=()=>w.print();
@@ -3314,4 +3374,64 @@ async function epToggleMaster(table,id,is_active){const r=await sb.from(table).u
  #spWork .sp-save-btn{font-size:.78rem!important}
 }
 </style>
+
+<style id="sp-keyboard-safe-layout">
+/* Operator-first viewport: keep Save reachable while Android numeric keyboard is open. */
+#spWork .sp-item-compact{padding:7px 9px!important;margin:0 0 6px!important}
+#spWork .sp-loc-line b{font-size:1.28rem!important}
+#spWork .sp-part-line{font-size:.75rem!important;line-height:1.2!important}
+#spWork .sp-input-layout{margin-top:5px!important}
+#spWork .sp-calc-frame,#spWork .sp-direct-frame{border-radius:14px!important}
+#spWork .sp-direct-frame{gap:7px!important}
+#spWork .sp-save-btn{min-height:46px!important}
+body.sp-keyboard-open header{display:none!important}
+body.sp-keyboard-open #spWork>.card:first-child{display:none!important}
+body.sp-keyboard-open #spWork>.card:nth-of-type(3),
+body.sp-keyboard-open #spWork>.card:nth-of-type(4){display:none!important}
+body.sp-keyboard-open #spWork>.card:nth-of-type(2){padding:6px!important;margin:0!important;border-radius:12px!important;box-shadow:none!important}
+body.sp-keyboard-open #spWork .sp-item-compact{padding:5px 8px!important;margin:0 0 5px!important}
+body.sp-keyboard-open #spWork .sp-loc-line b{font-size:1.12rem!important}
+body.sp-keyboard-open #spWork .sp-part-line{font-size:.68rem!important;gap:2px 6px!important}
+body.sp-keyboard-open #spWork .sp-item-compact>.pill{font-size:.65rem!important;padding:3px 7px!important;margin-top:2px!important}
+body.sp-keyboard-open #spWork .sp-input-layout{display:block!important;margin:0!important}
+body.sp-keyboard-open #spWork .sp-calc-frame{display:none!important}
+body.sp-keyboard-open #spWork .sp-direct-frame{padding:6px 8px!important;border-width:1px!important;gap:5px!important;background:#f4faff!important}
+body.sp-keyboard-open #spWork .sp-direct-frame h3{font-size:.78rem!important}
+body.sp-keyboard-open #spWork .sp-direct-frame input{font-size:1.12rem!important;min-height:42px!important;padding:6px!important}
+body.sp-keyboard-open #spWork .sp-save-btn{position:fixed!important;z-index:9999!important;right:12px!important;bottom:calc(var(--sp-vv-bottom, 0px) + 8px)!important;width:46vw!important;max-width:260px!important;min-height:48px!important;margin:0!important;border-radius:12px!important;box-shadow:0 3px 12px #0004!important;font-size:.9rem!important}
+body.sp-keyboard-open #spWork .sp-nav-status{grid-template-columns:34px minmax(0,1fr) 34px!important;margin-top:5px!important;gap:5px!important}
+body.sp-keyboard-open #spWork .sp-arrow-btn{min-height:34px!important}
+body.sp-keyboard-open #spWork .sp-compare{min-height:34px!important;font-size:.68rem!important;padding:4px!important}
+body.sp-keyboard-open #spWork #spSavedNotice{display:none!important}
+@media(max-width:380px){body.sp-keyboard-open #spWork .sp-direct-frame input{font-size:1rem!important}body.sp-keyboard-open #spWork .sp-save-btn{width:48vw!important;right:8px!important}}
+</style>
+<script id="sp-keyboard-viewport-handler">
+(function(){
+ const input=document.getElementById('spDirectQty');
+ if(!input)return;
+ const vv=window.visualViewport;
+ let focusTimer=null;
+ function update(){
+   const focused=document.activeElement===input;
+   let keyboardOpen=focused;
+   if(vv){
+     const covered=Math.max(0,window.innerHeight-(vv.height+vv.offsetTop));
+     document.documentElement.style.setProperty('--sp-vv-bottom',covered+'px');
+     keyboardOpen=focused && (covered>90 || vv.height<window.innerHeight-120);
+   }
+   document.body.classList.toggle('sp-keyboard-open',keyboardOpen);
+ }
+ input.addEventListener('focus',()=>{
+   clearTimeout(focusTimer);
+   document.body.classList.add('sp-keyboard-open');
+   focusTimer=setTimeout(()=>{update();},180);
+ });
+ input.addEventListener('blur',()=>{clearTimeout(focusTimer);setTimeout(update,120);});
+ if(vv){vv.addEventListener('resize',update);vv.addEventListener('scroll',update);}
+ window.addEventListener('resize',update);
+ document.addEventListener('visibilitychange',update);
+ update();
+})();
+</script>
+
 </body></html>
