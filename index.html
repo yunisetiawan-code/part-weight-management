@@ -115,24 +115,29 @@ async function spPreviewFile(){
  }catch(e){$('spPreview').innerHTML=`<div class="notice err">${spEsc(e.message||e)}</div>`;$('spCreateBtn').classList.add('hidden');$('spZoneWrap').classList.add('hidden');}
 }
 function spCompareRackLocation(a,b){
- // Format lokasi PRM: PRM-[RAK]-[KOLOM]-[LEVEL].
- // Prioritas fisik: selesaikan KOLOM 01 untuk semua rak (rak 01,02,03...),
- // lalu KOLOM 02 untuk semua rak, dst. Di tiap rak urutkan level naik.
- // Contoh: PRM01-01-01, PRM01-01-02, PRM02-01-01, PRM03-01-01,
- // kemudian PRM01-02-01, PRM02-02-01, dan seterusnya.
+ // Format lokasi PRM: PRM[RAK]-[LEVEL]-[KOLOM].
+ // Urutan pemeriksaan fisik: KOLOM -> RAK -> LEVEL.
+ // Contoh: PRM01-02-01 = Rak 01, Level 02, Kolom 01.
+ // Selesaikan semua rak pada Kolom 01 (tiap rak level 01,02,03...)
+ // baru lanjut ke Kolom 02.
  const parts=v=>String(v||'').trim().toUpperCase().match(/[A-Z]+|\d+/g)||[];
  const A=parts(a),B=parts(b);
  const num=(x,i)=>Number(x[i]||0);
- const prefixA=A[0]||'',prefixB=B[0]||'';
- const prefixCmp=prefixA.localeCompare(prefixB,'id',{sensitivity:'base'});
+ const prefixCmp=String(A[0]||'').localeCompare(String(B[0]||''),'id',{sensitivity:'base'});
  if(prefixCmp)return prefixCmp;
- // Token angka: [1]=rak, [2]=kolom, [3]=level.
- const keysA=[num(A,2),num(A,1),num(A,3)];
- const keysB=[num(B,2),num(B,1),num(B,3)];
+ // Token: [0]=PRM, [1]=RAK, [2]=LEVEL, [3]=KOLOM.
+ const keysA=[num(A,3),num(A,1),num(A,2)];
+ const keysB=[num(B,3),num(B,1),num(B,2)];
  for(let i=0;i<3;i++){const d=keysA[i]-keysB[i];if(d)return d;}
- // Fallback untuk format lokasi yang memiliki token tambahan.
+ // Fallback untuk format lokasi dengan token tambahan.
  const n=Math.max(A.length,B.length);
- for(let i=4;i<n;i++){if(A[i]===undefined)return -1;if(B[i]===undefined)return 1;const an=/^\d+$/.test(A[i]),bn=/^\d+$/.test(B[i]);const d=an&&bn?Number(A[i])-Number(B[i]):String(A[i]).localeCompare(String(B[i]),'id',{numeric:true,sensitivity:'base'});if(d)return d;}
+ for(let i=4;i<n;i++){
+  if(A[i]===undefined)return -1;
+  if(B[i]===undefined)return 1;
+  const an=/^\d+$/.test(A[i]),bn=/^\d+$/.test(B[i]);
+  const d=an&&bn?Number(A[i])-Number(B[i]):String(A[i]).localeCompare(String(B[i]),'id',{numeric:true,sensitivity:'base'});
+  if(d)return d;
+ }
  return 0;
 }
 async function spCreateSession(){
