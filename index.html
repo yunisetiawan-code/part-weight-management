@@ -193,7 +193,8 @@ async function spRenderLineQuickList(){
   const done=sess&&String(sess.status||'').toUpperCase()==='COMPLETED';
   const names=spMasterPicCache[g]||[];const noPic=!names.length;
   const status=sess?(done?'SELESAI':'BERJALAN'):(noPic?'TANPA PIC':'BELUM STO');
-  return `<button type="button" class="sp-line-select-card ${done?'is-done':''}" data-line="${spEsc(g)}" data-no-pic="${noPic?1:0}" onclick="spChooseLineGroup('${spEsc(g)}','${sess?.id||''}')"><span class="sp-line-select-code">${spEsc(g)}</span><span class="sp-line-select-count">${rows.length.toLocaleString('id-ID')} item</span><span class="sp-line-select-status ${done?'done':noPic?'missing':sess?'running':'ready'}">${done?'✓ ':''}${status}</span></button>`;
+  const picLabel=names.length?names.join(', '):'';
+  return `<button type="button" class="sp-line-select-card ${done?'is-done':''}" data-line="${spEsc(g)}" data-no-pic="${noPic?1:0}" data-pic="${spEsc(picLabel.toLowerCase())}" onclick="spChooseLineGroup('${spEsc(g)}','${sess?.id||''}')"><span class="sp-line-select-code">${spEsc(g)}</span><span class="sp-line-select-count">${rows.length.toLocaleString('id-ID')} item</span>${names.length?`<span class="sp-line-select-pic">PIC: ${spEsc(picLabel)}</span>`:''}<span class="sp-line-select-status ${done?'done':noPic?'missing':sess?'running':'ready'}">${done?'✓ ':''}${status}</span></button>`;
  }).join('')+`</div><div id="spLinePickDetail" class="sp-line-pick-detail hidden"></div>`;
  spApplyLineQuickFilter();
 }
@@ -4178,6 +4179,12 @@ body.sp-keyboard-open #spWork .sp-location-row select,body.sp-keyboard-open #spW
 @media(max-width:380px){#spLineQuickList .sp-line-picker-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important;}#spLineQuickList button.sp-line-select-card{min-height:76px!important;padding:8px!important;}#spLineQuickList .sp-line-select-code{font-size:14px!important;}#spLineQuickList .sp-line-filter-tabs button{font-size:9px!important;}}
 </style>
 
+
+<style id="sp-line-picker-pic-filter-fix">
+#spLineQuickList .sp-line-select-pic{display:block!important;width:100%;font-size:10px!important;line-height:1.35!important;color:#24618e!important;font-weight:700!important;overflow-wrap:anywhere!important;margin-top:1px!important;}
+#spLineQuickList .sp-line-select-card[data-no-pic="1"] .sp-line-select-pic{display:none!important;}
+#spLineQuickList .sp-line-select-card{height:auto!important;min-height:90px!important;}
+</style>
 </body></html>
 
 <style id="sp-multi-location-and-readable-text">
