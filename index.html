@@ -85,7 +85,7 @@ async function spOpenPicMaster(){
   $('spPicMasterList').innerHTML=groups.map(g=>{
    const names=(a.data||[]).filter(x=>x.location_group===g&&x.active).map(x=>x.pic_name);
    const off=ignored.has(g);
-   return `<div class="modelbox"><div class="topline"><b>${spEsc(g)}</b><span class="pill">${off?'DIABAIKAN':'AKTIF'}</span></div>${off?'<div class="muted">Tidak masuk pilihan lokasi MP.</div>':`<div style="margin:6px 0">${names.map(n=>`<span class="pill" style="margin:2px">${spEsc(n)}</span>`).join(' ')||'<span class="bad">Belum ada PIC</span>'}</div>`}<div class="row"><input data-sp-master-edit="${spEsc(g)}" placeholder="Tambah / perbarui PIC, pisahkan koma"><button class="smallbtn" onclick="spSaveMasterGroup('${spEsc(g)}',${off})">${off?'AKTIFKAN':'SIMPAN PIC'}</button></div>${!off?`<button class="secondary smallbtn" style="margin-top:7px" onclick="spSetGroupIgnored('${spEsc(g)}',true)">PINDAHKAN KE GROUP DIABAIKAN</button>`:`<div class="row" style="margin-top:7px;gap:8px"><button class="secondary smallbtn" onclick="spSetGroupIgnored('${spEsc(g)}',false)">KELUARKAN DARI GROUP DIABAIKAN</button><button class="smallbtn" style="background:#b42318" onclick="spDeleteMasterGroup('${spEsc(g)}')">HAPUS MASTER</button></div>`}</div>`;
+   return `<div class="sp-master-compact-row ${off?'is-ignored':''}"><b class="sp-master-code">${spEsc(g)}</b><input class="sp-master-pic-input" data-sp-master-edit="${spEsc(g)}" placeholder="PIC (pisah koma)" aria-label="Nama PIC untuk ${spEsc(g)}"><button class="sp-master-action save" onclick="spSaveMasterGroup('${spEsc(g)}',${off})">${off?'Aktifkan':'Simpan'}</button><button class="sp-master-action ignore" onclick="${off?`spSetGroupIgnored('${spEsc(g)}',false)`: `spSetGroupIgnored('${spEsc(g)}',true)`}">${off?'Aktifkan':'Abaikan'}</button>${off?`<button class="sp-master-delete" onclick="spDeleteMasterGroup('${spEsc(g)}')" title="Hapus master">×</button>`:''}<small class="sp-master-current" title="PIC terdaftar">${names.length?`PIC: ${spEsc(names.join(', '))}`:(off?'Tidak masuk pilihan lokasi MP':'Belum ada PIC')}</small></div>`;
   }).join('')||'<div class="muted">Master PIC STO PART belum ada data.</div>';
  }catch(e){$('spPicMasterList').innerHTML=`<div class="notice err">${spEsc(e.message||e)}</div>`;}
 }
@@ -840,6 +840,21 @@ body.scanner-active #reader{
 .sw-report-buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}.sw-report-buttons button{width:100%;border:0;border-radius:13px;padding:13px 9px;font-weight:900;font-size:14px;box-shadow:0 3px 8px #142b4514}.sw-report-wa{background:linear-gradient(135deg,#20b96b,#12864c);color:#fff}.sw-report-pdf{background:linear-gradient(135deg,#258bd0,#145b9c);color:#fff}.sw-report-buttons button:disabled{background:#e5e9ef;color:#98a2af;box-shadow:none;opacity:1}
 .sw-history-actions .sw-delete{width:100%;border-radius:12px;padding:11px;background:#fff0f0;color:#b8323b;font-weight:900}
 @media(max-width:360px){.sw-history-card{padding:13px}.sw-history-kpis{gap:5px}.sw-history-kpi b{font-size:19px}.sw-history-kpi span{font-size:9px}.sw-history-time{font-size:13px}}
+
+
+/* STO PART Master PIC: compact single-row layout for phone */
+.sp-master-compact-row{display:grid;grid-template-columns:54px minmax(70px,1fr) 58px 58px;grid-template-rows:34px auto;align-items:center;gap:4px 5px;padding:7px 8px;margin:5px 0;border:1px solid var(--line);border-radius:10px;background:#fff}
+.sp-master-code{font-size:12px;white-space:nowrap;color:var(--navy);overflow:hidden;text-overflow:ellipsis}
+.sp-master-pic-input{min-width:0!important;width:100%!important;height:30px!important;padding:5px 7px!important;font-size:12px!important;border-radius:7px!important}
+.sp-master-action{height:29px;padding:4px 3px!important;min-width:0;font-size:10px!important;border-radius:7px!important;white-space:nowrap}
+.sp-master-action.save{background:var(--blue);color:#fff}
+.sp-master-action.ignore{background:#edf2f7;color:#334155}
+.sp-master-current{grid-column:1/-1;font-size:10px;color:var(--muted);padding-left:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+.sp-master-compact-row.is-ignored{background:#fafafa}
+.sp-master-delete{grid-column:4;grid-row:1;justify-self:end;width:18px;height:18px;padding:0!important;border-radius:50%;background:#fee2e2;color:#b42318;font-size:13px;line-height:18px}
+.sp-master-compact-row.is-ignored .sp-master-action.ignore{grid-column:3}
+.sp-master-compact-row.is-ignored .sp-master-delete{grid-column:4}
+@media(max-width:380px){.sp-master-compact-row{grid-template-columns:47px minmax(55px,1fr) 51px 51px;gap:4px;padding:6px}.sp-master-code{font-size:11px}.sp-master-action{font-size:9px!important}.sp-master-pic-input{font-size:11px!important}}
 
 </style>
 <style>
