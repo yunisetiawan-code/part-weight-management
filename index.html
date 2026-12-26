@@ -169,22 +169,20 @@ function spShowDeleteSessionConfirm(info){
     </div>
     <div class="sp-delete-warning">${checked?`<strong>${checked.toLocaleString('id-ID')} item</strong> sudah memiliki hasil aktual. Semua hasil aktual dan detail titik lokasi dalam session ini ikut terhapus.`:'Session ini belum memiliki hasil aktual.'}</div>
     <div class="sp-delete-permanent"><span>ℹ️</span><span>Penghapusan bersifat permanen dan tidak dapat dibatalkan.</span></div>
-    <div class="sp-delete-confirm"><label for="spDeleteConfirmText">Ketik <b>HAPUS</b> untuk mengaktifkan tombol penghapusan.</label><input id="spDeleteConfirmText" type="text" autocomplete="off" autocapitalize="characters" placeholder="Ketik HAPUS" /></div>
+    <div class="sp-delete-confirm"><span>Pastikan lokasi dan tanggal sudah benar. Tekan <b>HAPUS SEKARANG</b> untuk melanjutkan.</span></div>
    </div>
-   <div class="sp-delete-actions"><button type="button" class="sp-delete-cancel">BATAL</button><button type="button" class="sp-delete-submit" disabled>HAPUS SEKARANG</button></div>
+   <div class="sp-delete-actions"><button type="button" class="sp-delete-cancel">BATAL</button><button type="button" class="sp-delete-submit">HAPUS SEKARANG</button></div>
   </section>`;
   document.body.appendChild(overlay);
-  const input=overlay.querySelector('#spDeleteConfirmText'),submit=overlay.querySelector('.sp-delete-submit');
+  const submit=overlay.querySelector('.sp-delete-submit');
   let settled=false;
   const finish=value=>{if(settled)return;settled=true;overlay.remove();resolve(value);};
   const cancel=()=>finish(false);
   overlay.querySelector('.sp-delete-close').addEventListener('click',cancel);
   overlay.querySelector('.sp-delete-cancel').addEventListener('click',cancel);
   overlay.addEventListener('click',e=>{if(e.target===overlay)cancel();});
-  input.addEventListener('input',()=>{submit.disabled=input.value.trim().toUpperCase()!=='HAPUS';});
-  submit.addEventListener('click',()=>{if(input.value.trim().toUpperCase()==='HAPUS')finish(true);});
-  overlay.addEventListener('keydown',e=>{if(e.key==='Escape')cancel();if(e.key==='Enter'&&!submit.disabled){e.preventDefault();finish(true);}});
-  setTimeout(()=>input.focus(),80);
+  submit.addEventListener('click',()=>finish(true));
+  overlay.addEventListener('keydown',e=>{if(e.key==='Escape')cancel();});
  });
 }
 
@@ -204,13 +202,12 @@ async function spDeleteSession(id){
    total:itemRows.length,checked
   });
   if(!confirmed)return;
-  const childLocations=await sb.from('sto_part_item_locations').delete().eq('session_id',id);
-  if(childLocations.error)throw new Error('Gagal menghapus detail titik lokasi: '+childLocations.error.message);
-  const childItems=await sb.from('sto_part_items').delete().eq('session_id',id);
-  if(childItems.error)throw new Error('Gagal menghapus daftar item: '+childItems.error.message);
-  const head=await sb.from('sto_part_sessions').delete().eq('id',id).neq('status','COMPLETED').select('id');
-  if(head.error)throw new Error('Detail item sudah dihapus, tetapi session gagal dihapus. Periksa izin DELETE Supabase RLS: '+head.error.message);
-  if(!head.data||head.data.length===0)throw new Error('Session tidak terhapus. Pastikan status belum COMPLETED dan akun memiliki izin DELETE di Supabase RLS.');
+  // Penghapusan dilakukan atomik di Supabase melalui RPC SECURITY DEFINER.
+  // RPC memvalidasi role Admin di database dan menghapus seluruh child + parent dalam satu transaksi.
+  const del=await sb.rpc('admin_delete_sto_part_session',{p_session_id:id});
+  if(del.error)throw new Error('Supabase menolak penghapusan: '+del.error.message+'. Pastikan SQL fungsi admin_delete_sto_part_session sudah dijalankan di Supabase SQL Editor.');
+  const result=del.data;
+  if(result&&result.ok===false)throw new Error(result.message||'Session tidak dapat dihapus.');
   alert('Session '+(session.zone||session.title||'STO')+' berhasil dihapus.');
   await spLoadHistory();
   if($('spReportResult')&&$('spReportDate')?.value)await spBuildSimpleReport();
