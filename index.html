@@ -45,6 +45,39 @@ async function spToggleNewGroupIgnore(chk){
   alert('Kelompok '+group+' dipindahkan ke Master PIC STO PART > Group Lokasi Diabaikan.');
  }catch(e){chk.checked=false;alert('Gagal memindahkan lokasi: '+(e.message||e));}
 }
+function spFinishNewGroupCard(group){
+ const card=document.getElementById('spNewGroupCard_'+group);if(card)card.remove();
+ const box=document.getElementById('spNewPicBox');
+ if(box&&!box.querySelector('.sp-newline-row'))box.innerHTML='<div class="muted">Semua LINE sudah diatur. Silakan buat session.</div>';
+ const remaining=!!box?.querySelector('.sp-newline-row');
+ $('spCreateBtn').classList.toggle('hidden',remaining);
+}
+async function spSaveSingleNewGroupPic(group){
+ try{
+  const input=document.querySelector(`[data-sp-group-pic][data-sp-group="${group}"]`);
+  const names=[...new Set((input?.value||'').split(/[\\n,;]+/).map(x=>x.trim()).filter(Boolean))];
+  if(!names.length){showMessagePopup('Masukkan nama PIC untuk LINE '+group+'.',true);return;}
+  for(const name of names){
+   const q=await sb.from('sto_part_location_pic_master').upsert({location_group:group,pic_name:name,active:true},{onConflict:'location_group,pic_name'});
+   if(q.error)throw q.error;
+  }
+  const st=await sb.from('sto_part_location_group_settings').upsert({location_group:group,ignored:false},{onConflict:'location_group'});
+  if(st.error)throw st.error;
+  spMasterPicCache[group]=names;spFinishNewGroupCard(group);
+  showSuccessMessagePopup('PIC LINE '+group+' berhasil disimpan.');
+  await spRenderLineQuickList();
+ }catch(e){showMessagePopup('Gagal menyimpan PIC '+group+': '+(e.message||e),true);}
+}
+async function spIgnoreSingleNewGroup(group){
+ if(!confirm('Abaikan LINE '+group+'? LINE ini tidak akan masuk pilihan session STO.'))return;
+ try{
+  const q=await sb.from('sto_part_location_group_settings').upsert({location_group:group,ignored:true},{onConflict:'location_group'});
+  if(q.error)throw q.error;
+  spIgnoredGroups=[...new Set([...spIgnoredGroups,group])];spFinishNewGroupCard(group);
+  showSuccessMessagePopup('LINE '+group+' berhasil diabaikan.');
+  await spRenderLineQuickList();
+ }catch(e){showMessagePopup('Gagal mengabaikan LINE '+group+': '+(e.message||e),true);}
+}
 async function spSaveNewGroupPics(){
  try{const inputs=[...document.querySelectorAll('[data-sp-group-pic]')];for(const el of inputs){const group=el.dataset.spGroup;const ignore=document.querySelector(`[data-sp-ignore-group][data-sp-group="${group}"]`)?.checked||false;const names=[...new Set(el.value.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean))];if(!ignore&&!names.length){alert('Isi PIC atau centang Abaikan lokasi untuk setiap kelompok baru.');return false;}if(ignore){const q=await sb.from('sto_part_location_group_settings').upsert({location_group:group,ignored:true},{onConflict:'location_group'});if(q.error)throw q.error;spIgnoredGroups.push(group);continue;}for(const name of names){const q=await sb.from('sto_part_location_pic_master').upsert({location_group:group,pic_name:name,active:true},{onConflict:'location_group,pic_name'});if(q.error)throw q.error;}const st=await sb.from('sto_part_location_group_settings').upsert({location_group:group,ignored:false},{onConflict:'location_group'});if(st.error)throw st.error;spMasterPicCache[group]=names;}
  await spPreviewFile();return true;}catch(e){alert('Gagal menyimpan Master PIC / pengaturan lokasi: '+(e.message||e));return false;}
@@ -148,7 +181,7 @@ async function spPreviewFile(){
   $('spZone').innerHTML='<option value="">Pilih kelompok lokasi</option>'+activeGroups.map(z=>`<option value="${spEsc(z)}">${spEsc(z)} (${spPreviewRows.filter(x=>(x.rack||'').trim().slice(0,5).toUpperCase()===z).length} item) · ${(spMasterPicCache[z]||[]).length} PIC</option>`).join('');
   $('spZoneWrap').classList.remove('hidden');
   const sample=spPreviewRows.slice(0,5);
-  $('spPreview').innerHTML=`${missingGroups.length?`<div class="sp-missing-groups"><b>⚠️ Ada ${missingGroups.length} LINE yang belum memiliki Master PIC</b><p>Isi PIC untuk setiap LINE atau tandai lokasi yang memang diabaikan.</p><div id="spNewPicBox">${missingGroups.map(g=>`<div class="modelbox" id="spNewGroupCard_${spEsc(g)}"><label>${spEsc(g)}</label><input data-sp-group-pic data-sp-group="${spEsc(g)}" placeholder="Nama PIC, pisahkan dengan koma"><label style="display:flex;align-items:center;gap:8px;font-weight:500"><input type="checkbox" data-sp-ignore-group data-sp-group="${spEsc(g)}" onchange="spToggleNewGroupIgnore(this)" style="width:auto"> Abaikan LINE ini</label></div>`).join('')}</div><button type="button" style="width:100%;margin-top:10px" onclick="spSaveNewGroupPics()">SIMPAN MASTER PIC</button></div>`:''}`;
+  $('spPreview').innerHTML=`${missingGroups.length?`<div class="sp-missing-groups"><b>⚠️ Ada ${missingGroups.length} LINE yang belum memiliki Master PIC</b><p>Isi PIC untuk setiap LINE atau tandai lokasi yang memang diabaikan.</p><div id="spNewPicBox">${missingGroups.map(g=>`<div class="sp-newline-row" id="spNewGroupCard_${spEsc(g)}"><b class="sp-newline-code">${spEsc(g)}</b><input class="sp-newline-input" data-sp-group-pic data-sp-group="${spEsc(g)}" placeholder="Nama PIC"><button type="button" class="sp-newline-save" onclick="spSaveSingleNewGroupPic('${spEsc(g)}')">Simpan</button><button type="button" class="sp-newline-ignore" onclick="spIgnoreSingleNewGroup('${spEsc(g)}')">Abaikan</button></div>`).join('')}</div></div>`:''}`;
   $('spCreateBtn').classList.toggle('hidden',missingGroups.length>0);
   await spRenderLineQuickList();
   spShowPreviewSuccess(spPreviewRows.length,activeGroups.length,excludedOther);
@@ -1268,6 +1301,19 @@ header small{font-size:13px!important;line-height:1.1!important}
 @media(max-width:380px){.sp-inline-summary{padding:9px 3px}.sp-inline-metric{padding:2px 2px}.sp-inline-metric small{font-size:10px}.sp-inline-metric b{font-size:16px}}
 </style>
 
+
+<style>
+/* STO PART: baris setup LINE/PIC yang ringkas untuk layar HP */
+.sp-missing-groups{padding:10px!important;border-radius:12px!important}
+.sp-missing-groups>p{font-size:11px!important;margin:4px 0 8px!important}
+.sp-newline-row{display:grid;grid-template-columns:54px minmax(55px,1fr) 48px 52px;align-items:center;gap:5px;padding:6px 7px;margin:5px 0;border:1px solid #dce4ed;border-radius:9px;background:#fff}
+.sp-newline-code{font-size:11px!important;white-space:nowrap;color:#18324d}
+.sp-newline-input{min-width:0!important;width:100%!important;height:29px!important;padding:4px 6px!important;font-size:11px!important;border-radius:6px!important}
+.sp-newline-save,.sp-newline-ignore{height:27px!important;min-width:0!important;padding:3px 4px!important;font-size:9px!important;line-height:1!important;border-radius:6px!important;white-space:nowrap}
+.sp-newline-save{background:#176fae!important;color:white!important}
+.sp-newline-ignore{background:#edf2f7!important;color:#334155!important}
+@media(max-width:380px){.sp-newline-row{grid-template-columns:46px minmax(45px,1fr) 43px 47px;gap:3px;padding:5px}.sp-newline-code{font-size:10px!important}.sp-newline-input{font-size:10px!important}.sp-newline-save,.sp-newline-ignore{font-size:8px!important}}
+</style>
 </head>
 <body>
 <div id="appTopBar" class="app-topbar hidden"><div id="todayTop"></div><div class="topbar-right"><span class="pill" id="roleBadge">USER</span><button class="secondary smallbtn" onclick="logout()">Keluar</button></div></div>
