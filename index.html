@@ -278,7 +278,23 @@ async function spOpenSession(id){try{spSessionId=id;const [a,b,c]=await Promise.
 function spCalc(){const p=Number($('spPcsBox').value)||0,b=Number($('spBoxCount').value)||0,t=p*b;$('spCalcTotal').textContent=t.toLocaleString('id-ID');if($('spCalcFormula'))$('spCalcFormula').textContent=`${p} × ${b} = ${t}`;$('spDirectQty').value=String(t);spCompare(t);}
 function spUseDirect(){if($('spDirectQty').value!=='')spCompare(Number($('spDirectQty').value));}
 function spCompare(v){const d=v-Number(spCurrent.qty);$('spCompare').className='notice '+(d===0?'ok':'err');$('spCompare').textContent=`Aktual ${v} • Checksheet ${spCurrent.qty} • Selisih ${d>0?'+':''}${d} • ${d===0?'OK':'NG'}`;}
-function spRender(i){if(!spRows.length)return;spCurrentIndex=Math.max(0,Math.min(i,spRows.length-1));spCurrent=spRows[spCurrentIndex];const done=spRows.filter(x=>x.actual_qty!==null).length,p=Math.round(done/spRows.length*100);$('spProgressText').textContent=`${done} / ${spRows.length} ITEM`;$('spProgressPct').textContent=p+'%';$('spProgressBar').style.width=p+'%';$('spProgressSub').textContent=`${spRows.length-done} item belum diperiksa`;$('spItemIndex').textContent=`ITEM ${spCurrentIndex+1} / ${spRows.length}`;$('spRack').textContent=(spCurrent.rack||'-');$('spPartInfo').textContent=`ITEM: ${spCurrent.part||'-'}`;$('spDescription').textContent=spCurrent.name||'-';$('spSheetQty').textContent=Number(spCurrent.qty).toLocaleString('id-ID')+' PCS';$('spPcsBox').value='';$('spBoxCount').value='';$('spDirectQty').value=spCurrent.actual_qty??'';spLocationEntries=(spCurrent.location_entries||[{location:spCurrent.rack||'',actual_qty:spCurrent.actual_qty===null?'':String(spCurrent.actual_qty)}]).map(x=>({...x}));spRenderLocationEntries();$('spCalcTotal').textContent='0';if($('spCalcFormula'))$('spCalcFormula').textContent='0 × 0 = 0';if(spCurrent.actual_qty!==null)spCompare(Number(spCurrent.actual_qty));else $('spCompare').textContent='Masukkan hasil aktual.';
+function spUpdateInlineSummary(){
+ const total=spRows.length;
+ const checked=spRows.filter(x=>x.actual_qty!==null&&x.actual_qty!==undefined&&x.actual_qty!=='').length;
+ const ok=spRows.filter(x=>checked&&x.actual_qty!==null&&String(x.status||'').toUpperCase()==='OK').length;
+ const ng=spRows.filter(x=>x.actual_qty!==null&&x.actual_qty!==undefined&&x.actual_qty!==''&&String(x.status||'').toUpperCase()==='NG').length;
+ const accuracyBase=ok+ng;
+ const accuracy=accuracyBase?ok/accuracyBase*100:0;
+ const progress=total?checked/total*100:0;
+ const set=(id,value)=>{const el=$(id);if(el)el.textContent=value;};
+ set('spSumTotal',total.toLocaleString('id-ID'));
+ set('spSumOk',ok.toLocaleString('id-ID'));
+ set('spSumNg',ng.toLocaleString('id-ID'));
+ set('spSumAccuracy',accuracy.toLocaleString('id-ID',{maximumFractionDigits:1})+'%');
+ set('spSumProgress',Math.round(progress)+'%');
+ const bar=$('spSumProgressBar');if(bar)bar.style.width=progress+'%';
+}
+function spRender(i){if(!spRows.length)return;spUpdateInlineSummary();spCurrentIndex=Math.max(0,Math.min(i,spRows.length-1));spCurrent=spRows[spCurrentIndex];const done=spRows.filter(x=>x.actual_qty!==null).length,p=Math.round(done/spRows.length*100);$('spProgressText').textContent=`${done} / ${spRows.length} ITEM`;$('spProgressPct').textContent=p+'%';$('spProgressBar').style.width=p+'%';$('spProgressSub').textContent=`${spRows.length-done} item belum diperiksa`;$('spItemIndex').textContent=`ITEM ${spCurrentIndex+1} / ${spRows.length}`;$('spRack').textContent=(spCurrent.rack||'-');$('spPartInfo').textContent=`ITEM: ${spCurrent.part||'-'}`;$('spDescription').textContent=spCurrent.name||'-';$('spSheetQty').textContent=Number(spCurrent.qty).toLocaleString('id-ID')+' PCS';$('spPcsBox').value='';$('spBoxCount').value='';$('spDirectQty').value=spCurrent.actual_qty??'';spLocationEntries=(spCurrent.location_entries||[{location:spCurrent.rack||'',actual_qty:spCurrent.actual_qty===null?'':String(spCurrent.actual_qty)}]).map(x=>({...x}));spRenderLocationEntries();$('spCalcTotal').textContent='0';if($('spCalcFormula'))$('spCalcFormula').textContent='0 × 0 = 0';if(spCurrent.actual_qty!==null)spCompare(Number(spCurrent.actual_qty));else $('spCompare').textContent='Masukkan hasil aktual.';
  $('spItemList').innerHTML=spRows.map((x,j)=>`<div class="record"><b>${j+1}. ${spEsc(x.rack)}</b> • ${spEsc(x.part)}<br><small>Checksheet ${x.qty} • ${x.actual_qty===null?'BELUM CEK':`Aktual ${x.actual_qty} – ${x.status}`}</small> <button class="secondary smallbtn" onclick="spRender(${j})">BUKA / KOREKSI</button>${x.actual_qty!==null?`<button class="danger smallbtn" onclick="spDeleteItem('${x.id}')">HAPUS HASIL</button>`:''}</div>`).join('');}
 let spSaving=false,spAutoNextTimer=null;
 function spShowSavedPopup(v,delta,status,nextIndex,sheetQty){
@@ -315,6 +331,7 @@ async function spSaveCurrent(){
   const insLoc=await sb.from('sto_part_item_locations').insert(entries);if(insLoc.error)throw insLoc.error;
   Object.assign(spCurrent,{actual_qty:v,variance:d,status,checked_at:new Date().toISOString(),location_entries:entries.map(x=>({location:x.location,actual_qty:String(x.actual_qty)}))});
   spRows[spCurrentIndex]=spCurrent;
+  spUpdateInlineSummary();
   const n=spRows.findIndex((x,j)=>j>spCurrentIndex&&x.actual_qty===null);
   spRenderSavedList();
   spSaving=false;if(btn){btn.disabled=false;btn.textContent='✓ SIMPAN';}
@@ -326,7 +343,7 @@ async function spSaveCurrent(){
 }
 function spRenderSavedList(){const el=$('spItemList');if(!el)return;el.innerHTML=spRows.map((x,j)=>`<div class="record"><b>${j+1}. ${spEsc(x.rack)}</b> • ${spEsc(x.part)}<br><small>Checksheet ${x.qty} • ${x.actual_qty===null?'BELUM CEK':`Aktual ${x.actual_qty} – ${x.status}`}</small> <button class="secondary smallbtn" onclick="spRender(${j})">BUKA / KOREKSI</button>${x.actual_qty!==null?`<button class="danger smallbtn" onclick="spDeleteItem('${x.id}')">HAPUS HASIL</button>`:''}</div>`).join('');}
 function spMove(d){if(d>0){const n=spRows.findIndex((x,j)=>j>spCurrentIndex&&x.actual_qty===null);if(n<0){alert('Tidak ada item berikutnya yang belum dicek.');return;}spRender(n);}else spRender(spCurrentIndex-1);}
-async function spDeleteItem(id){if(!confirm('Hapus hasil aktual? Item akan kembali BELUM CEK.'))return;const dl=await sb.from('sto_part_item_locations').delete().eq('item_id',id);if(dl.error){alert(dl.error.message);return;}const r=await sb.from('sto_part_items').update({actual_qty:null,variance:null,status:'PENDING',checked_at:null}).eq('id',id);if(r.error){alert(r.error.message);return;}const i=spRows.findIndex(x=>x.id===id);Object.assign(spRows[i],{actual_qty:null,variance:null,status:'PENDING',checked_at:null});spRender(i);}
+async function spDeleteItem(id){if(!confirm('Hapus hasil aktual? Item akan kembali BELUM CEK.'))return;const dl=await sb.from('sto_part_item_locations').delete().eq('item_id',id);if(dl.error){alert(dl.error.message);return;}const r=await sb.from('sto_part_items').update({actual_qty:null,variance:null,status:'PENDING',checked_at:null}).eq('id',id);if(r.error){alert(r.error.message);return;}const i=spRows.findIndex(x=>x.id===id);Object.assign(spRows[i],{actual_qty:null,variance:null,status:'PENDING',checked_at:null});spUpdateInlineSummary();spRender(i);}
 async function spCompleteSession(){const n=spRows.filter(x=>x.actual_qty===null).length;if(n){alert(`Belum bisa finalisasi. Masih ${n} item belum diperiksa.`);return;}if(!confirm(`Semua ${spRows.length} item selesai. Finalisasi STO PART?`))return;const r=await sb.from('sto_part_sessions').update({status:'COMPLETED',completed_at:new Date().toISOString()}).eq('id',spSessionId);if(r.error){alert(r.error.message);return;}alert('STO PART berhasil difinalisasi.');spBackHome();}
 function spBackHome(){$('spWork').classList.add('hidden');$('spHome').classList.remove('hidden');spLoadHistory();}
 
@@ -1104,6 +1121,19 @@ header small{font-size:13px!important;line-height:1.1!important}
 .sp-delete-submit{background:linear-gradient(110deg,#d92335,#f04a20)!important;color:#fff!important;border:0!important;box-shadow:0 5px 12px #d9233530}
 .sp-delete-submit:disabled{opacity:.42;filter:grayscale(.35);box-shadow:none}
 @media(max-width:380px){.sp-delete-body{padding:14px;gap:10px}.sp-delete-info{padding:10px;gap:8px}.sp-delete-head{padding:15px}.sp-delete-actions{padding:0 14px 14px}.sp-delete-head h2{font-size:17px}}
+</style>
+
+
+<style id="sp-inline-summary-style">
+.sp-inline-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin:12px 0 14px;padding:10px 7px;background:linear-gradient(135deg,#f0f8ff,#f1fbf5);border:1px solid #b9dfcb;border-radius:16px;box-shadow:0 2px 8px rgba(18,65,105,.06)}
+.sp-inline-metric{min-width:0;text-align:center;padding:2px 4px;border-right:1px solid #cbdde3;display:flex;flex-direction:column;justify-content:center;gap:3px}
+.sp-inline-metric:last-child{border-right:0}
+.sp-inline-metric small{font-size:clamp(10px,2.8vw,13px);font-weight:750;color:#526477;white-space:nowrap}
+.sp-inline-metric b{font-size:clamp(17px,4.7vw,25px);line-height:1.15;color:#172b43;font-weight:900;white-space:nowrap}
+.sp-inline-metric.is-ok b{color:#16834a}.sp-inline-metric.is-ng b{color:#c62828}.sp-inline-metric.is-accuracy b{color:#1769aa}.sp-inline-metric.is-progress b{color:#1769aa}
+.sp-inline-progress{display:block;height:6px;border-radius:99px;background:#dce6ed;overflow:hidden;margin:1px 2px 0}
+.sp-inline-progress i{display:block;width:0;height:100%;background:#16834a;border-radius:99px;transition:width .25s ease}
+@media(max-width:380px){.sp-inline-summary{padding:9px 3px}.sp-inline-metric{padding:2px 2px}.sp-inline-metric small{font-size:10px}.sp-inline-metric b{font-size:16px}}
 </style>
 
 </head>
@@ -3476,6 +3506,13 @@ async function epToggleMaster(table,id,is_active){const r=await sb.from(table).u
      <button type="button" class="sp-save-btn" onclick="spSaveCurrent()">✓ SIMPAN</button>
     </section>
    </div>
+   <section class="sp-inline-summary" aria-live="polite">
+    <div class="sp-inline-metric"><small>Total</small><b id="spSumTotal">0</b></div>
+    <div class="sp-inline-metric is-ok"><small>OK</small><b id="spSumOk">0</b></div>
+    <div class="sp-inline-metric is-ng"><small>NG</small><b id="spSumNg">0</b></div>
+    <div class="sp-inline-metric is-accuracy"><small>Akurasi</small><b id="spSumAccuracy">0%</b></div>
+    <div class="sp-inline-metric is-progress"><small>Progress STO</small><b id="spSumProgress">0%</b><span class="sp-inline-progress"><i id="spSumProgressBar"></i></span></div>
+   </section>
    <section class="sp-multi-location-card"><div class="sp-multi-location-head"><b>INPUT AKTUAL PER TITIK LOKASI</b><button type="button" onclick="spAddLocationEntry()">+ TAMBAH TITIK</button></div><div id="spLocationEntries"></div><div class="sp-multi-location-total"><span>TOTAL AKTUAL</span><b id="spLocationTotal">0 PCS</b></div><small>Qty dari setiap titik dijumlahkan otomatis untuk dibandingkan dengan checksheet.</small></section>
    <div class="sp-nav-status"><button type="button" class="sp-arrow-btn" onclick="spMove(-1)" aria-label="Item sebelumnya">‹</button><div id="spCompare" class="notice sp-compare">Masukkan hasil aktual.</div><button type="button" class="sp-arrow-btn" onclick="spMove(1)" aria-label="Item berikutnya">›</button></div>
    
