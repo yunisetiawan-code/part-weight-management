@@ -6,14 +6,53 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // STO PART independent guided session
-let spRows=[],spCurrent=null,spSessionId=null,spActiveStoDate='',spActiveLine='',spCurrentIndex=0,spPreviewRows=[],spSelectedZone='',spSelectedLocGroup='',spMasterPicCache={},spIgnoredGroups=[];
+let spRows=[],spCurrent=null,spSessionId=null,spActiveStoDate='',spActiveLine='',spCurrentIndex=0,spPreviewRows=[],spSelectedZone='',spSelectedLocGroup='',spMasterPicCache={},spIgnoredGroups=[],spActiveDataset=null;
 const spEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const spNorm=v=>String(v??'').trim().toLowerCase().replace(/[\s_\-./()]+/g,'');
 function spFind(row,keys){for(const w of keys){const k=Object.keys(row).find(x=>spNorm(x)===spNorm(w));if(k!==undefined)return row[k];}return '';}
 async function spInit(){
  $('spDate').value=$('spDate').value||new Date().toLocaleDateString('en-CA');if($('spReportDate'))$('spReportDate').value=new Date().toLocaleDateString('en-CA');$('spZone').onchange=()=>spLoadGroupPics($('spZone').value).catch(e=>alert('Gagal memuat PIC kelompok: '+e.message));
  $('spPic').innerHTML='<option value="">Pilih kelompok lokasi dahulu</option>';
+ await spLoadActiveDataset();
  await spLoadHistory();
+}
+async function spLoadActiveDataset(){
+ const info=$('spDatasetInfo');
+ try{
+  const d=await sb.from('sto_part_checksheet_datasets').select('id,file_name,total_items,line_count,uploaded_at').eq('is_active',true).order('uploaded_at',{ascending:false}).limit(1).maybeSingle();
+  if(d.error)throw d.error;
+  if(!d.data){spActiveDataset=null;spPreviewRows=[];if(info)info.innerHTML='<div class="notice">Belum ada Master Checksheet aktif. Upload Excel satu kali untuk memulai STO PART.</div>';const host=$('spLineQuickList');if(host){host.classList.add('hidden');host.innerHTML='';}return false;}
+  spActiveDataset=d.data;
+  let all=[],from=0,step=1000;
+  while(true){const r=await sb.from('sto_part_checksheet_rows').select('part_code,description,zone,location,qty,line_code,row_no').eq('dataset_id',d.data.id).order('row_no').range(from,from+step-1);if(r.error)throw r.error;all=all.concat(r.data||[]);if(!r.data||r.data.length<step)break;from+=step;}
+  spPreviewRows=all.map(x=>({part:x.part_code,name:x.description,zone:x.zone,rack:x.location,qty:Number(x.qty),_row:x.row_no}));
+  if(info)info.innerHTML=`<div class="sp-dataset-active"><b>✓ MASTER CHECKSHEET AKTIF</b><span>${spEsc(d.data.file_name||'Checksheet')} · ${Number(d.data.total_items||all.length).toLocaleString('id-ID')} item · ${Number(d.data.line_count||0).toLocaleString('id-ID')} LINE</span><small>Upload: ${new Date(d.data.uploaded_at).toLocaleString('id-ID')} · Data ini bisa dipakai berulang kali sampai ada upload baru.</small></div>`;
+  if(spPreviewRows.length){await spPrepareLineData(false);}
+  return true;
+ }catch(e){if(info)info.innerHTML=`<div class="notice err">Gagal memuat Master Checksheet. Pastikan SQL setup STO PART sudah dijalankan. Detail: ${spEsc(e.message||e)}</div>`;return false;}
+}
+async function spSaveActiveDataset(rows,fileName,excluded){
+ const lineOf=x=>String(x.rack||'').trim().slice(0,5).toUpperCase();
+ const lines=[...new Set(rows.map(lineOf).filter(x=>/^[A-Z0-9]{5}$/.test(x)))];
+ const old=await sb.from('sto_part_checksheet_datasets').update({is_active:false}).eq('is_active',true);if(old.error)throw old.error;
+ const user=await sb.auth.getUser();if(user.error||!user.data.user)throw Error('Sesi login tidak ditemukan.');
+ const created=await sb.from('sto_part_checksheet_datasets').insert({file_name:fileName,total_items:rows.length,line_count:lines.length,is_active:true,uploaded_by:user.data.user.id,excluded_rows:excluded||0}).select('id,file_name,total_items,line_count,uploaded_at').single();if(created.error)throw created.error;
+ const records=rows.map((x,i)=>({dataset_id:created.data.id,row_no:i+1,part_code:x.part,description:x.name,zone:x.zone,location:x.rack,qty:x.qty,line_code:lineOf(x)}));
+ for(let i=0;i<records.length;i+=500){const r=await sb.from('sto_part_checksheet_rows').insert(records.slice(i,i+500));if(r.error){await sb.from('sto_part_checksheet_datasets').update({is_active:false}).eq('id',created.data.id);throw r.error;}}
+ spActiveDataset=created.data;
+}
+async function spPrepareLineData(showSuccess=true,excluded=0){
+ const locGroups=[...new Set(spPreviewRows.map(x=>String(x.rack||'').trim().slice(0,5).toUpperCase()).filter(x=>/^[A-Z0-9]{5}$/.test(x)))].sort((a,b)=>a.localeCompare(b,'id',{numeric:true,sensitivity:'base'}));
+ const master=await sb.from('sto_part_location_pic_master').select('location_group,pic_name').eq('active',true);if(master.error)throw master.error;spMasterPicCache={};(master.data||[]).forEach(x=>(spMasterPicCache[x.location_group]??=[]).push(x.pic_name));
+ const settings=await sb.from('sto_part_location_group_settings').select('location_group,ignored');if(settings.error)throw settings.error;spIgnoredGroups=(settings.data||[]).filter(x=>x.ignored).map(x=>x.location_group);
+ const active=locGroups.filter(g=>!spIgnoredGroups.includes(g));
+ $('spZone').innerHTML='<option value="">Pilih kelompok lokasi</option>'+active.map(z=>`<option value="${spEsc(z)}">${spEsc(z)} (${spPreviewRows.filter(x=>String(x.rack||'').trim().slice(0,5).toUpperCase()===z).length} item) · ${(spMasterPicCache[z]||[]).length} PIC</option>`).join('');
+ $('spZoneWrap').classList.add('hidden');
+ const missing=active.filter(g=>!(spMasterPicCache[g]||[]).length);
+ $('spPreview').innerHTML=missing.length?`<div class="sp-missing-groups"><b>⚠️ ${missing.length} LINE belum memiliki PIC STO PART</b><p>Pilih LINE yang akan dikerjakan. PIC dapat dipilih dari Master PIC STO INGOT.</p></div>`:'';
+ $('spCreateBtn').classList.add('hidden');
+ await spRenderLineQuickList();
+ if(showSuccess)spShowPreviewSuccess(spPreviewRows.length,active.length,excluded);
 }
 async function spLoadGroupPics(group){
  try{
@@ -139,19 +178,9 @@ async function spPreviewFile(){
   const excludedOther=allParsedRows.length-eligibleRows.length;
   spPreviewRows=eligibleRows;
   if(!spPreviewRows.length)throw Error('Tidak ditemukan kelompok LINE yang valid pada kolom F (Location). Pastikan kode LINE berada di 5 karakter pertama, contoh PRM01 atau AAM01.');
-  const zones=[...new Set(spPreviewRows.map(x=>x.zone))].sort((a,b)=>a.localeCompare(b,'id',{numeric:true,sensitivity:'base'}));
-  const locGroups=[...new Set(spPreviewRows.map(x=>getLineKey(x)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id',{numeric:true,sensitivity:'base'}));
-  const master=await sb.from('sto_part_location_pic_master').select('location_group,pic_name').eq('active',true);if(master.error)throw master.error;spMasterPicCache={};(master.data||[]).forEach(x=>(spMasterPicCache[x.location_group]??=[]).push(x.pic_name));
-  const settings=await sb.from('sto_part_location_group_settings').select('location_group,ignored');if(settings.error)throw settings.error;spIgnoredGroups=(settings.data||[]).filter(x=>x.ignored).map(x=>x.location_group);
-  const missingGroups=locGroups.filter(g=>!(spMasterPicCache[g]||[]).length&&!spIgnoredGroups.includes(g));
-  const activeGroups=locGroups.filter(g=>!spIgnoredGroups.includes(g));
-  $('spZone').innerHTML='<option value="">Pilih kelompok lokasi</option>'+activeGroups.map(z=>`<option value="${spEsc(z)}">${spEsc(z)} (${spPreviewRows.filter(x=>(x.rack||'').trim().slice(0,5).toUpperCase()===z).length} item) · ${(spMasterPicCache[z]||[]).length} PIC</option>`).join('');
-  $('spZoneWrap').classList.add('hidden');
-  const sample=spPreviewRows.slice(0,5);
-  $('spPreview').innerHTML=`${missingGroups.length?`<div class="sp-missing-groups"><b>⚠️ ${missingGroups.length} LINE belum memiliki Master PIC</b><p>Pilih LINE pada daftar di bawah, lalu pilih PIC dari Master PIC STO INGOT.</p></div>`:''}`;
-  $('spCreateBtn').classList.add('hidden');
-  await spRenderLineQuickList();
-  spShowPreviewSuccess(spPreviewRows.length,activeGroups.length,excludedOther);
+  await spSaveActiveDataset(spPreviewRows,f.name,excludedOther);
+  const info=$('spDatasetInfo');if(info)info.innerHTML='<div class="notice">Menyimpan Master Checksheet ke database...</div>';
+  await spPrepareLineData(true,excludedOther);
  }catch(e){$('spPreview').innerHTML=`<div class="notice err">${spEsc(e.message||e)}</div>`;$('spCreateBtn').classList.add('hidden');$('spZoneWrap').classList.add('hidden');}
 }
 function spShowPreviewSuccess(total,lines,excluded){
@@ -177,11 +206,11 @@ function spApplyLineQuickFilter(){
  });
 }
 async function spRenderLineQuickList(){
- const host=$('spLineQuickList');if(!host||!spPreviewRows.length)return;
+ const host=$('spLineQuickList');if(!host)return;if(!spPreviewRows.length){host.classList.add('hidden');return;}
  const date=$('spDate')?.value||'';
  const groups=[...new Set(spPreviewRows.map(x=>String(x.rack||'').trim().slice(0,5).toUpperCase()).filter(x=>/^[A-Z0-9]{5}$/.test(x)))].sort((a,b)=>a.localeCompare(b,'id',{numeric:true,sensitivity:'base'}));
  const active=groups.filter(g=>!spIgnoredGroups.includes(g));
- const q=await sb.from('sto_part_sessions').select('id,zone,status,pic_name,total_items,created_at').eq('sto_date',date).order('created_at',{ascending:false});
+ let sessionQuery=sb.from('sto_part_sessions').select('id,zone,status,pic_name,total_items,created_at,dataset_id').eq('sto_date',date).order('created_at',{ascending:false});if(spActiveDataset?.id)sessionQuery=sessionQuery.eq('dataset_id',spActiveDataset.id);const q=await sessionQuery;
  if(q.error)throw q.error;
  const sessions=q.data||[];
  host.classList.remove('hidden');
@@ -231,29 +260,14 @@ function spOpenIngotPicMaster(){
 }
 async function spStartLineFromCard(group,sessionId){
  if(sessionId){await spOpenSession(sessionId);return;}
- // Jika PIC untuk LINE ini sudah dipetakan dan masih aktif di Master PIC STO INGOT,
- // langsung buat/buka session tanpa menampilkan popup pilihan PIC lagi.
- spSelectedLocGroup=group;
- spSelectedZone=group;
- $('spZone').value=group;
- $('spZoneWrap').classList.add('hidden');
+ spSelectedLocGroup=group;spSelectedZone=group;$('spZone').value=group;$('spZoneWrap').classList.add('hidden');
  try{
+  const assigned=await spLoadGroupPics(group);
   const ingotPics=await spLoadIngotMasterPics();
-  const mappedPics=await spLoadGroupPics(group);
-  const assigned=mappedPics.find(name=>ingotPics.includes(name));
-  if(assigned){
-   $('spPic').value=assigned;
-   spAutoCreateAfterPic=false;
-   await spCreateSession();
-   return;
-  }
-  // Popup hanya diperlukan bila LINE belum punya PIC aktif yang valid.
-  spAutoCreateAfterPic=true;
-  spOpenLinePicModal(group,ingotPics);
- }catch(e){
-  spAutoCreateAfterPic=false;
-  showMessagePopup('Gagal memeriksa PIC LINE '+group+': '+(e.message||e),true);
- }
+  const valid=assigned.find(n=>ingotPics.some(p=>p.toLowerCase()===String(n).toLowerCase()));
+  if(valid){$('spPic').value=valid;spAutoCreateAfterPic=false;await spCreateSession();return;}
+  spAutoCreateAfterPic=true;spOpenLinePicModal(group,ingotPics);
+ }catch(e){spAutoCreateAfterPic=false;showMessagePopup('Gagal memeriksa PIC LINE: '+(e.message||e),true);}
 }
 async function spChooseLineGroup(group,sessionId){
  if(sessionId){await spOpenSession(sessionId);return;}
@@ -290,10 +304,10 @@ function spCompareRackLocation(a,b){
  return norm(a).localeCompare(norm(b),'id',{numeric:true,sensitivity:'base'});
 }
 async function spCreateSession(){
- try{if(!spPreviewRows.length)throw Error('Preview checksheet terlebih dahulu.');spSelectedLocGroup=$('spZone').value;if(!spSelectedLocGroup)throw Error('Pilih kelompok lokasi yang akan diperiksa.');spSelectedZone=spSelectedLocGroup;const groupPics=await spLoadGroupPics(spSelectedLocGroup);if(!groupPics.length)throw Error('Master PIC untuk kelompok '+spSelectedLocGroup+' belum terdaftar. Isi dan simpan PIC saat preview upload.');if(!$('spPic').value)throw Error('Pilih PIC yang bertugas untuk kelompok lokasi ini.');const selectedRows=spPreviewRows.filter(x=>(x.rack||'').trim().slice(0,5).toUpperCase()===spSelectedLocGroup).sort((a,b)=>spCompareRackLocation(a.rack,b.rack));if(!selectedRows.length)throw Error('Tidak ada item pada zona tersebut.');
- const existing=await sb.from('sto_part_sessions').select('id,status').eq('sto_date',$('spDate').value).eq('zone',spSelectedLocGroup).order('created_at',{ascending:false}).limit(1);if(existing.error)throw existing.error;if(existing.data?.length){if(String(existing.data[0].status||'').toUpperCase()==='COMPLETED')throw Error('LINE '+spSelectedLocGroup+' sudah selesai pada tanggal ini. Buka Riwayat STO untuk melihat hasilnya.');await spOpenSession(existing.data[0].id);return;}
+ try{if(!spPreviewRows.length)throw Error('Master Checksheet belum tersedia. Upload checksheet satu kali terlebih dahulu.');spSelectedLocGroup=$('spZone').value;if(!spSelectedLocGroup)throw Error('Pilih kelompok lokasi yang akan diperiksa.');spSelectedZone=spSelectedLocGroup;const groupPics=await spLoadGroupPics(spSelectedLocGroup);if(!groupPics.length)throw Error('Master PIC untuk kelompok '+spSelectedLocGroup+' belum terdaftar. Isi dan simpan PIC saat preview upload.');if(!$('spPic').value)throw Error('Pilih PIC yang bertugas untuk kelompok lokasi ini.');const selectedRows=spPreviewRows.filter(x=>(x.rack||'').trim().slice(0,5).toUpperCase()===spSelectedLocGroup).sort((a,b)=>spCompareRackLocation(a.rack,b.rack));if(!selectedRows.length)throw Error('Tidak ada item pada zona tersebut.');
+ let existingQuery=sb.from('sto_part_sessions').select('id,status').eq('sto_date',$('spDate').value).eq('zone',spSelectedLocGroup).order('created_at',{ascending:false}).limit(1);if(spActiveDataset?.id)existingQuery=existingQuery.eq('dataset_id',spActiveDataset.id);const existing=await existingQuery;if(existing.error)throw existing.error;if(existing.data?.length){if(String(existing.data[0].status||'').toUpperCase()==='COMPLETED')throw Error('LINE '+spSelectedLocGroup+' sudah selesai pada tanggal ini. Buka Riwayat STO untuk melihat hasilnya.');await spOpenSession(existing.data[0].id);return;}
  const u=await sb.auth.getUser();if(u.error||!u.data.user)throw Error('Sesi login tidak ditemukan.');
- const a=await sb.from('sto_part_sessions').insert({title:'STO PART - '+spSelectedZone,zone:spSelectedZone,sto_date:$('spDate').value,pic_name:$('spPic').value,status:'IN_PROGRESS',total_items:selectedRows.length,created_by:u.data.user.id}).select().single();if(a.error)throw a.error;spSessionId=a.data.id;
+ const a=await sb.from('sto_part_sessions').insert({title:'STO PART - '+spSelectedZone,zone:spSelectedZone,sto_date:$('spDate').value,pic_name:$('spPic').value,status:'IN_PROGRESS',total_items:selectedRows.length,created_by:u.data.user.id,dataset_id:spActiveDataset?.id||null}).select().single();if(a.error)throw a.error;spSessionId=a.data.id;
  const rows=selectedRows.map((x,i)=>({session_id:spSessionId,seq_no:i+1,rack:x.rack,part:x.part,name:x.name,qty:x.qty,actual_qty:null,status:'PENDING'}));
  for(let i=0;i<rows.length;i+=100){const q=await sb.from('sto_part_items').insert(rows.slice(i,i+100));if(q.error)throw q.error;}
  await spOpenSession(spSessionId);
@@ -3808,8 +3822,8 @@ async function epToggleMaster(table,id,is_active){const r=await sb.from(table).u
    <div class="topline"><h2>Buat Session STO PART</h2><button class="secondary smallbtn" type="button" onclick="spOpenPicMaster()">MASTER PIC STO PART</button></div>
    <label>Tanggal STO</label><input id="spDate" type="date">
    
-   <label>Upload Checksheet (Excel / CSV)</label><input id="spFile" type="file" accept=".xlsx,.xls,.csv"><div id="spZoneWrap" class="hidden" style="margin-top:12px"><label>Pilih Kelompok LINE (5 karakter pertama Location)</label><select id="spZone"><option value="">Pilih Lokasi</option></select><label>PIC Bertugas</label><select id="spPic"><option value="">Pilih kelompok lokasi dahulu</option></select><div class="muted">PIC otomatis diisi jika hanya ada satu PIC terdaftar. Jika lebih dari satu, pilih PIC yang bertugas.</div></div>
-   <button style="width:100%;margin-top:12px" onclick="spPreviewFile()">BACA & PREVIEW CHECKSHEET</button>
+   <label>Upload / Ganti Master Checksheet (Excel / CSV)</label><input id="spFile" type="file" accept=".xlsx,.xls,.csv"><div id="spDatasetInfo" style="margin-top:10px"></div><small class="muted">Upload cukup satu kali. Data tersimpan di Supabase dan dapat dipakai berulang kali untuk memilih LINE STO. Upload ulang hanya jika ada checksheet baru.</small><div id="spZoneWrap" class="hidden" style="margin-top:12px"><label>Pilih Kelompok LINE (5 karakter pertama Location)</label><select id="spZone"><option value="">Pilih Lokasi</option></select><label>PIC Bertugas</label><select id="spPic"><option value="">Pilih kelompok lokasi dahulu</option></select><div class="muted">PIC otomatis diisi jika hanya ada satu PIC terdaftar. Jika lebih dari satu, pilih PIC yang bertugas.</div></div>
+   <button style="width:100%;margin-top:12px" onclick="spPreviewFile()">UPLOAD & SIMPAN MASTER CHECKSHEET</button>
    <div id="spPreview"></div><div id="spLineQuickList" class="sp-line-quick-list hidden"></div>
    <button id="spCreateBtn" class="hidden" style="width:100%;margin-top:10px" onclick="spCreateSession()">BUAT SESSION & MULAI STO</button>
   </div>
@@ -4348,4 +4362,12 @@ body.sp-keyboard-open #spWork .sp-location-row select,body.sp-keyboard-open #spW
 .sp-line-pic-close{width:32px!important;height:32px!important;flex:0 0 32px!important;border:0!important;border-radius:50%!important;background:rgba(255,255,255,.2)!important;color:#fff!important;font-size:25px!important;line-height:1!important;padding:0!important}
 .sp-line-pic-body{padding:18px!important}.sp-line-pic-meta{display:flex!important;justify-content:space-between!important;align-items:center!important;gap:8px!important;margin-bottom:17px!important;font-size:12px!important;font-weight:800!important;color:#52677d!important}.sp-pic-ready,.sp-pic-missing{padding:5px 9px!important;border-radius:20px!important;font-size:10px!important;font-weight:900!important}.sp-pic-ready{background:#e2f7e9!important;color:#147844!important}.sp-pic-missing{background:#fff0ca!important;color:#956000!important}
 .sp-line-pic-body label{display:block!important;margin:0 0 7px!important;font-size:13px!important;font-weight:900!important;color:#203d5b!important}.sp-line-pic-body input,.sp-line-pic-body select{display:block!important;width:100%!important;min-height:49px!important;box-sizing:border-box!important;padding:11px 13px!important;border:1.5px solid #cfdae6!important;border-radius:12px!important;background:#f9fbfe!important;color:#18334f!important;font-size:16px!important;outline:none!important}.sp-line-pic-body input:focus,.sp-line-pic-body select:focus{border-color:#1681c4!important;box-shadow:0 0 0 3px rgba(22,129,196,.12)!important}.sp-line-pic-hint{display:block!important;margin-top:6px!important;color:#718096!important;font-size:11px!important}.sp-line-pic-save{display:block!important;width:100%!important;min-height:49px!important;margin-top:17px!important;border:0!important;border-radius:12px!important;background:linear-gradient(135deg,#14965b,#087b48)!important;color:#fff!important;font-size:14px!important;font-weight:900!important;box-shadow:0 4px 0 #08653d!important}.sp-line-pic-save:disabled{opacity:.65!important}.sp-line-pic-cancel{display:block!important;width:100%!important;min-height:42px!important;margin-top:9px!important;border:1px solid #d8e1eb!important;border-radius:12px!important;background:#f2f6fa!important;color:#52677d!important;font-size:13px!important;font-weight:800!important}.sp-line-pic-error{margin-top:10px!important;padding:9px 11px!important;border-radius:9px!important;background:#fff0f0!important;color:#b42318!important;font-size:12px!important;font-weight:700!important}.sp-line-pic-error.hidden{display:none!important}.sp-line-pic-saved{margin-bottom:12px!important;padding:10px!important;border-radius:10px!important;background:#e5f8ec!important;color:#167347!important;font-size:12px!important;font-weight:800!important}
+
+/* STO PART persistent master checksheet */
+#spDatasetInfo .sp-dataset-active{background:#eaf7ef;border:1px solid #b8e4c9;border-radius:12px;padding:11px 13px;display:flex;flex-direction:column;gap:4px;color:#145b35}
+#spDatasetInfo .sp-dataset-active b{font-size:13px;font-weight:900}
+#spDatasetInfo .sp-dataset-active span{font-size:13px;font-weight:800}
+#spDatasetInfo .sp-dataset-active small{font-size:11px;color:#557365;line-height:1.4}
+#spLineQuickList .sp-line-row{grid-template-columns:minmax(0,1fr) 92px!important;}
+#spLineQuickList .sp-line-start-btn{min-height:74px!important}
 </style>
