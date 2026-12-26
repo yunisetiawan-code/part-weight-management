@@ -223,16 +223,20 @@ async function spRenderLineQuickList(){
   const names=spMasterPicCache[g]||[];const noPic=!names.length;
   const status=sess?(done?'SELESAI':'BERJALAN'):(noPic?'TANPA PIC':'BELUM STO');
   const picLabel=names.length?names.join(', '):'';
-  const actionLabel=sess?(done?'LIHAT HASIL':'LANJUTKAN'):'MULAI STO';
-  const actionClass=sess?(done?'sp-line-start-btn is-done':'sp-line-start-btn is-running'):'sp-line-start-btn';
-  return `<div class="sp-line-row" data-line-row="${spEsc(g)}" data-no-pic="${noPic?1:0}"><button type="button" class="sp-line-select-card ${done?'is-done':''}" data-line="${spEsc(g)}" data-no-pic="${noPic?1:0}" data-pic="${spEsc(picLabel.toLowerCase())}" onclick="spChooseLineGroup('${spEsc(g)}','${sess?.id||''}')"><span class="sp-line-select-code">${spEsc(g)}</span><span class="sp-line-select-count">${rows.length.toLocaleString('id-ID')} item</span>${names.length?`<span class="sp-line-select-pic">PIC: ${spEsc(picLabel)}</span>`:''}<span class="sp-line-select-status ${done?'done':noPic?'missing':sess?'running':'ready'}">${done?'✓ ':''}${status}</span></button><button type="button" class="${actionClass}" onclick="spStartLineFromCard('${spEsc(g)}','${sess?.id||''}')">${actionLabel}</button></div>`;
+  const actionLabel=sess?(done?'LIHAT HASIL':'LANJUTKAN'):(noPic?'PIC BELUM DIATUR':'MULAI STO');
+  const actionClass=sess?(done?'sp-line-start-btn is-done':'sp-line-start-btn is-running'):(noPic?'sp-line-start-btn is-disabled':'sp-line-start-btn');
+  const actionControl=noPic&&!sess?`<span class="sp-line-no-action">PIC BELUM DIATUR</span>`:`<button type="button" class="${actionClass}" onclick="spStartLineFromCard('${spEsc(g)}','${sess?.id||''}')">${actionLabel}</button>`;
+  return `<div class="sp-line-row" data-line-row="${spEsc(g)}" data-no-pic="${noPic?1:0}"><button type="button" class="sp-line-select-card ${done?'is-done':''}" data-line="${spEsc(g)}" data-no-pic="${noPic?1:0}" data-pic="${spEsc(picLabel.toLowerCase())}" onclick="spChooseLineGroup('${spEsc(g)}','${sess?.id||''}')"><span class="sp-line-select-code">${spEsc(g)}</span><span class="sp-line-select-count">${rows.length.toLocaleString('id-ID')} item</span>${names.length?`<span class="sp-line-select-pic">PIC: ${spEsc(picLabel)}</span>`:''}<span class="sp-line-select-status ${done?'done':noPic?'missing':sess?'running':'ready'}">${done?'✓ ':''}${status}</span></button>${actionControl}</div>`;
  }).join('')+`</div>`;
  spApplyLineQuickFilter();
 }
 let spLinePicModalGroup='',spAutoCreateAfterPic=false;
 function spCloseLinePicModal(){const m=document.getElementById('spLinePicModal');if(m)m.remove();}
 async function spLoadIngotMasterPics(){
- const r=await sb.from('delivery_pics').select('pic_name').eq('is_active',true).order('pic_name');
+ // Samakan persis dengan Master PIC STO INGOT modul utama: loadPics() membaca semua
+ // baris delivery_pics dan tidak memfilter kolom is_active. Filter is_active sebelumnya
+ // membuat daftar kosong untuk PIC yang sebenarnya sudah terdaftar.
+ const r=await sb.from('delivery_pics').select('pic_name').order('pic_name');
  if(r.error)throw r.error;
  return [...new Set((r.data||[]).map(x=>String(x.pic_name||'').trim()).filter(Boolean))];
 }
@@ -251,7 +255,7 @@ function spOpenLinePicModal(group,names){
   <button type="button" class="sp-line-pic-cancel" onclick="spAutoCreateAfterPic=false;spCloseLinePicModal()">BATAL</button>
   </div></section>`;
  document.body.appendChild(overlay);
- if(hasPic&&assigned.length===1&&names.includes(assigned[0]))overlay.querySelector('#spLinePicExisting').value=assigned[0];
+ if(hasPic&&assigned.length){const n=v=>String(v||'').trim().toLowerCase().replace(/\s+/g,' ');const found=names.find(x=>assigned.some(a=>n(a)===n(x)));if(found)overlay.querySelector('#spLinePicExisting').value=found;}
  else if(hasPic&&names.length===1)overlay.querySelector('#spLinePicExisting').value=names[0];
 }
 function spOpenIngotPicMaster(){
@@ -259,21 +263,32 @@ function spOpenIngotPicMaster(){
  try{showMasterPage('pic');}catch(e){showMessagePopup('Buka Master Data → Master PIC untuk menambahkan PIC.',true);}
 }
 async function spStartLineFromCard(group,sessionId){
+ // Satu-satunya tindakan untuk memulai STO. Kartu LINE sendiri hanya memilih/highlight.
  if(sessionId){await spOpenSession(sessionId);return;}
  spSelectedLocGroup=group;spSelectedZone=group;$('spZone').value=group;$('spZoneWrap').classList.add('hidden');
  try{
   const assigned=await spLoadGroupPics(group);
   const ingotPics=await spLoadIngotMasterPics();
-  const valid=assigned.find(n=>ingotPics.some(p=>p.toLowerCase()===String(n).toLowerCase()));
-  if(valid){$('spPic').value=valid;spAutoCreateAfterPic=false;await spCreateSession();return;}
+  const normName=v=>spNorm(v);
+  const masterByNorm=new Map(ingotPics.map(n=>[normName(n),n]));
+  const valid=[...new Set(assigned.map(n=>masterByNorm.get(normName(n))).filter(Boolean))];
+  if(valid.length===1){
+   $('spPic').innerHTML=`<option value="${spEsc(valid[0])}">${spEsc(valid[0])}</option>`;
+   $('spPic').value=valid[0];spAutoCreateAfterPic=false;
+   await spCreateSession();return;
+  }
+  if(valid.length>1){spAutoCreateAfterPic=true;spOpenLinePicModal(group,valid);return;}
+  // Tidak ada PIC LINE yang tersimpan/valid: minta dipilih dari Master PIC STO INGOT.
+  if(!ingotPics.length)throw Error('Master PIC STO INGOT belum memiliki PIC aktif. Tambahkan PIC melalui Master Data terlebih dahulu.');
   spAutoCreateAfterPic=true;spOpenLinePicModal(group,ingotPics);
- }catch(e){spAutoCreateAfterPic=false;showMessagePopup('Gagal memeriksa PIC LINE: '+(e.message||e),true);}
+ }catch(e){spAutoCreateAfterPic=false;showMessagePopup('Tidak dapat memulai STO LINE '+group+': '+(e.message||e),true);}
 }
-async function spChooseLineGroup(group,sessionId){
- if(sessionId){await spOpenSession(sessionId);return;}
- spSelectedLocGroup=group;spSelectedZone=group;$('spZone').value=group;$('spZoneWrap').classList.add('hidden');
- try{const names=await spLoadIngotMasterPics();spOpenLinePicModal(group,names);}
- catch(e){spAutoCreateAfterPic=false;showMessagePopup('Gagal memuat Master PIC STO INGOT: '+(e.message||e),true);}
+function spChooseLineGroup(group,sessionId){
+ // Klik kartu tidak boleh membuka popup atau memulai session. Hanya menandai LINE terpilih.
+ if(sessionId){document.querySelectorAll('#spLineQuickList .sp-line-select-card').forEach(x=>x.classList.toggle('is-selected',x.dataset.line===group));return;}
+ spSelectedLocGroup=group;spSelectedZone=group;
+ const zone=$('spZone');if(zone)zone.value=group;
+ document.querySelectorAll('#spLineQuickList .sp-line-select-card').forEach(x=>x.classList.toggle('is-selected',x.dataset.line===group));
 }
 async function spConfirmExistingLinePic(){
  const group=spLinePicModalGroup||spSelectedLocGroup;const chosen=$('spLinePicExisting')?.value||'';
@@ -1381,28 +1396,6 @@ header small{font-size:13px!important;line-height:1.1!important}
 #spLineQuickList .sp-line-filter-tabs { display:grid !important; grid-template-columns:repeat(3,minmax(0,1fr)) !important; gap:7px !important; }
 #spLineQuickList .sp-line-filter-tabs button { min-width:0 !important; white-space:normal !important; }
 </style>
-
-<style id="sp-location-ultra-compact-final">
-/* STO PART: compact rows, qty and total side-by-side on mobile */
-#spWork section.sp-multi-location-card{padding:8px!important;margin-top:8px!important;border-radius:12px!important}
-#spWork .sp-multi-location-head{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:6px!important;margin:0 0 6px!important;font-size:11px!important;line-height:1.2!important}
-#spWork .sp-multi-location-head button{min-height:30px!important;padding:5px 9px!important;font-size:10px!important;border-radius:8px!important}
-#spWork .sp-location-layout{display:grid!important;grid-template-columns:minmax(0,1fr) 76px!important;gap:6px!important;align-items:stretch!important}
-#spWork #spLocationEntries{display:flex!important;flex-direction:column!important;gap:3px!important;min-width:0!important}
-#spWork .sp-location-row{display:grid!important;grid-template-columns:minmax(0,1.05fr) minmax(76px,.8fr) auto!important;gap:4px!important;align-items:center!important;padding:2px 0!important;margin:0!important;border:0!important}
-#spWork .sp-location-row label{display:none!important}
-#spWork .sp-location-row select,#spWork .sp-location-row input{box-sizing:border-box!important;width:100%!important;min-width:0!important;min-height:36px!important;height:36px!important;padding:5px 6px!important;font-size:12px!important;line-height:1.15!important;border-radius:7px!important;margin:0!important}
-#spWork .sp-location-row select{padding-right:18px!important}
-#spWork .sp-location-row input{ text-align:center!important}
-#spWork .sp-location-row input::placeholder{font-size:11px!important}
-#spWork .sp-location-remove{min-height:28px!important;height:28px!important;padding:3px 5px!important;font-size:9px!important;line-height:1!important;border-radius:6px!important;white-space:nowrap!important}
-#spWork .sp-multi-location-total{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;min-width:0!important;margin:0!important;padding:5px 3px!important;border:1px solid #d4e5f7!important;border-radius:8px!important;background:#eaf3ff!important;text-align:center!important}
-#spWork .sp-multi-location-total span{font-size:9px!important;line-height:1.1!important}
-#spWork .sp-multi-location-total b{font-size:14px!important;line-height:1.15!important;white-space:nowrap!important;color:#1769aa!important}
-#spWork .sp-multi-location-card>small{display:none!important}
-@media(max-width:390px){#spWork .sp-location-layout{grid-template-columns:minmax(0,1fr) 68px!important;gap:4px!important}#spWork .sp-location-row{grid-template-columns:minmax(0,1fr) minmax(68px,.78fr) auto!important;gap:3px!important}#spWork .sp-location-row select,#spWork .sp-location-row input{font-size:11px!important;padding:4px!important;min-height:34px!important;height:34px!important}#spWork .sp-location-remove{font-size:8px!important;padding:2px 4px!important}#spWork .sp-multi-location-total b{font-size:12px!important}}
-</style>
-
 </head>
 <body>
 <div id="appTopBar" class="app-topbar hidden"><div id="todayTop"></div><div class="topbar-right"><span class="pill" id="roleBadge">USER</span><button class="secondary smallbtn" onclick="logout()">Keluar</button></div></div>
@@ -4392,4 +4385,12 @@ body.sp-keyboard-open #spWork .sp-location-row select,body.sp-keyboard-open #spW
 #spDatasetInfo .sp-dataset-active small{font-size:11px;color:#557365;line-height:1.4}
 #spLineQuickList .sp-line-row{grid-template-columns:minmax(0,1fr) 92px!important;}
 #spLineQuickList .sp-line-start-btn{min-height:74px!important}
+</style>
+
+<style>
+#spLineQuickList .sp-line-select-card.is-selected{outline:3px solid #1976c9!important;border-color:#1976c9!important;background:#f0f7ff!important;}
+#spLineQuickList .sp-line-start-btn.is-disabled{opacity:.48!important;cursor:not-allowed!important;background:#9aa8b6!important;box-shadow:none!important;}
+</style>
+
+<style>#spLineQuickList .sp-line-no-action{align-self:center;display:inline-flex;align-items:center;justify-content:center;padding:7px 9px;border-radius:9px;background:#fff2d5;color:#956300;font-size:10px;font-weight:800;text-align:center;line-height:1.15;}
 </style>
