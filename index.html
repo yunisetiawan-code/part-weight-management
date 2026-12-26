@@ -627,6 +627,18 @@ async function spGoNextLine(){
  const pic=$('spPic');if(pic&&pic.options.length>1&&pic.value)pic.focus({preventScroll:true});
 }
 async function spBackHome(){$('spWork').classList.add('hidden');$('spHome').classList.remove('hidden');await spLoadHistory();if(spPreviewRows.length)await spRenderLineQuickList();}
+// Kembali ke pemilih session tanpa menghapus atau mereset progress session aktif.
+async function spPickAnotherSession(){
+ await spBackHome();
+ // Tampilkan riwayat session agar operator dapat langsung memilih session lain.
+ const history=document.querySelector('.sp-history-card');
+ if(history){
+  history.scrollIntoView({behavior:'smooth',block:'start'});
+  const search=$('spHistorySearch');
+  if(search)search.focus({preventScroll:true});
+ }
+}
+
 
 // STO PART: pastikan Qty aktual utama tetap terlihat di atas keyboard Android.
 (function(){
@@ -3933,7 +3945,7 @@ async function epToggleMaster(table,id,is_active){const r=await sb.from(table).u
   <div class="card sp-history-card"><div class="sp-history-head"><b>Riwayat STO</b><span id="spHistoryCount">0 session</span></div><div class="sp-history-filters"><label class="sp-history-search"><span>⌕</span><input id="spHistorySearch" type="search" placeholder="Cari lokasi / PIC" oninput="spRenderHistory()"></label><label class="sp-history-date"><span>▦</span><input id="spHistoryDate" type="date" onchange="spRenderHistory()"></label><button class="sp-icon-btn" title="Reset filter" aria-label="Reset filter" onclick="$('spHistorySearch').value='';$('spHistoryDate').value='';spRenderHistory()">↻</button></div><div id="spHistoryRows" class="sp-history-list">Memuat riwayat...</div></div>
  </div>
  <div id="spWork" class="hidden">
-  <div class="card"><div class="topline"><div><h2 id="spSessionTitle">STO PART</h2><div id="spSessionMeta" class="muted"></div></div><button class="secondary smallbtn" onclick="spBackHome()">DAFTAR SESSION</button></div>
+  <div class="card"><div class="topline"><div><h2 id="spSessionTitle">STO PART</h2><div id="spSessionMeta" class="muted"></div></div><button class="secondary smallbtn" type="button" onclick="spPickAnotherSession()">← PILIH SESSION LAIN</button></div>
    <div style="margin-top:14px"><div class="topline"><b id="spProgressText">0 / 0 ITEM</b><b id="spProgressPct">0%</b></div><div style="height:10px;background:#e8eef5;border-radius:10px;overflow:hidden;margin-top:7px"><div id="spProgressBar" style="height:100%;width:0%;background:#16834a"></div></div><div id="spProgressSub" class="muted" style="margin-top:6px"></div></div>
   </div>
   <div class="card">
