@@ -11,7 +11,7 @@ const spEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':
 const spNorm=v=>String(v??'').trim().toLowerCase().replace(/[\s_\-./()]+/g,'');
 function spFind(row,keys){for(const w of keys){const k=Object.keys(row).find(x=>spNorm(x)===spNorm(w));if(k!==undefined)return row[k];}return '';}
 async function spInit(){
- $('spDate').value=$('spDate').value||new Date().toLocaleDateString('en-CA');$('spZone').onchange=()=>spLoadGroupPics($('spZone').value).catch(e=>alert('Gagal memuat PIC kelompok: '+e.message));
+ $('spDate').value=$('spDate').value||new Date().toLocaleDateString('en-CA');if($('spReportDate'))$('spReportDate').value=new Date().toLocaleDateString('en-CA');$('spZone').onchange=()=>spLoadGroupPics($('spZone').value).catch(e=>alert('Gagal memuat PIC kelompok: '+e.message));
  $('spPic').innerHTML='<option value="">Pilih kelompok lokasi dahulu</option>';
  await spLoadHistory();
 }
@@ -149,6 +149,58 @@ async function spCreateSession(){
 let spHistoryData=[];
 async function spLoadHistory(){try{const r=await sb.from('sto_part_sessions').select('*').order('created_at',{ascending:false}).limit(100);if(r.error)throw r.error;spHistoryData=r.data||[];spRenderHistory();}catch(e){$('spHistory').textContent=e.message||e;}}
 function spRenderHistory(){const q=($('spHistorySearch')?.value||'').trim().toLowerCase(),dt=$('spHistoryDate')?.value||'';const rows=spHistoryData.filter(x=>(!q||[x.zone,x.title,x.pic_name,x.status].join(' ').toLowerCase().includes(q))&&(!dt||x.sto_date===dt));$('spHistoryCount').textContent=rows.length+' session';$('spHistoryRows').innerHTML=rows.map(x=>`<div class="sp-history-row"><div class="sp-history-main"><b>${spEsc(x.zone||x.title||'PRM')}</b><small>${spEsc(x.sto_date||'')} · ${spEsc(x.pic_name||'-')}</small></div><div class="sp-history-meta"><b>${Number(x.total_items||0).toLocaleString('id-ID')}</b><small>${x.status==='COMPLETED'?'Selesai':'Berjalan'}</small></div><button class="sp-icon-btn" title="Buka session" aria-label="Buka session" onclick="spOpenSession('${x.id}')">↗</button></div>`).join('')||'<div class="sp-history-empty">Tidak ada riwayat.</div>'; }
+async function spBuildSimpleReport(){
+ const date=$('spReportDate')?.value;
+ const host=$('spReportResult');
+ if(!date){host.innerHTML='<div class="notice err">Pilih tanggal laporan terlebih dahulu.</div>';return;}
+ host.innerHTML='<div class="notice">Sedang mengambil data STO...</div>';
+ try{
+  const sr=await sb.from('sto_part_sessions').select('id,zone,title,pic_name,sto_date,status,total_items,created_at,completed_at').eq('sto_date',date).order('zone');
+  if(sr.error)throw sr.error;
+  const sessions=sr.data||[];
+  if(!sessions.length){host.innerHTML='<div class="notice">Tidak ada data STO pada tanggal '+spEsc(date)+'.</div>';return;}
+  const ids=sessions.map(x=>x.id);
+  const ir=await sb.from('sto_part_items').select('session_id,id,actual_qty,status').in('session_id',ids);
+  if(ir.error)throw ir.error;
+  const items=ir.data||[];
+  const rows=sessions.map(s=>{
+   const its=items.filter(x=>x.session_id===s.id);
+   const total=its.length||Number(s.total_items)||0;
+   const done=its.filter(x=>x.actual_qty!==null&&x.actual_qty!==undefined).length;
+   const pending=Math.max(0,total-done);
+   const ok=its.filter(x=>x.actual_qty!==null&&x.status==='OK').length;
+   const ng=its.filter(x=>x.actual_qty!==null&&x.status==='NG').length;
+   const pct=total?Math.round(done/total*100):0;
+   return {...s,location:s.zone||s.title||'Lokasi tidak diketahui',total,done,pending,ok,ng,pct,complete:pending===0&&total>0};
+  });
+  const completed=rows.filter(x=>x.complete).length,unfinished=rows.length-completed;
+  const totalItems=rows.reduce((a,x)=>a+x.total,0),doneItems=rows.reduce((a,x)=>a+x.done,0);
+  const overall=totalItems?Math.round(doneItems/totalItems*100):0;
+  window.spLastSimpleReport={date,rows};
+  host.innerHTML=`<div class="grid" style="margin:10px 0">
+   <div class="metric"><span class="muted">Total lokasi</span><b>${rows.length}</b></div>
+   <div class="metric"><span class="muted">Progress keseluruhan</span><b>${overall}%</b></div>
+   <div class="metric"><span class="muted">Lokasi selesai</span><b style="color:#16834a">${completed}</b></div>
+   <div class="metric"><span class="muted">Belum selesai</span><b style="color:#b42318">${unfinished}</b></div>
+  </div>
+  <div style="height:9px;background:#e8eef5;border-radius:10px;overflow:hidden;margin:8px 0 14px"><div style="height:100%;width:${overall}%;background:#16834a"></div></div>
+  <h3 style="font-size:15px;margin:12px 0 6px">Status setiap lokasi</h3>
+  ${rows.map(x=>`<div class="modelbox" style="margin:8px 0"><div class="topline"><b>${spEsc(x.location)}</b><span class="pill" style="background:${x.complete?'#eaf8ef':'#fff2df'};color:${x.complete?'#176b3b':'#925b00'}">${x.complete?'SELESAI':'BELUM SELESAI'}</span></div>
+   <div class="muted" style="margin:5px 0">PIC: ${spEsc(x.pic_name||'-')}</div>
+   <div class="topline"><b>${x.done} dari ${x.total} item</b><b>${x.pct}%</b></div>
+   <div style="height:7px;background:#e8eef5;border-radius:8px;overflow:hidden;margin:5px 0"><div style="height:100%;width:${x.pct}%;background:${x.complete?'#16834a':'#1769aa'}"></div></div>
+   <div class="muted">Belum diperiksa: <b>${x.pending}</b> · OK: <b>${x.ok}</b> · NG: <b>${x.ng}</b></div>
+  </div>`).join('')}
+  <button type="button" class="secondary" style="width:100%;margin-top:8px" onclick="spExportSimpleReport()">DOWNLOAD LAPORAN EXCEL (CSV)</button>`;
+ }catch(e){host.innerHTML=`<div class="notice err">Gagal membuat laporan: ${spEsc(e.message||e)}</div>`;}
+}
+function spExportSimpleReport(){
+ const r=window.spLastSimpleReport;if(!r?.rows?.length){alert('Buat laporan terlebih dahulu.');return;}
+ const data=[['Tanggal','Lokasi','PIC','Total Item','Sudah Diperiksa','Belum Diperiksa','OK','NG','Progress (%)','Status']];
+ r.rows.forEach(x=>data.push([r.date,x.location,x.pic_name||'',x.total,x.done,x.pending,x.ok,x.ng,x.pct,x.complete?'SELESAI':'BELUM SELESAI']));
+ const csv=data.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
+ const blob=new Blob(['\\ufeff'+csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Laporan-STO-per-Lokasi-'+r.date+'.csv';a.click();URL.revokeObjectURL(a.href);
+}
 let spLocationEntries=[];
 function spEscAttr(v){return String(v??'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/'/g,'&#39;');}
 function spLocationOptions(selected){const vals=[...new Set(spRows.map(x=>String(x.rack||'').trim()).filter(Boolean))].sort(spCompareRackLocation);if(selected&&!vals.includes(selected))vals.push(selected);return vals.map(v=>`<option value="${spEscAttr(v)}" ${v===selected?'selected':''}>${spEsc(v)}</option>`).join('');}
@@ -3299,6 +3351,12 @@ async function epToggleMaster(table,id,is_active){const r=await sb.from(table).u
    <button id="spCreateBtn" class="hidden" style="width:100%;margin-top:10px" onclick="spCreateSession()">BUAT SESSION & MULAI STO</button>
   </div>
   <div id="spPicMasterPanel" class="card hidden"><div class="topline"><h2>Master PIC STO PART</h2><button class="secondary smallbtn" onclick="$('spPicMasterPanel').classList.add('hidden')">TUTUP</button></div><p class="muted">Master ini khusus STO PART, terpisah dari Master PIC Delivery dan modul lainnya. Data lokasi aktif dan diabaikan tersimpan permanen.</p><div id="spPicMasterList">Memuat master...</div></div>
+  <div class="card" id="spReportCard">
+   <div class="topline"><h2 style="margin:0">Laporan STO per Lokasi</h2><button class="secondary smallbtn" type="button" onclick="spBuildSimpleReport()">BUAT LAPORAN</button></div>
+   <label>Tanggal laporan</label><input id="spReportDate" type="date">
+   <div class="muted">Lihat lokasi yang sudah selesai dan yang masih belum selesai diperiksa.</div>
+   <div id="spReportResult" style="margin-top:10px"><div class="muted">Pilih tanggal, lalu tekan BUAT LAPORAN.</div></div>
+  </div>
   <div class="card sp-history-card"><div class="sp-history-head"><b>Riwayat STO</b><span id="spHistoryCount">0 session</span></div><div class="sp-history-filters"><label class="sp-history-search"><span>⌕</span><input id="spHistorySearch" type="search" placeholder="Cari lokasi / PIC" oninput="spRenderHistory()"></label><label class="sp-history-date"><span>▦</span><input id="spHistoryDate" type="date" onchange="spRenderHistory()"></label><button class="sp-icon-btn" title="Reset filter" aria-label="Reset filter" onclick="$('spHistorySearch').value='';$('spHistoryDate').value='';spRenderHistory()">↻</button></div><div id="spHistoryRows" class="sp-history-list">Memuat riwayat...</div></div>
  </div>
  <div id="spWork" class="hidden">
