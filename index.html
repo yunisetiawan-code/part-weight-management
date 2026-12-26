@@ -52,6 +52,26 @@ async function spSaveNewGroupPics(){
 async function spReactivateIgnoredGroup(group){
  try{const input=document.querySelector(`[data-sp-reactivate-pic][data-sp-group="${group}"]`);const names=[...new Set((input?.value||'').split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean))];if(!names.length){alert('Isi minimal satu PIC untuk mengaktifkan kembali kelompok '+group+'.');return;}for(const name of names){const q=await sb.from('sto_part_location_pic_master').upsert({location_group:group,pic_name:name,active:true},{onConflict:'location_group,pic_name'});if(q.error)throw q.error;}const st=await sb.from('sto_part_location_group_settings').upsert({location_group:group,ignored:false},{onConflict:'location_group'});if(st.error)throw st.error;await spPreviewFile();alert('Kelompok '+group+' diaktifkan kembali dan PIC tersimpan.');}catch(e){alert('Gagal mengaktifkan lokasi: '+(e.message||e));}
 }
+async function spAddMasterLine(){
+ try{
+  const group=String($('spNewMasterLineCode')?.value||'').trim().toUpperCase();
+  const raw=String($('spNewMasterLinePic')?.value||'').trim();
+  if(!/^[A-Z0-9]{5}$/.test(group)){showMessagePopup('Kode LINE harus tepat 5 karakter huruf/angka, contoh AAM01 atau CYL02.',true);return;}
+  const names=[...new Set(raw.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean))];
+  if(!names.length){showMessagePopup('Masukkan minimal satu nama PIC untuk LINE '+group+'.',true);return;}
+  for(const name of names){
+   const q=await sb.from('sto_part_location_pic_master').upsert({location_group:group,pic_name:name,active:true},{onConflict:'location_group,pic_name'});
+   if(q.error)throw q.error;
+  }
+  const st=await sb.from('sto_part_location_group_settings').upsert({location_group:group,ignored:false},{onConflict:'location_group'});
+  if(st.error)throw st.error;
+  if($('spNewMasterLineCode'))$('spNewMasterLineCode').value='';
+  if($('spNewMasterLinePic'))$('spNewMasterLinePic').value='';
+  await spOpenPicMaster();
+  if($('spFile')?.files?.[0])await spPreviewFile();
+  else showSuccessMessagePopup('LINE '+group+' berhasil ditambahkan dan diaktifkan.');
+ }catch(e){showMessagePopup('Gagal menambahkan LINE: '+(e.message||e),true);}
+}
 async function spOpenPicMaster(){
  try{
   $('spPicMasterPanel').classList.remove('hidden');
@@ -112,12 +132,15 @@ async function spPreviewFile(){
     rack:cell(r,5),       // Kolom F
     qty:parseQty(r?.[7])  // Kolom H
   })).filter(x=>x.part && x.zone && x.rack && Number.isFinite(x.qty) && !/^item$/i.test(x.part));
-  // Scope STO PART tetap lokasi berawalan PRM; kelompok PIC memakai 5 karakter pertama kolom F (contoh PRM01).
-  const excludedNonPRM=allParsedRows.length-allParsedRows.filter(x=>(x.rack||'').trim().slice(0,3).toUpperCase()==='PRM').length;
-  spPreviewRows=allParsedRows.filter(x=>(x.rack||'').trim().slice(0,3).toUpperCase()==='PRM');
-  if(!spPreviewRows.length)throw Error('Tidak ditemukan item untuk kelompok PRM pada kolom F (Location). STO PART hanya memproses lokasi PRM.');
+  // STO PART menerima semua kelompok LINE. Kunci LINE diambil dari 5 karakter pertama kolom F (Location), misalnya PRM01, AAM01, CYL02, ETH01.
+  // Baris tanpa kode kelompok 5 karakter yang valid tidak dimasukkan agar tidak tercampur ke LINE lain.
+  const getLineKey=x=>String(x.rack||'').trim().slice(0,5).toUpperCase();
+  const eligibleRows=allParsedRows.filter(x=>/^[A-Z0-9]{5}$/.test(getLineKey(x)));
+  const excludedOther=allParsedRows.length-eligibleRows.length;
+  spPreviewRows=eligibleRows;
+  if(!spPreviewRows.length)throw Error('Tidak ditemukan kelompok LINE yang valid pada kolom F (Location). Pastikan kode LINE berada di 5 karakter pertama, contoh PRM01 atau AAM01.');
   const zones=[...new Set(spPreviewRows.map(x=>x.zone))].sort((a,b)=>a.localeCompare(b,'id',{numeric:true,sensitivity:'base'}));
-  const locGroups=[...new Set(spPreviewRows.map(x=>(x.rack||'').trim().slice(0,5).toUpperCase()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id',{numeric:true,sensitivity:'base'}));
+  const locGroups=[...new Set(spPreviewRows.map(x=>getLineKey(x)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id',{numeric:true,sensitivity:'base'}));
   const master=await sb.from('sto_part_location_pic_master').select('location_group,pic_name').eq('active',true);if(master.error)throw master.error;spMasterPicCache={};(master.data||[]).forEach(x=>(spMasterPicCache[x.location_group]??=[]).push(x.pic_name));
   const settings=await sb.from('sto_part_location_group_settings').select('location_group,ignored');if(settings.error)throw settings.error;spIgnoredGroups=(settings.data||[]).filter(x=>x.ignored).map(x=>x.location_group);
   const missingGroups=locGroups.filter(g=>!(spMasterPicCache[g]||[]).length&&!spIgnoredGroups.includes(g));
@@ -128,19 +151,19 @@ async function spPreviewFile(){
   $('spPreview').innerHTML=`${missingGroups.length?`<div class="sp-missing-groups"><b>⚠️ Ada ${missingGroups.length} LINE yang belum memiliki Master PIC</b><p>Isi PIC untuk setiap LINE atau tandai lokasi yang memang diabaikan.</p><div id="spNewPicBox">${missingGroups.map(g=>`<div class="modelbox" id="spNewGroupCard_${spEsc(g)}"><label>${spEsc(g)}</label><input data-sp-group-pic data-sp-group="${spEsc(g)}" placeholder="Nama PIC, pisahkan dengan koma"><label style="display:flex;align-items:center;gap:8px;font-weight:500"><input type="checkbox" data-sp-ignore-group data-sp-group="${spEsc(g)}" onchange="spToggleNewGroupIgnore(this)" style="width:auto"> Abaikan LINE ini</label></div>`).join('')}</div><button type="button" style="width:100%;margin-top:10px" onclick="spSaveNewGroupPics()">SIMPAN MASTER PIC</button></div>`:''}`;
   $('spCreateBtn').classList.toggle('hidden',missingGroups.length>0);
   await spRenderLineQuickList();
-  spShowPreviewSuccess(spPreviewRows.length,activeGroups.length,excludedNonPRM);
+  spShowPreviewSuccess(spPreviewRows.length,activeGroups.length,excludedOther);
  }catch(e){$('spPreview').innerHTML=`<div class="notice err">${spEsc(e.message||e)}</div>`;$('spCreateBtn').classList.add('hidden');$('spZoneWrap').classList.add('hidden');}
 }
 function spShowPreviewSuccess(total,lines,excluded){
  const old=document.getElementById('spPreviewSuccess');if(old)old.remove();
  const el=document.createElement('div');el.id='spPreviewSuccess';el.className='sp-success-overlay';
- el.innerHTML=`<section class="sp-success-dialog" role="dialog" aria-modal="true"><div class="sp-success-mark">✓</div><h2>Checksheet Berhasil Dibaca</h2><p>Data siap digunakan untuk proses Stock Opname.</p><div class="sp-success-stats"><div><b>${Number(total).toLocaleString('id-ID')}</b><span>Total Item</span></div><div><b>${Number(lines).toLocaleString('id-ID')}</b><span>Kelompok LINE</span></div></div><div class="sp-success-note">${Number(excluded).toLocaleString('id-ID')} item non-PRM tidak dimasukkan ke proses STO PART.</div><button type="button" onclick="document.getElementById('spPreviewSuccess')?.remove();document.getElementById('spLineQuickList')?.scrollIntoView({behavior:'smooth',block:'start'})">PILIH LINE STO</button></section>`;
+ el.innerHTML=`<section class="sp-success-dialog" role="dialog" aria-modal="true"><div class="sp-success-mark">✓</div><h2>Checksheet Berhasil Dibaca</h2><p>Data siap digunakan untuk proses Stock Opname.</p><div class="sp-success-stats"><div><b>${Number(total).toLocaleString('id-ID')}</b><span>Total Item</span></div><div><b>${Number(lines).toLocaleString('id-ID')}</b><span>Kelompok LINE</span></div></div><div class="sp-success-note">${Number(excluded).toLocaleString('id-ID')} baris tanpa kode LINE 5 karakter tidak dimasukkan.</div><button type="button" onclick="document.getElementById('spPreviewSuccess')?.remove();document.getElementById('spLineQuickList')?.scrollIntoView({behavior:'smooth',block:'start'})">PILIH LINE STO</button></section>`;
  document.body.appendChild(el);
 }
 async function spRenderLineQuickList(){
  const host=$('spLineQuickList');if(!host||!spPreviewRows.length)return;
  const date=$('spDate')?.value||'';
- const groups=[...new Set(spPreviewRows.map(x=>String(x.rack||'').trim().slice(0,5).toUpperCase()).filter(x=>/^PRM\d{2}$/.test(x)))].sort((a,b)=>a.localeCompare(b,'id',{numeric:true,sensitivity:'base'}));
+ const groups=[...new Set(spPreviewRows.map(x=>String(x.rack||'').trim().slice(0,5).toUpperCase()).filter(x=>/^[A-Z0-9]{5}$/.test(x)))].sort((a,b)=>a.localeCompare(b,'id',{numeric:true,sensitivity:'base'}));
  const active=groups.filter(g=>!spIgnoredGroups.includes(g));
  const q=await sb.from('sto_part_sessions').select('id,zone,status,pic_name,total_items,created_at').eq('sto_date',date).order('created_at',{ascending:false});
  if(q.error)throw q.error;
@@ -164,27 +187,16 @@ async function spChooseLineGroup(group,sessionId){
  const pic=$('spPic');if(pic&&pic.options.length>1)pic.focus({preventScroll:true});
 }
 function spCompareRackLocation(a,b){
- // Format: PRM[NO STORE]-[LEVEL]-[KOLOM].
- // Contoh: PRM02-1-1 = Store PRM02, Level 1, Kolom 1.
- // Urutan kerja: STORE -> KOLOM (angka kanan) -> LEVEL (angka tengah).
- const parts=v=>String(v||'').trim().toUpperCase().match(/[A-Z]+|\d+/g)||[];
- const A=parts(a),B=parts(b);
- const num=(x,i)=>Number(x[i]||0);
- const prefixCmp=String(A[0]||'').localeCompare(String(B[0]||''),'id',{sensitivity:'base'});
- if(prefixCmp)return prefixCmp;
- // Token: [0]=PRM, [1]=nomor STORE, [2]=LEVEL, [3]=KOLOM.
- const keysA=[num(A,1),num(A,3),num(A,2)];
- const keysB=[num(B,1),num(B,3),num(B,2)];
- for(let i=0;i<3;i++){const d=keysA[i]-keysB[i];if(d)return d;}
- const n=Math.max(A.length,B.length);
- for(let i=4;i<n;i++){
-  if(A[i]===undefined)return -1;
-  if(B[i]===undefined)return 1;
-  const an=/^\d+$/.test(A[i]),bn=/^\d+$/.test(B[i]);
-  const d=an&&bn?Number(A[i])-Number(B[i]):String(A[i]).localeCompare(String(B[i]),'id',{numeric:true,sensitivity:'base'});
-  if(d)return d;
- }
- return 0;
+ // Format umum: KODELINE-LEVEL-KOLOM, contoh PRM02-1-1 atau AAM01-1-1.
+ // Urutan kerja per LINE: kolom (angka kanan) dahulu, lalu level (angka tengah).
+ const norm=v=>String(v||'').trim().toUpperCase();
+ const pa=norm(a).split('-'),pb=norm(b).split('-');
+ const ga=pa[0].slice(0,5),gb=pb[0].slice(0,5);
+ const gc=ga.localeCompare(gb,'id',{numeric:true,sensitivity:'base'});if(gc)return gc;
+ const na=v=>{const n=Number(v);return Number.isFinite(n)?n:0;};
+ const keysA=[na(pa[2]),na(pa[1])],keysB=[na(pb[2]),na(pb[1])];
+ for(let i=0;i<2;i++){const d=keysA[i]-keysB[i];if(d)return d;}
+ return norm(a).localeCompare(norm(b),'id',{numeric:true,sensitivity:'base'});
 }
 async function spCreateSession(){
  try{if(!spPreviewRows.length)throw Error('Preview checksheet terlebih dahulu.');spSelectedLocGroup=$('spZone').value;if(!spSelectedLocGroup)throw Error('Pilih kelompok lokasi yang akan diperiksa.');spSelectedZone=spSelectedLocGroup;const groupPics=await spLoadGroupPics(spSelectedLocGroup);if(!groupPics.length)throw Error('Master PIC untuk kelompok '+spSelectedLocGroup+' belum terdaftar. Isi dan simpan PIC saat preview upload.');if(!$('spPic').value)throw Error('Pilih PIC yang bertugas untuk kelompok lokasi ini.');const selectedRows=spPreviewRows.filter(x=>(x.rack||'').trim().slice(0,5).toUpperCase()===spSelectedLocGroup).sort((a,b)=>spCompareRackLocation(a.rack,b.rack));if(!selectedRows.length)throw Error('Tidak ada item pada zona tersebut.');
@@ -431,7 +443,7 @@ async function spCompleteSession(){const n=spRows.filter(x=>x.actual_qty===null)
 async function spGoNextLine(){
  const date=spActiveStoDate||$('spDate')?.value;
  const currentGroup=String(spActiveLine||spCurrent?.rack||'').trim().slice(0,5).toUpperCase();
- const groups=[...new Set(spPreviewRows.map(x=>String(x.rack||'').trim().slice(0,5).toUpperCase()).filter(x=>/^PRM\d{2}$/.test(x)))].sort((a,b)=>a.localeCompare(b,'id',{numeric:true,sensitivity:'base'}));
+ const groups=[...new Set(spPreviewRows.map(x=>String(x.rack||'').trim().slice(0,5).toUpperCase()).filter(x=>/^[A-Z0-9]{5}$/.test(x)))].sort((a,b)=>a.localeCompare(b,'id',{numeric:true,sensitivity:'base'}));
  if(!groups.length)throw new Error('Data preview Excel tidak tersedia. Kembali ke menu dan upload/preview checksheet terlebih dahulu.');
  const q=await sb.from('sto_part_sessions').select('zone,status').eq('sto_date',date);
  if(q.error)throw q.error;
@@ -3614,12 +3626,12 @@ async function epToggleMaster(table,id,is_active){const r=await sb.from(table).u
    <div class="topline"><h2>Buat Session STO PART</h2><button class="secondary smallbtn" type="button" onclick="spOpenPicMaster()">MASTER PIC STO PART</button></div>
    <label>Tanggal STO</label><input id="spDate" type="date">
    
-   <label>Upload Checksheet (Excel / CSV)</label><input id="spFile" type="file" accept=".xlsx,.xls,.csv"><div id="spZoneWrap" class="hidden" style="margin-top:12px"><label>Pilih Kelompok Lokasi PRM</label><select id="spZone"><option value="">Pilih Lokasi</option></select><label>PIC Bertugas</label><select id="spPic"><option value="">Pilih kelompok lokasi dahulu</option></select><div class="muted">PIC otomatis diisi jika hanya ada satu PIC terdaftar. Jika lebih dari satu, pilih PIC yang bertugas.</div></div>
+   <label>Upload Checksheet (Excel / CSV)</label><input id="spFile" type="file" accept=".xlsx,.xls,.csv"><div id="spZoneWrap" class="hidden" style="margin-top:12px"><label>Pilih Kelompok LINE (5 karakter pertama Location)</label><select id="spZone"><option value="">Pilih Lokasi</option></select><label>PIC Bertugas</label><select id="spPic"><option value="">Pilih kelompok lokasi dahulu</option></select><div class="muted">PIC otomatis diisi jika hanya ada satu PIC terdaftar. Jika lebih dari satu, pilih PIC yang bertugas.</div></div>
    <button style="width:100%;margin-top:12px" onclick="spPreviewFile()">BACA & PREVIEW CHECKSHEET</button>
    <div id="spPreview"></div><div id="spLineQuickList" class="sp-line-quick-list hidden"></div>
    <button id="spCreateBtn" class="hidden" style="width:100%;margin-top:10px" onclick="spCreateSession()">BUAT SESSION & MULAI STO</button>
   </div>
-  <div id="spPicMasterPanel" class="card hidden"><div class="topline"><h2>Master PIC STO PART</h2><button class="secondary smallbtn" onclick="$('spPicMasterPanel').classList.add('hidden')">TUTUP</button></div><p class="muted">Master ini khusus STO PART, terpisah dari Master PIC Delivery dan modul lainnya. Data lokasi aktif dan diabaikan tersimpan permanen.</p><div id="spPicMasterList">Memuat master...</div></div>
+  <div id="spPicMasterPanel" class="card hidden"><div class="topline"><h2>Master PIC STO PART</h2><button class="secondary smallbtn" onclick="$('spPicMasterPanel').classList.add('hidden')">TUTUP</button></div><p class="muted">Master ini khusus STO PART, terpisah dari Master PIC Delivery dan modul lainnya. Kode LINE memakai 5 karakter pertama kolom Location, misalnya PRM01, AAM01, CYL02, ETH01.</p><div class="modelbox"><b>＋ TAMBAH LINE BARU</b><label>Kode LINE (5 karakter)</label><input id="spNewMasterLineCode" maxlength="5" autocapitalize="characters" placeholder="Contoh: AAM01"><label>Nama PIC (pisahkan dengan koma jika lebih dari satu)</label><input id="spNewMasterLinePic" placeholder="Nama PIC"><button type="button" style="width:100%;margin-top:10px" onclick="spAddMasterLine()">SIMPAN LINE & PIC</button></div><div id="spPicMasterList">Memuat master...</div></div>
   <div class="card" id="spReportCard">
    <div class="topline"><h2 style="margin:0">Laporan STO per Lokasi</h2><button class="secondary smallbtn" type="button" onclick="spBuildSimpleReport()">BUAT LAPORAN</button></div>
    <label>Tanggal laporan</label><input id="spReportDate" type="date">
