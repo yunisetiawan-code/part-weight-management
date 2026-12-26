@@ -195,32 +195,51 @@ async function spRenderLineQuickList(){
   const status=sess?(done?'SELESAI':'BERJALAN'):(noPic?'TANPA PIC':'BELUM STO');
   const picLabel=names.length?names.join(', '):'';
   return `<button type="button" class="sp-line-select-card ${done?'is-done':''}" data-line="${spEsc(g)}" data-no-pic="${noPic?1:0}" data-pic="${spEsc(picLabel.toLowerCase())}" onclick="spChooseLineGroup('${spEsc(g)}','${sess?.id||''}')"><span class="sp-line-select-code">${spEsc(g)}</span><span class="sp-line-select-count">${rows.length.toLocaleString('id-ID')} item</span>${names.length?`<span class="sp-line-select-pic">PIC: ${spEsc(picLabel)}</span>`:''}<span class="sp-line-select-status ${done?'done':noPic?'missing':sess?'running':'ready'}">${done?'✓ ':''}${status}</span></button>`;
- }).join('')+`</div><div id="spLinePickDetail" class="sp-line-pick-detail hidden"></div>`;
+ }).join('')+`</div>`;
  spApplyLineQuickFilter();
+}
+let spLinePicModalGroup='';
+function spCloseLinePicModal(){const m=document.getElementById('spLinePicModal');if(m)m.remove();}
+function spOpenLinePicModal(group,names){
+ spLinePicModalGroup=group;spCloseLinePicModal();
+ const count=spPreviewRows.filter(x=>String(x.rack||'').trim().slice(0,5).toUpperCase()===group).length;
+ const overlay=document.createElement('div');overlay.id='spLinePicModal';overlay.className='sp-line-pic-overlay';
+ const hasPic=names.length>0;
+ overlay.innerHTML=`<section class="sp-line-pic-dialog" role="dialog" aria-modal="true" aria-labelledby="spLinePicTitle">
+  <header class="sp-line-pic-head"><div class="sp-line-pic-icon">♟</div><div class="sp-line-pic-head-copy"><small>STO PART · MASTER PIC</small><h2 id="spLinePicTitle">PILIH PIC LINE</h2><b>${spEsc(group)}</b></div><button type="button" class="sp-line-pic-close" onclick="spCloseLinePicModal()" aria-label="Tutup">×</button></header>
+  <div class="sp-line-pic-body"><div class="sp-line-pic-meta"><span>▦ ${count.toLocaleString('id-ID')} item</span><span class="${hasPic?'sp-pic-ready':'sp-pic-missing'}">${hasPic?'✓ PIC TERDAFTAR':'! BELUM ADA PIC'}</span></div>
+  ${hasPic?`<label for="spLinePicExisting">PIC Bertugas</label><select id="spLinePicExisting"><option value="">Pilih PIC yang bertugas</option>${names.map(n=>`<option value="${spEsc(n)}">${spEsc(n)}</option>`).join('')}</select>`:`<label for="spLinePicNew">Nama PIC</label><input id="spLinePicNew" type="text" autocomplete="name" placeholder="Masukkan nama PIC" /> <small class="sp-line-pic-hint">Bisa masukkan beberapa nama, pisahkan dengan koma.</small>`}
+  <div id="spLinePicModalError" class="sp-line-pic-error hidden"></div>
+  <button type="button" class="sp-line-pic-save" onclick="${hasPic?'spConfirmExistingLinePic()':`spSaveQuickLinePic('${spEsc(group)}')`}">${hasPic?'PILIH PIC & LANJUTKAN':'✓ SIMPAN PIC'}</button>
+  <button type="button" class="sp-line-pic-cancel" onclick="spCloseLinePicModal()">BATAL</button>
+  </div></section>`;
+ document.body.appendChild(overlay);
+ if(hasPic&&names.length===1){overlay.querySelector('#spLinePicExisting').value=names[0];}
 }
 async function spChooseLineGroup(group,sessionId){
  if(sessionId){await spOpenSession(sessionId);return;}
- spSelectedLocGroup=group;spSelectedZone=group;
- $('spZone').value=group;$('spZoneWrap').classList.add('hidden');
- await spLoadGroupPics(group);
- const detail=$('spLinePickDetail');
- if(detail){detail.classList.remove('hidden');const names=spMasterPicCache[group]||[];
-  detail.innerHTML=`<div class="sp-picked-line"><b>LINE DIPILIH: ${spEsc(group)}</b><span>${spPreviewRows.filter(x=>String(x.rack||'').trim().slice(0,5).toUpperCase()===group).length} item</span></div>`+
-   (names.length?`<label>PIC Bertugas</label><select id="spQuickPic" onchange="document.getElementById('spPic').value=this.value;document.getElementById('spQuickCreateBtn').classList.toggle('hidden',!this.value)"><option value="">Pilih PIC</option>${names.map(n=>`<option value="${spEsc(n)}">${spEsc(n)}</option>`).join('')}</select>`:`<label>LINE ini belum memiliki PIC. Daftarkan PIC:</label><div class="sp-quick-pic-row"><input id="spQuickPicNew" placeholder="Nama PIC (bisa pisahkan koma)"><button type="button" onclick="spSaveQuickLinePic('${spEsc(group)}')">SIMPAN PIC</button></div>`)+`<button type="button" id="spQuickCreateBtn" class="sp-quick-create hidden" onclick="spCreateSession()">BUAT SESSION & MULAI STO</button>`;
-  if(names.length===1){detail.querySelector('#spQuickPic').value=names[0];$('spPic').value=names[0];detail.querySelector('#spQuickCreateBtn').classList.remove('hidden');}
-  else {$('spPic').value='';$('spCreateBtn').classList.add('hidden');}
-  detail.scrollIntoView({behavior:'smooth',block:'nearest'});
- }
+ spSelectedLocGroup=group;spSelectedZone=group;$('spZone').value=group;$('spZoneWrap').classList.add('hidden');
+ try{const names=await spLoadGroupPics(group);$('spPic').value=names.length===1?names[0]:'';spOpenLinePicModal(group,names);}
+ catch(e){showMessagePopup('Gagal memuat PIC LINE '+group+': '+(e.message||e),true);}
+}
+function spConfirmExistingLinePic(){
+ const group=spLinePicModalGroup||spSelectedLocGroup;const chosen=$('spLinePicExisting')?.value||'';
+ if(!chosen){const e=$('spLinePicModalError');if(e){e.textContent='Pilih PIC yang bertugas terlebih dahulu.';e.classList.remove('hidden');}return;}
+ $('spPic').value=chosen;spCloseLinePicModal();$('spCreateBtn').classList.remove('hidden');$('spCreateBtn').textContent='BUAT SESSION '+group+' & MULAI STO';
+ $('spCreateBtn').scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 async function spSaveQuickLinePic(group){
  try{
-  const raw=$('spQuickPicNew')?.value||'';const names=[...new Set(raw.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean))];
-  if(!names.length){alert('Masukkan minimal satu nama PIC.');return;}
+  const raw=$('spLinePicNew')?.value||'';const names=[...new Set(raw.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean))];
+  if(!names.length){const e=$('spLinePicModalError');if(e){e.textContent='Masukkan minimal satu nama PIC.';e.classList.remove('hidden');}return;}
+  const btn=document.querySelector('#spLinePicModal .sp-line-pic-save');if(btn){btn.disabled=true;btn.textContent='MENYIMPAN...';}
   for(const name of names){const r=await sb.from('sto_part_location_pic_master').upsert({location_group:group,pic_name:name,active:true},{onConflict:'location_group,pic_name'});if(r.error)throw r.error;}
   const st=await sb.from('sto_part_location_group_settings').upsert({location_group:group,ignored:false},{onConflict:'location_group'});if(st.error)throw st.error;
-  spMasterPicCache[group]=names;await spLoadGroupPics(group);await spRenderLineQuickList();await spChooseLineGroup(group,'');
-  showSuccessMessagePopup('PIC untuk LINE '+group+' berhasil disimpan.');
- }catch(e){showMessagePopup('Gagal menyimpan PIC: '+(e.message||e),true);}
+  spMasterPicCache[group]=names;await spLoadGroupPics(group);$('spPic').value=names.length===1?names[0]:'';
+  await spRenderLineQuickList();
+  if(names.length===1){spCloseLinePicModal();$('spCreateBtn').classList.remove('hidden');$('spCreateBtn').textContent='BUAT SESSION '+group+' & MULAI STO';$('spCreateBtn').scrollIntoView({behavior:'smooth',block:'nearest'});showSuccessMessagePopup('PIC untuk LINE '+group+' berhasil disimpan.');}
+  else{spCloseLinePicModal();spOpenLinePicModal(group,names);const msg=document.createElement('div');msg.className='sp-line-pic-saved';msg.textContent='✓ Master PIC berhasil disimpan. Pilih PIC yang bertugas.';document.querySelector('#spLinePicModal .sp-line-pic-body')?.prepend(msg);}
+ }catch(e){const btn=document.querySelector('#spLinePicModal .sp-line-pic-save');if(btn){btn.disabled=false;btn.textContent='✓ SIMPAN PIC';}const err=$('spLinePicModalError');if(err){err.textContent='Gagal menyimpan PIC: '+(e.message||e);err.classList.remove('hidden');}else showMessagePopup('Gagal menyimpan PIC: '+(e.message||e),true);}
 }
 function spCompareRackLocation(a,b){
  // Format umum: KODELINE-LEVEL-KOLOM, contoh PRM02-1-1 atau AAM01-1-1.
@@ -4267,4 +4286,17 @@ body.sp-keyboard-open #spWork .sp-location-row select,body.sp-keyboard-open #spW
  .sp-line-quick-info small{font-size:9px!important}
  .sp-line-action button{font-size:9px!important;min-height:34px!important}
 }
+</style>
+
+
+<style id="sp-line-pic-modal-modern">
+.sp-line-pic-overlay{position:fixed!important;inset:0!important;z-index:12000!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:18px!important;background:rgba(8,24,43,.68)!important;backdrop-filter:blur(3px)!important;box-sizing:border-box!important}
+.sp-line-pic-dialog{width:min(100%,390px)!important;background:#fff!important;border-radius:22px!important;overflow:hidden!important;box-shadow:0 22px 65px rgba(0,0,0,.28)!important;color:#17324e!important;animation:spPicPop .18s ease-out!important}
+@keyframes spPicPop{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+.sp-line-pic-head{display:flex!important;align-items:center!important;gap:12px!important;padding:18px!important;background:linear-gradient(135deg,#123b68,#1681c4)!important;color:#fff!important}
+.sp-line-pic-icon{width:44px!important;height:44px!important;flex:0 0 44px!important;display:grid!important;place-items:center!important;border-radius:14px!important;background:rgba(255,255,255,.18)!important;font-size:24px!important}
+.sp-line-pic-head-copy{flex:1!important;min-width:0!important}.sp-line-pic-head-copy small{display:block!important;font-size:10px!important;letter-spacing:1px!important;opacity:.85!important;font-weight:800!important}.sp-line-pic-head-copy h2{margin:3px 0!important;font-size:16px!important;color:#fff!important}.sp-line-pic-head-copy>b{font-size:25px!important;line-height:1.1!important;color:#fff!important}
+.sp-line-pic-close{width:32px!important;height:32px!important;flex:0 0 32px!important;border:0!important;border-radius:50%!important;background:rgba(255,255,255,.2)!important;color:#fff!important;font-size:25px!important;line-height:1!important;padding:0!important}
+.sp-line-pic-body{padding:18px!important}.sp-line-pic-meta{display:flex!important;justify-content:space-between!important;align-items:center!important;gap:8px!important;margin-bottom:17px!important;font-size:12px!important;font-weight:800!important;color:#52677d!important}.sp-pic-ready,.sp-pic-missing{padding:5px 9px!important;border-radius:20px!important;font-size:10px!important;font-weight:900!important}.sp-pic-ready{background:#e2f7e9!important;color:#147844!important}.sp-pic-missing{background:#fff0ca!important;color:#956000!important}
+.sp-line-pic-body label{display:block!important;margin:0 0 7px!important;font-size:13px!important;font-weight:900!important;color:#203d5b!important}.sp-line-pic-body input,.sp-line-pic-body select{display:block!important;width:100%!important;min-height:49px!important;box-sizing:border-box!important;padding:11px 13px!important;border:1.5px solid #cfdae6!important;border-radius:12px!important;background:#f9fbfe!important;color:#18334f!important;font-size:16px!important;outline:none!important}.sp-line-pic-body input:focus,.sp-line-pic-body select:focus{border-color:#1681c4!important;box-shadow:0 0 0 3px rgba(22,129,196,.12)!important}.sp-line-pic-hint{display:block!important;margin-top:6px!important;color:#718096!important;font-size:11px!important}.sp-line-pic-save{display:block!important;width:100%!important;min-height:49px!important;margin-top:17px!important;border:0!important;border-radius:12px!important;background:linear-gradient(135deg,#14965b,#087b48)!important;color:#fff!important;font-size:14px!important;font-weight:900!important;box-shadow:0 4px 0 #08653d!important}.sp-line-pic-save:disabled{opacity:.65!important}.sp-line-pic-cancel{display:block!important;width:100%!important;min-height:42px!important;margin-top:9px!important;border:1px solid #d8e1eb!important;border-radius:12px!important;background:#f2f6fa!important;color:#52677d!important;font-size:13px!important;font-weight:800!important}.sp-line-pic-error{margin-top:10px!important;padding:9px 11px!important;border-radius:9px!important;background:#fff0f0!important;color:#b42318!important;font-size:12px!important;font-weight:700!important}.sp-line-pic-error.hidden{display:none!important}.sp-line-pic-saved{margin-bottom:12px!important;padding:10px!important;border-radius:10px!important;background:#e5f8ec!important;color:#167347!important;font-size:12px!important;font-weight:800!important}
 </style>
