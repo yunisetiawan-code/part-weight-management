@@ -199,9 +199,9 @@ function spApplyLineQuickFilter(){
  const host=$('spLineQuickList');if(!host)return;
  const q=(host.querySelector('#spLineSearch')?.value||'').trim().toUpperCase();
  host.querySelectorAll('.sp-line-row').forEach(row=>{
-  const noPic=row.dataset.noPic==='1';
-  const match=(row.dataset.lineRow||'').includes(q);
-  const mode=spLineQuickFilter==='all'||(spLineQuickFilter==='missing'&&noPic)||(spLineQuickFilter==='ready'&&!noPic);
+  const hasPic=row.dataset.hasPic==='1';
+  const match=(row.dataset.lineRow||'').toUpperCase().includes(q);
+  const mode=spLineQuickFilter==='all'||(spLineQuickFilter==='missing'&&!hasPic)||(spLineQuickFilter==='ready'&&hasPic);
   row.classList.toggle('hidden',!(match&&mode));
  });
 }
@@ -213,20 +213,36 @@ async function spRenderLineQuickList(){
  let sessionQuery=sb.from('sto_part_sessions').select('id,zone,status,pic_name,total_items,created_at,dataset_id').eq('sto_date',date).order('created_at',{ascending:false});if(spActiveDataset?.id)sessionQuery=sessionQuery.eq('dataset_id',spActiveDataset.id);const q=await sessionQuery;
  if(q.error)throw q.error;
  const sessions=q.data||[];
+ // Refresh assignment PIC directly from Supabase whenever the LINE list is rendered.
+ // Normalize keys so "ffa01", "FFA01 " and "FFA01" are treated as the same LINE.
+ const picResult=await sb.from('sto_part_location_pic_master')
+   .select('location_group,pic_name,active')
+   .eq('active',true);
+ if(picResult.error)throw picResult.error;
+ const freshPicCache={};
+ (picResult.data||[]).forEach(x=>{
+   const key=String(x.location_group||'').trim().toUpperCase();
+   const name=String(x.pic_name||'').trim();
+   if(!key||!name)return;
+   if(!freshPicCache[key])freshPicCache[key]=[];
+   if(!freshPicCache[key].some(n=>n.toLowerCase()===name.toLowerCase()))freshPicCache[key].push(name);
+ });
+ Object.keys(freshPicCache).forEach(k=>freshPicCache[k].sort((a,b)=>a.localeCompare(b,'id',{sensitivity:'base'})));
+ spMasterPicCache=freshPicCache;
  host.classList.remove('hidden');
  host.innerHTML=`<div class="sp-line-picker-head"><div><b>PILIH LINE UNTUK STO</b><small>${active.length} LINE tersedia · sentuh LINE yang akan dikerjakan</small></div><input id="spLineSearch" type="search" placeholder="Cari kode LINE..." oninput="spApplyLineQuickFilter()" autocomplete="off"></div>
- <div class="sp-line-filter-tabs"><button type="button" class="active" data-sp-line-filter="all" onclick="spFilterLineQuickList('all')">Semua (${active.length})</button><button type="button" data-sp-line-filter="missing" onclick="spFilterLineQuickList('missing')">Belum PIC (${active.filter(g=>!(spMasterPicCache[g]||[]).length).length})</button><button type="button" data-sp-line-filter="ready" onclick="spFilterLineQuickList('ready')">Sudah PIC (${active.filter(g=>(spMasterPicCache[g]||[]).length).length})</button></div>
+ <div class="sp-line-filter-tabs"><button type="button" class="active" data-sp-line-filter="all" onclick="spFilterLineQuickList('all')">Semua (${active.length})</button><button type="button" data-sp-line-filter="missing" onclick="spFilterLineQuickList('missing')">Belum PIC (${active.filter(g=>!(spMasterPicCache[String(g).trim().toUpperCase()]||[]).length).length})</button><button type="button" data-sp-line-filter="ready" onclick="spFilterLineQuickList('ready')">Sudah PIC (${active.filter(g=>(spMasterPicCache[String(g).trim().toUpperCase()]||[]).length>0).length})</button></div>
  <div class="sp-line-picker-grid">`+active.map((g,i)=>{
   const rows=spPreviewRows.filter(x=>String(x.rack||'').trim().slice(0,5).toUpperCase()===g);
   const sess=sessions.find(x=>String(x.zone||'').toUpperCase()===g);
   const done=sess&&String(sess.status||'').toUpperCase()==='COMPLETED';
-  const names=spMasterPicCache[g]||[];const noPic=!names.length;
+  const names=spMasterPicCache[String(g).trim().toUpperCase()]||[];const noPic=!names.length;
   const status=sess?(done?'SELESAI':'BERJALAN'):(noPic?'TANPA PIC':'BELUM STO');
   const picLabel=names.length?names.join(', '):'';
   const actionLabel=sess?(done?'LIHAT HASIL':'LANJUTKAN'):(noPic?'PIC BELUM DIATUR':'MULAI STO');
   const actionClass=sess?(done?'sp-line-start-btn is-done':'sp-line-start-btn is-running'):(noPic?'sp-line-start-btn is-disabled':'sp-line-start-btn');
   const actionControl=noPic&&!sess?`<span class="sp-line-no-action">PIC BELUM DIATUR</span>`:`<button type="button" class="${actionClass}" onclick="spStartLineFromCard('${spEsc(g)}','${sess?.id||''}')">${actionLabel}</button>`;
-  return `<div class="sp-line-row" data-line-row="${spEsc(g)}" data-no-pic="${noPic?1:0}"><button type="button" class="sp-line-select-card ${done?'is-done':''}" data-line="${spEsc(g)}" data-no-pic="${noPic?1:0}" data-pic="${spEsc(picLabel.toLowerCase())}" onclick="spChooseLineGroup('${spEsc(g)}','${sess?.id||''}')"><span class="sp-line-select-code">${spEsc(g)}</span><span class="sp-line-select-count">${rows.length.toLocaleString('id-ID')} item</span>${names.length?`<span class="sp-line-select-pic">PIC: ${spEsc(picLabel)}</span>`:''}<span class="sp-line-select-status ${done?'done':noPic?'missing':sess?'running':'ready'}">${done?'✓ ':''}${status}</span></button>${actionControl}</div>`;
+  return `<div class="sp-line-row" data-line-row="${spEsc(g)}" data-no-pic="${noPic?1:0}" data-has-pic="${noPic?0:1}"><button type="button" class="sp-line-select-card ${done?'is-done':''}" data-line="${spEsc(g)}" data-no-pic="${noPic?1:0}" data-has-pic="${noPic?0:1}" data-pic="${spEsc(picLabel.toLowerCase())}" onclick="spChooseLineGroup('${spEsc(g)}','${sess?.id||''}')"><span class="sp-line-select-code">${spEsc(g)}</span><span class="sp-line-select-count">${rows.length.toLocaleString('id-ID')} item</span>${names.length?`<span class="sp-line-select-pic">PIC: ${spEsc(picLabel)}</span>`:''}<span class="sp-line-select-status ${done?'done':noPic?'missing':sess?'running':'ready'}">${done?'✓ ':''}${status}</span></button>${actionControl}</div>`;
  }).join('')+`</div>`;
  spApplyLineQuickFilter();
 }
