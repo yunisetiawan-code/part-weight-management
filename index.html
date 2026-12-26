@@ -238,8 +238,8 @@ async function spRenderLineQuickList(){
   const picLabel=names.length?names.join(', '):'';
   const actionLabel=sess?(done?'LIHAT HASIL':'LANJUTKAN'):(noPic?'PIC BELUM DIATUR':'MULAI STO');
   const actionClass=sess?(done?'sp-line-start-btn is-done':'sp-line-start-btn is-running'):(noPic?'sp-line-start-btn is-disabled':'sp-line-start-btn');
-  const actionControl=noPic&&!sess?`<span class="sp-line-no-action">PIC BELUM DIATUR</span>`:`<button type="button" class="${actionClass}" onclick="spStartLineFromCard('${spEsc(g)}','${sess?.id||''}')">${actionLabel}</button>`;
-  return `<div class="sp-line-row" data-line-row="${spEsc(g)}" data-no-pic="${noPic?1:0}"><button type="button" class="sp-line-select-card ${done?'is-done':''}" data-line="${spEsc(g)}" data-no-pic="${noPic?1:0}" data-pic="${spEsc(picLabel.toLowerCase())}" onclick="spChooseLineGroup('${spEsc(g)}','${sess?.id||''}')"><span class="sp-line-select-code">${spEsc(g)}</span><span class="sp-line-select-count">${rows.length.toLocaleString('id-ID')} item</span>${names.length?`<span class="sp-line-select-pic">PIC: ${spEsc(picLabel)}</span>`:''}<span class="sp-line-select-status ${done?'done':noPic?'missing':sess?'running':'ready'}">${done?'✓ ':''}${status}</span></button>${actionControl}</div>`;
+  const actionControl=done?`<span class="sp-line-no-action is-completed">✓ COMPLETED</span>`:(noPic&&!sess?`<span class="sp-line-no-action">PIC BELUM DIATUR</span>`:`<button type="button" class="${actionClass}" onclick="spStartLineFromCard('${spEsc(g)}','${sess?.id||''}')">${actionLabel}</button>`);
+  return `<div class="sp-line-row ${done?'is-locked':''}" data-line-row="${spEsc(g)}" data-no-pic="${noPic?1:0}"><button type="button" ${done?'disabled aria-disabled="true"':''} class="sp-line-select-card ${done?'is-done':''}" data-line="${spEsc(g)}" data-no-pic="${noPic?1:0}" data-pic="${spEsc(picLabel.toLowerCase())}" onclick="spChooseLineGroup('${spEsc(g)}','${sess?.id||''}')"><span class="sp-line-select-code">${spEsc(g)}</span><span class="sp-line-select-count">${rows.length.toLocaleString('id-ID')} item</span>${names.length?`<span class="sp-line-select-pic">PIC: ${spEsc(picLabel)}</span>`:''}<span class="sp-line-select-status ${done?'done':noPic?'missing':sess?'running':'ready'}">${done?'✓ ':''}${status}</span></button>${actionControl}</div>`;
  }).join('')+`</div>`;
  spApplyLineQuickFilter();
 }
@@ -276,6 +276,8 @@ function spOpenIngotPicMaster(){
  try{showMasterPage('pic');}catch(e){showMessagePopup('Buka Master Data → Master PIC untuk menambahkan PIC.',true);}
 }
 async function spStartLineFromCard(group,sessionId){
+ // Session COMPLETED dikunci: tidak boleh dibuka kembali untuk menambah/mengubah hasil.
+ if(sessionId){const st=await sb.from('sto_part_sessions').select('status').eq('id',sessionId).maybeSingle();if(st.error)throw st.error;if(String(st.data?.status||'').toUpperCase()==='COMPLETED'){showMessagePopup('LINE '+group+' sudah COMPLETED dan terkunci. Hasil hanya dapat dilihat melalui laporan.',false);return;}}
  // Tombol aksi LINE: gunakan PIC yang SUDAH tampil/tersimpan pada kartu.
  // Jangan membuka popup lagi jika LINE sudah memiliki assignment PIC.
  if(sessionId){await spOpenSession(sessionId);return;}
@@ -302,6 +304,8 @@ async function spStartLineFromCard(group,sessionId){
  }catch(e){spAutoCreateAfterPic=false;showMessagePopup('Tidak dapat memulai STO LINE '+group+': '+(e.message||e),true);}
 }
 function spChooseLineGroup(group,sessionId){
+ // LINE selesai tidak dapat dipilih kembali untuk input.
+ const doneCard=document.querySelector(`#spLineQuickList .sp-line-select-card[data-line="${group}"]`);if(doneCard?.classList.contains('is-done'))return;
  // Klik kartu tidak boleh membuka popup atau memulai session. Hanya menandai LINE terpilih.
  if(sessionId){document.querySelectorAll('#spLineQuickList .sp-line-select-card').forEach(x=>x.classList.toggle('is-selected',x.dataset.line===group));return;}
  spSelectedLocGroup=group;spSelectedZone=group;
@@ -4596,4 +4600,10 @@ body.sp-keyboard-open #spWork .sp-inline-summary{
 body.sp-keyboard-open #spWork .sp-inline-metric{min-width:0!important;padding:2px 1px!important}
 body.sp-keyboard-open #spWork .sp-inline-metric small{display:block!important;font-size:9px!important;white-space:nowrap!important}
 body.sp-keyboard-open #spWork .sp-inline-metric b{display:block!important;font-size:15px!important;white-space:nowrap!important}
+</style>
+
+<style>
+#spLineQuickList .sp-line-row.is-locked .sp-line-select-card{background:#eaf8ef!important;border:2px solid #9bd7b0!important;color:#176b3b!important;opacity:1!important;cursor:not-allowed!important;box-shadow:none!important}
+#spLineQuickList .sp-line-row.is-locked .sp-line-select-code{color:#16834a!important}
+#spLineQuickList .sp-line-no-action.is-completed{background:#dff4e6!important;color:#137a42!important;border:1px solid #a8dfba!important}
 </style>
