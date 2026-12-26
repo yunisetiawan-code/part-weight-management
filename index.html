@@ -65,7 +65,7 @@ async function spOpenPicMaster(){
   $('spPicMasterList').innerHTML=groups.map(g=>{
    const names=(a.data||[]).filter(x=>x.location_group===g&&x.active).map(x=>x.pic_name);
    const off=ignored.has(g);
-   return `<div class="modelbox"><div class="topline"><b>${spEsc(g)}</b><span class="pill">${off?'DIABAIKAN':'AKTIF'}</span></div>${off?'<div class="muted">Tidak masuk pilihan lokasi MP.</div>':`<div style="margin:6px 0">${names.map(n=>`<span class="pill" style="margin:2px">${spEsc(n)}</span>`).join(' ')||'<span class="bad">Belum ada PIC</span>'}</div>`}<div class="row"><input data-sp-master-edit="${spEsc(g)}" placeholder="Tambah / perbarui PIC, pisahkan koma"><button class="smallbtn" onclick="spSaveMasterGroup('${spEsc(g)}',${off})">${off?'AKTIFKAN':'SIMPAN PIC'}</button></div>${!off?`<button class="secondary smallbtn" style="margin-top:7px" onclick="spSetGroupIgnored('${spEsc(g)}',true)">PINDAHKAN KE GROUP DIABAIKAN</button>`:`<button class="secondary smallbtn" style="margin-top:7px" onclick="spSetGroupIgnored('${spEsc(g)}',false)">KELUARKAN DARI GROUP DIABAIKAN</button>`}</div>`;
+   return `<div class="modelbox"><div class="topline"><b>${spEsc(g)}</b><span class="pill">${off?'DIABAIKAN':'AKTIF'}</span></div>${off?'<div class="muted">Tidak masuk pilihan lokasi MP.</div>':`<div style="margin:6px 0">${names.map(n=>`<span class="pill" style="margin:2px">${spEsc(n)}</span>`).join(' ')||'<span class="bad">Belum ada PIC</span>'}</div>`}<div class="row"><input data-sp-master-edit="${spEsc(g)}" placeholder="Tambah / perbarui PIC, pisahkan koma"><button class="smallbtn" onclick="spSaveMasterGroup('${spEsc(g)}',${off})">${off?'AKTIFKAN':'SIMPAN PIC'}</button></div>${!off?`<button class="secondary smallbtn" style="margin-top:7px" onclick="spSetGroupIgnored('${spEsc(g)}',true)">PINDAHKAN KE GROUP DIABAIKAN</button>`:`<div class="row" style="margin-top:7px;gap:8px"><button class="secondary smallbtn" onclick="spSetGroupIgnored('${spEsc(g)}',false)">KELUARKAN DARI GROUP DIABAIKAN</button><button class="smallbtn" style="background:#b42318" onclick="spDeleteMasterGroup('${spEsc(g)}')">HAPUS MASTER</button></div>`}</div>`;
   }).join('')||'<div class="muted">Master PIC STO PART belum ada data.</div>';
  }catch(e){$('spPicMasterList').innerHTML=`<div class="notice err">${spEsc(e.message||e)}</div>`;}
 }
@@ -79,6 +79,20 @@ async function spSaveMasterGroup(group,wasIgnored){
 async function spSetGroupIgnored(group,ignored){
  try{const q=await sb.from('sto_part_location_group_settings').upsert({location_group:group,ignored},{onConflict:'location_group'});if(q.error)throw q.error;await spOpenPicMaster();if($('spFile').files[0])await spPreviewFile();}
  catch(e){alert('Gagal mengubah status kelompok: '+(e.message||e));}
+}
+// Hapus hanya master lokasi/PIC yang keliru atau tidak dipakai. Tidak menghapus session maupun transaksi STO.
+async function spDeleteMasterGroup(group){
+ if(!confirm('Hapus master kelompok '+group+'?\n\nYang dihapus hanya pengaturan Group Lokasi dan daftar PIC kelompok ini. Session dan hasil transaksi STO tidak dihapus.'))return;
+ try{
+  const p=await sb.from('sto_part_location_pic_master').delete().eq('location_group',group);
+  if(p.error)throw p.error;
+  const g=await sb.from('sto_part_location_group_settings').delete().eq('location_group',group);
+  if(g.error)throw g.error;
+  delete spMasterPicCache[group];spIgnoredGroups=spIgnoredGroups.filter(x=>x!==group);
+  await spOpenPicMaster();
+  if($('spFile').files[0])await spPreviewFile();
+  alert('Master kelompok '+group+' berhasil dihapus. Data session dan transaksi STO tetap aman.');
+ }catch(e){alert('Gagal menghapus master '+group+': '+(e.message||e)+'\n\nJika muncul permission denied, hak DELETE Supabase/RLS perlu diatur untuk Admin.');}
 }
 async function spPreviewFile(){
  try{
