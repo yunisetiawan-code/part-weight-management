@@ -115,21 +115,18 @@ async function spPreviewFile(){
  }catch(e){$('spPreview').innerHTML=`<div class="notice err">${spEsc(e.message||e)}</div>`;$('spCreateBtn').classList.add('hidden');$('spZoneWrap').classList.add('hidden');}
 }
 function spCompareRackLocation(a,b){
- // Format lokasi PRM: PRM[RAK]-[LEVEL]-[KOLOM].
- // Urutan pemeriksaan fisik: KOLOM -> RAK -> LEVEL.
- // Contoh: PRM01-02-01 = Rak 01, Level 02, Kolom 01.
- // Selesaikan semua rak pada Kolom 01 (tiap rak level 01,02,03...)
- // baru lanjut ke Kolom 02.
+ // Format: PRM[NO STORE]-[LEVEL]-[KOLOM].
+ // Contoh: PRM02-1-1 = Store PRM02, Level 1, Kolom 1.
+ // Urutan kerja: STORE -> KOLOM (angka kanan) -> LEVEL (angka tengah).
  const parts=v=>String(v||'').trim().toUpperCase().match(/[A-Z]+|\d+/g)||[];
  const A=parts(a),B=parts(b);
  const num=(x,i)=>Number(x[i]||0);
  const prefixCmp=String(A[0]||'').localeCompare(String(B[0]||''),'id',{sensitivity:'base'});
  if(prefixCmp)return prefixCmp;
- // Token: [0]=PRM, [1]=RAK, [2]=LEVEL, [3]=KOLOM.
- const keysA=[num(A,3),num(A,1),num(A,2)];
- const keysB=[num(B,3),num(B,1),num(B,2)];
+ // Token: [0]=PRM, [1]=nomor STORE, [2]=LEVEL, [3]=KOLOM.
+ const keysA=[num(A,1),num(A,3),num(A,2)];
+ const keysB=[num(B,1),num(B,3),num(B,2)];
  for(let i=0;i<3;i++){const d=keysA[i]-keysB[i];if(d)return d;}
- // Fallback untuk format lokasi dengan token tambahan.
  const n=Math.max(A.length,B.length);
  for(let i=4;i<n;i++){
   if(A[i]===undefined)return -1;
@@ -154,7 +151,7 @@ async function spLoadHistory(){try{const r=await sb.from('sto_part_sessions').se
 function spRenderHistory(){const q=($('spHistorySearch')?.value||'').trim().toLowerCase(),dt=$('spHistoryDate')?.value||'';const rows=spHistoryData.filter(x=>(!q||[x.zone,x.title,x.pic_name,x.status].join(' ').toLowerCase().includes(q))&&(!dt||x.sto_date===dt));$('spHistoryCount').textContent=rows.length+' session';$('spHistoryRows').innerHTML=rows.map(x=>`<div class="sp-history-row"><div class="sp-history-main"><b>${spEsc(x.zone||x.title||'PRM')}</b><small>${spEsc(x.sto_date||'')} · ${spEsc(x.pic_name||'-')}</small></div><div class="sp-history-meta"><b>${Number(x.total_items||0).toLocaleString('id-ID')}</b><small>${x.status==='COMPLETED'?'Selesai':'Berjalan'}</small></div><button class="sp-icon-btn" title="Buka session" aria-label="Buka session" onclick="spOpenSession('${x.id}')">↗</button></div>`).join('')||'<div class="sp-history-empty">Tidak ada riwayat.</div>'; }
 let spLocationEntries=[];
 function spEscAttr(v){return String(v??'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/'/g,'&#39;');}
-function spLocationOptions(selected){const vals=[...new Set(spRows.map(x=>String(x.rack||'').trim()).filter(Boolean))];if(selected&&!vals.includes(selected))vals.unshift(selected);return vals.map(v=>`<option value="${spEscAttr(v)}" ${v===selected?'selected':''}>${spEsc(v)}</option>`).join('');}
+function spLocationOptions(selected){const vals=[...new Set(spRows.map(x=>String(x.rack||'').trim()).filter(Boolean))].sort(spCompareRackLocation);if(selected&&!vals.includes(selected))vals.push(selected);return vals.map(v=>`<option value="${spEscAttr(v)}" ${v===selected?'selected':''}>${spEsc(v)}</option>`).join('');}
 function spRenderLocationEntries(){const host=$('spLocationEntries');if(!host)return;host.innerHTML=spLocationEntries.map((r,i)=>`<div class="sp-location-row"><label>Titik ${i+1}</label><select aria-label="Lokasi titik ${i+1}" onchange="spLocationEntries[${i}].location=this.value">${spLocationOptions(r.location)}</select><input type="number" min="0" step="1" inputmode="numeric" placeholder="Qty aktual" value="${r.actual_qty??''}" aria-label="Qty titik ${i+1}" oninput="spLocationEntries[${i}].actual_qty=this.value;spUpdateLocationTotal()"><button type="button" class="sp-location-remove" onclick="spRemoveLocationEntry(${i})" ${spLocationEntries.length===1?'disabled':''}>HAPUS</button></div>`).join('');spUpdateLocationTotal();}
 function spAddLocationEntry(){spLocationEntries.push({location:spCurrent?.rack||'',actual_qty:''});spRenderLocationEntries();}
 function spRemoveLocationEntry(i){if(spLocationEntries.length<=1)return;spLocationEntries.splice(i,1);spRenderLocationEntries();}
