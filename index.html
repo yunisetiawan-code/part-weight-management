@@ -473,9 +473,14 @@ function spLocationOptions(selected){const vals=[...new Set(spRows.map(x=>String
 function spRenderLocationEntries(){const host=$('spLocationEntries');if(!host)return;host.innerHTML=spLocationEntries.map((r,i)=>`<div class="sp-location-row"><label>Titik ${i+1}</label><select aria-label="Lokasi titik ${i+1}" onchange="spLocationEntries[${i}].location=this.value">${spLocationOptions(r.location)}</select><input type="number" min="0" step="1" inputmode="numeric" placeholder="Qty aktual" value="${r.actual_qty??''}" aria-label="Qty titik ${i+1}" oninput="spLocationEntries[${i}].actual_qty=this.value;spUpdateLocationTotal()"><button type="button" class="sp-location-remove" onclick="spRemoveLocationEntry(${i})" ${spLocationEntries.length===1?'disabled':''}>HAPUS</button></div>`).join('');spUpdateLocationTotal();}
 function spAddLocationEntry(){spLocationEntries.push({location:spCurrent?.rack||'',actual_qty:''});spRenderLocationEntries();}
 function spRemoveLocationEntry(i){if(spLocationEntries.length<=1)return;spLocationEntries.splice(i,1);spRenderLocationEntries();}
-function spUpdateLocationTotal(){const filled=spLocationEntries.some(r=>String(r.actual_qty??'').trim()!=='');const total=spLocationEntries.reduce((a,r)=>a+(String(r.actual_qty??'').trim()===''?0:Number(r.actual_qty)||0),0);const el=$('spLocationTotal');if(el)el.textContent=total.toLocaleString('id-ID')+' PCS';const input=$('spDirectQty');if(input&&filled){input.value=String(total);spUseDirect();}else if(input&&!filled){input.value='';$('spCompare').textContent='Masukkan hasil aktual.';}}
+function spUpdateLocationTotal(){const filled=spLocationEntries.some(r=>String(r.actual_qty??'').trim()!=='');const total=spLocationEntries.reduce((a,r)=>a+(String(r.actual_qty??'').trim()===''?0:Number(r.actual_qty)||0),0);const el=$('spLocationTotal');if(el)el.textContent=total.toLocaleString('id-ID')+' PCS';const input=$('spDirectQty');if(input&&filled){input.value=String(total);spKeypadSync();spUseDirect();}else if(input&&!filled){input.value='';spKeypadSync();$('spCompare').textContent='Masukkan hasil aktual.';}}
 async function spOpenSession(id){try{spSessionId=id;const [a,b,c]=await Promise.all([sb.from('sto_part_sessions').select('*').eq('id',id).single(),sb.from('sto_part_items').select('*').eq('session_id',id).order('seq_no'),sb.from('sto_part_item_locations').select('*').eq('session_id',id).order('created_at')]);if(a.error||b.error||c.error)throw a.error||b.error||c.error;spCurrent=a.data;spActiveStoDate=a.data.sto_date||'';spActiveLine=a.data.zone||'';spRows=b.data||[];const byItem={};(c.data||[]).forEach(r=>(byItem[r.item_id]??=[]).push({location:r.location,actual_qty:String(r.actual_qty)}));spRows.forEach(x=>{x.location_entries=byItem[x.id]||(x.actual_qty!==null?[{location:x.rack||'',actual_qty:String(x.actual_qty)}]:[{location:x.rack||'',actual_qty:''}]);});$('spHome').classList.add('hidden');$('spWork').classList.remove('hidden');$('spSessionTitle').textContent='LOKASI '+(spCurrent.zone||spCurrent.title); $('spSessionMeta').textContent=`${spCurrent.sto_date} • PIC: ${spCurrent.pic_name} • Dibuat: ${new Date(spCurrent.created_at).toLocaleString('id-ID')}`;const i=spRows.findIndex(x=>x.actual_qty===null);spRender(i<0?0:i);}catch(e){alert('Gagal membuka STO: '+e.message);}}
 function spCalc(){const p=Number($('spPcsBox').value)||0,b=Number($('spBoxCount').value)||0,t=p*b;$('spCalcTotal').textContent=t.toLocaleString('id-ID');if($('spCalcFormula'))$('spCalcFormula').textContent=`${p} × ${b} = ${t}`;$('spDirectQty').value=String(t);spCompare(t);}
+function spKeypadSync(){const v=$('spDirectQty')?.value||'';const d=$('spKeypadDisplay');if(d)d.textContent=v===''?'0':Number(v).toLocaleString('id-ID');}
+function spKeypadPress(digit){const input=$('spDirectQty');if(!input)return;let v=String(input.value||'');if(v==='0')v='';if(v.length>=12)return;input.value=v+digit;spKeypadSync();spUseDirect();}
+function spKeypadClear(){const input=$('spDirectQty');if(!input)return;input.value='';spKeypadSync();$('spCompare').textContent='Masukkan hasil aktual.';}
+function spKeypadBackspace(){const input=$('spDirectQty');if(!input)return;input.value=String(input.value||'').slice(0,-1);spKeypadSync();if(input.value!=='')spUseDirect();else $('spCompare').textContent='Masukkan hasil aktual.';}
+function spKeypadConfirm(){spKeypadSync();const input=$('spDirectQty');if(input&&input.value!=='')spCompare(Number(input.value));}
 function spUseDirect(){if($('spDirectQty').value!=='')spCompare(Number($('spDirectQty').value));}
 function spCompare(v){const d=v-Number(spCurrent.qty);$('spCompare').className='notice '+(d===0?'ok':'err');$('spCompare').textContent=`Aktual ${v} • Checksheet ${spCurrent.qty} • Selisih ${d>0?'+':''}${d} • ${d===0?'OK':'NG'}`;}
 function spUpdateInlineSummary(){
@@ -494,7 +499,7 @@ function spUpdateInlineSummary(){
  set('spSumProgress',Math.round(progress)+'%');
  const bar=$('spSumProgressBar');if(bar)bar.style.width=progress+'%';
 }
-function spRender(i){if(!spRows.length)return;spUpdateInlineSummary();spCurrentIndex=Math.max(0,Math.min(i,spRows.length-1));spCurrent=spRows[spCurrentIndex];const done=spRows.filter(x=>x.actual_qty!==null).length,p=Math.round(done/spRows.length*100);$('spProgressText').textContent=`${done} / ${spRows.length} ITEM`;$('spProgressPct').textContent=p+'%';$('spProgressBar').style.width=p+'%';$('spProgressSub').textContent=`${spRows.length-done} item belum diperiksa`;$('spItemIndex').textContent=`ITEM ${spCurrentIndex+1} / ${spRows.length}`;$('spRack').textContent=(spCurrent.rack||'-');$('spPartInfo').textContent=`ITEM: ${spCurrent.part||'-'}`;$('spDescription').textContent=spCurrent.name||'-';$('spSheetQty').textContent=Number(spCurrent.qty).toLocaleString('id-ID')+' PCS';$('spPcsBox').value='';$('spBoxCount').value='';$('spDirectQty').value=spCurrent.actual_qty??'';spLocationEntries=(spCurrent.location_entries||[{location:spCurrent.rack||'',actual_qty:spCurrent.actual_qty===null?'':String(spCurrent.actual_qty)}]).map(x=>({...x}));spRenderLocationEntries();$('spCalcTotal').textContent='0';if($('spCalcFormula'))$('spCalcFormula').textContent='0 × 0 = 0';if(spCurrent.actual_qty!==null)spCompare(Number(spCurrent.actual_qty));else $('spCompare').textContent='Masukkan hasil aktual.';
+function spRender(i){if(!spRows.length)return;spUpdateInlineSummary();spCurrentIndex=Math.max(0,Math.min(i,spRows.length-1));spCurrent=spRows[spCurrentIndex];const done=spRows.filter(x=>x.actual_qty!==null).length,p=Math.round(done/spRows.length*100);$('spProgressText').textContent=`${done} / ${spRows.length} ITEM`;$('spProgressPct').textContent=p+'%';$('spProgressBar').style.width=p+'%';$('spProgressSub').textContent=`${spRows.length-done} item belum diperiksa`;$('spItemIndex').textContent=`ITEM ${spCurrentIndex+1} / ${spRows.length}`;$('spRack').textContent=(spCurrent.rack||'-');$('spPartInfo').textContent=`ITEM: ${spCurrent.part||'-'}`;$('spDescription').textContent=spCurrent.name||'-';$('spSheetQty').textContent=Number(spCurrent.qty).toLocaleString('id-ID')+' PCS';$('spPcsBox').value='';$('spBoxCount').value='';$('spDirectQty').value=spCurrent.actual_qty??'';if(typeof spKeypadSync==='function')spKeypadSync();spLocationEntries=(spCurrent.location_entries||[{location:spCurrent.rack||'',actual_qty:spCurrent.actual_qty===null?'':String(spCurrent.actual_qty)}]).map(x=>({...x}));spRenderLocationEntries();$('spCalcTotal').textContent='0';if($('spCalcFormula'))$('spCalcFormula').textContent='0 × 0 = 0';if(spCurrent.actual_qty!==null)spCompare(Number(spCurrent.actual_qty));else $('spCompare').textContent='Masukkan hasil aktual.';
  $('spItemList').innerHTML=spRows.map((x,j)=>`<div class="record"><b>${j+1}. ${spEsc(x.rack)}</b> • ${spEsc(x.part)}<br><small>Checksheet ${x.qty} • ${x.actual_qty===null?'BELUM CEK':`Aktual ${x.actual_qty} – ${x.status}`}</small> <button class="secondary smallbtn" onclick="spRender(${j})">BUKA / KOREKSI</button>${x.actual_qty!==null?`<button class="danger smallbtn" onclick="spDeleteItem('${x.id}')">HAPUS HASIL</button>`:''}</div>`).join('');
  // Fokus selalu ke kolom Qty aktual UTAMA di panel atas (tepat di atas tombol SIMPAN).
  // Jangan arahkan fokus ke input Qty per titik lokasi di bagian bawah.
@@ -3887,19 +3892,21 @@ async function epToggleMaster(table,id,is_active){const r=await sb.from(table).u
   <div class="card">
    <div class="sp-item-compact"><div class="sp-loc-line"><b id="spRack">-</b><span id="spSheetQty">0 PCS</span></div><div class="sp-part-line"><b id="spPartInfo">ITEM: -</b><span id="spDescription">-</span></div><span class="pill" id="spItemIndex">1 / 1</span></div>
    <div class="sp-input-layout">
-    <section class="sp-calc-frame">
-     <div class="sp-frame-title">HITUNG PCS</div>
-     <div class="sp-calc-fields">
-      <div><label>PCS/Box</label><input id="spPcsBox" type="number" min="0" inputmode="numeric" oninput="spCalc()"></div>
-      <div><label>Box</label><input id="spBoxCount" type="number" min="0" inputmode="numeric" oninput="spCalc()"></div>
-      <div class="sp-total-box"><label>Total</label><div class="total" id="spCalcTotal">0</div></div>
+    <section class="sp-calc-frame sp-keypad-frame">
+     <div class="sp-frame-title">▦ KALKULATOR QTY</div>
+     <div class="sp-keypad-display"><span>Qty yang akan disimpan</span><b id="spKeypadDisplay">0</b></div>
+     <div class="sp-custom-keypad" aria-label="Kalkulator kuantitas">
+      <button type="button" onclick="spKeypadPress('7')">7</button><button type="button" onclick="spKeypadPress('8')">8</button><button type="button" onclick="spKeypadPress('9')">9</button><button type="button" class="sp-key-special" onclick="spKeypadBackspace()">⌫</button>
+      <button type="button" onclick="spKeypadPress('4')">4</button><button type="button" onclick="spKeypadPress('5')">5</button><button type="button" onclick="spKeypadPress('6')">6</button><button type="button" class="sp-key-special" onclick="spKeypadClear()">C</button>
+      <button type="button" onclick="spKeypadPress('1')">1</button><button type="button" onclick="spKeypadPress('2')">2</button><button type="button" onclick="spKeypadPress('3')">3</button><button type="button" class="sp-key-special" onclick="spKeypadPress('000')">000</button>
+      <button type="button" class="sp-key-zero" onclick="spKeypadPress('0')">0</button><button type="button" onclick="spKeypadPress('00')">00</button><button type="button" class="sp-key-ok" onclick="spKeypadConfirm()">OK</button>
      </div>
-
+     <input id="spPcsBox" type="hidden" value=""><input id="spBoxCount" type="hidden" value="">
+     <div id="spCalcTotal" class="hidden">0</div>
     </section>
-    <section class="sp-direct-frame">
+    <section class="sp-direct-frame sp-direct-compact">
      <h3>Aktual (PCS)</h3>
-     <input id="spDirectQty" type="number" min="0" inputmode="numeric" oninput="spUseDirect()" placeholder="Qty aktual">
-     <button type="button" class="sp-save-btn" onclick="spSaveCurrent()">✓ SIMPAN</button>
+     <div class="sp-qty-save-row"><input id="spDirectQty" type="text" inputmode="none" readonly onfocus="this.blur()" placeholder="Qty"><button type="button" class="sp-save-btn" onclick="spSaveCurrent()">✓ SIMPAN</button></div>
     </section>
    </div>
    <section class="sp-inline-summary" aria-live="polite">
@@ -4326,6 +4333,30 @@ body.sp-keyboard-open #spWork .sp-location-row select,body.sp-keyboard-open #spW
 #spLineQuickList .sp-line-select-pic{display:block!important;width:100%;font-size:10px!important;line-height:1.35!important;color:#24618e!important;font-weight:700!important;overflow-wrap:anywhere!important;margin-top:1px!important;}
 #spLineQuickList .sp-line-select-card[data-no-pic="1"] .sp-line-select-pic{display:none!important;}
 #spLineQuickList .sp-line-select-card{height:auto!important;min-height:90px!important;}
+</style>
+
+<style id="sp-custom-calculator-ui">
+#spWork .sp-input-layout{display:grid!important;grid-template-columns:minmax(0,1.35fr) minmax(0,.85fr)!important;gap:9px!important;align-items:start!important}
+#spWork .sp-keypad-frame{display:block!important;min-width:0!important;padding:9px!important;border:2px solid #1976bd!important;border-radius:16px!important;background:#f4f9ff!important}
+#spWork .sp-keypad-frame .sp-frame-title{font-weight:900!important;font-size:1rem!important;padding:9px!important;margin:-1px -1px 8px!important;border-radius:10px!important;background:#075aa5!important;color:#fff!important}
+#spWork .sp-keypad-display{display:flex;flex-direction:column;gap:2px;padding:8px 10px;margin-bottom:8px;border-radius:10px;background:#e2efff;color:#23415e}
+#spWork .sp-keypad-display span{font-size:.72rem;font-weight:700}
+#spWork .sp-keypad-display b{font-size:1.65rem;text-align:right;color:#075fae;line-height:1.15;overflow-wrap:anywhere}
+#spWork .sp-custom-keypad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#spWork .sp-custom-keypad button{min-width:0;min-height:52px;padding:5px 2px;border:1px solid #c7d9eb;border-radius:10px;background:#fff;color:#132d49;font-size:1.35rem;font-weight:900;box-shadow:0 2px 0 #b7c8d8}
+#spWork .sp-custom-keypad button:active{transform:translateY(1px);box-shadow:none;background:#e4f1ff}
+#spWork .sp-custom-keypad .sp-key-special{background:#d9eaff;color:#07599e}
+#spWork .sp-custom-keypad .sp-key-zero{grid-column:span 2}
+#spWork .sp-custom-keypad .sp-key-ok{background:#0875d1;color:#fff;border-color:#0875d1;grid-column:span 1}
+#spWork .sp-direct-compact{min-width:0!important;padding:8px!important;border:2px solid #1685c8!important;border-radius:16px!important}
+#spWork .sp-direct-compact h3{font-size:1rem!important;margin:2px 0 9px!important}
+#spWork .sp-qty-save-row{display:flex;flex-direction:column;gap:8px}
+#spWork .sp-direct-compact #spDirectQty{width:100%!important;min-width:0!important;box-sizing:border-box!important;min-height:58px!important;padding:8px!important;text-align:center!important;font-size:1.45rem!important;font-weight:800!important;border:2px solid #9dc9e9!important;border-radius:12px!important;background:#fff!important;color:#15324f!important}
+#spWork .sp-direct-compact .sp-save-btn{width:100%!important;min-height:54px!important;margin:0!important;padding:8px 4px!important;font-size:1rem!important;border-radius:12px!important}
+#spWork .sp-keypad-frame #spPcsBox,#spWork .sp-keypad-frame #spBoxCount{display:none!important}
+@media(max-width:390px){#spWork .sp-input-layout{grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr)!important;gap:6px!important}#spWork .sp-custom-keypad{gap:4px!important}#spWork .sp-custom-keypad button{min-height:46px!important;font-size:1.15rem!important}#spWork .sp-keypad-display b{font-size:1.4rem!important}#spWork .sp-direct-compact #spDirectQty{min-height:52px!important;font-size:1.2rem!important}#spWork .sp-direct-compact .sp-save-btn{min-height:48px!important;font-size:.9rem!important}}
+/* No Android keyboard is needed: quantity is entered through the on-screen keypad. */
+#spWork #spDirectQty{caret-color:transparent!important;user-select:none!important}
 </style>
 </body></html>
 
