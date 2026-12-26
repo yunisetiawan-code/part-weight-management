@@ -616,6 +616,42 @@ async function spGoNextLine(){
 }
 async function spBackHome(){$('spWork').classList.add('hidden');$('spHome').classList.remove('hidden');await spLoadHistory();if(spPreviewRows.length)await spRenderLineQuickList();}
 
+// STO PART: pastikan Qty aktual utama tetap terlihat di atas keyboard Android.
+(function(){
+ let spQtyFocusTimer=null;
+ function keepMainQtyVisible(){
+  const input=document.getElementById('spDirectQty');
+  if(!input || document.activeElement!==input) return;
+  const vv=window.visualViewport;
+  const visibleHeight=vv?vv.height:window.innerHeight;
+  const visibleTop=vv?vv.offsetTop:0;
+  const rect=input.getBoundingClientRect();
+  // Tempatkan kolom Qty di area tengah-atas viewport agar tombol SIMPAN tetap terlihat.
+  const desiredTop=visibleTop+Math.max(90,visibleHeight*0.28);
+  const delta=rect.top-desiredTop;
+  if(Math.abs(delta)>24) window.scrollBy({top:delta,behavior:'smooth'});
+ }
+ document.addEventListener('focusin',function(e){
+  if(e.target && e.target.id==='spDirectQty'){
+   clearTimeout(spQtyFocusTimer);
+   spQtyFocusTimer=setTimeout(keepMainQtyVisible,180);
+   setTimeout(keepMainQtyVisible,420);
+   setTimeout(keepMainQtyVisible,700);
+  }
+ });
+ if(window.visualViewport){
+  window.visualViewport.addEventListener('resize',function(){
+   if(document.activeElement && document.activeElement.id==='spDirectQty'){
+    clearTimeout(spQtyFocusTimer);
+    spQtyFocusTimer=setTimeout(keepMainQtyVisible,120);
+   }
+  });
+  window.visualViewport.addEventListener('scroll',function(){
+   if(document.activeElement && document.activeElement.id==='spDirectQty') keepMainQtyVisible();
+  });
+ }
+})();
+
 </script>
 <script src="https://unpkg.com/html5-qrcode"></script>
 <style>
@@ -3894,8 +3930,8 @@ async function epToggleMaster(table,id,is_active){const r=await sb.from(table).u
     <section class="sp-calc-frame">
      <div class="sp-frame-title">HITUNG PCS</div>
      <div class="sp-calc-fields">
-      <div><label>PCS/Box</label><input id="spPcsBox" type="number" min="0" step="1" inputmode="numeric" oninput="spCalc()"></div>
-      <div><label>Box</label><input id="spBoxCount" type="number" min="0" step="1" inputmode="numeric" oninput="spCalc()"></div>
+      <div><label>Qty per LOT</label><input id="spPcsBox" type="number" min="0" step="1" inputmode="numeric" oninput="spCalc()"></div>
+      <div><label>Jumlah LOT</label><input id="spBoxCount" type="number" min="0" step="1" inputmode="numeric" oninput="spCalc()"></div>
       <div class="sp-total-box"><label>Total</label><div class="total" id="spCalcTotal">0</div></div>
      </div>
     </section>
