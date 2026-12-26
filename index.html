@@ -112,7 +112,34 @@ async function spPreviewFile(){
   const sample=spPreviewRows.slice(0,5);
   $('spPreview').innerHTML=`<div class="notice ok">STO PART memproses lokasi berawalan <b>PRM</b> dan mengelompokkan PIC berdasarkan 5 karakter pertama alamat (contoh <b>PRM01</b>).<br>Item PRM terbaca: <b>${spPreviewRows.length.toLocaleString('id-ID')} item</b> dari <b>${locGroups.length} kelompok lokasi</b>.<br>Item non-PRM di luar scope: <b>${excludedNonPRM.toLocaleString('id-ID')} item</b> (tidak dimintakan PIC dan tidak masuk pilihan MP).<br>Mapping: A = Item, C = Description, E = Zona, F = Lokasi, H = Qty.<br>Kelompok PRM yang diabaikan: <b>${spIgnoredGroups.filter(g=>locGroups.includes(g)).length}</b>.</div>${missingGroups.length?`<div class="notice err"><b>Kelompok lokasi baru: ${missingGroups.length}</b><br>Isi PIC untuk lokasi yang menjadi tanggung jawab tim. Centang Abaikan untuk memindahkannya ke grup di bawah.<div id="spNewPicBox">${missingGroups.map(g=>`<div class="modelbox" id="spNewGroupCard_${spEsc(g)}"><label>${spEsc(g)}</label><input data-sp-group-pic data-sp-group="${spEsc(g)}" placeholder="Contoh: Budi, Andi"><label style="display:flex;align-items:center;gap:8px;font-weight:500"><input type="checkbox" data-sp-ignore-group data-sp-group="${spEsc(g)}" onchange="spToggleNewGroupIgnore(this)" style="width:auto"> Abaikan lokasi ini (bukan otoritas kami)</label></div>`).join('')}</div><button type="button" style="width:100%;margin-top:10px" onclick="spSaveNewGroupPics()">SIMPAN PIC & GROUP LOKASI</button>`:`<div class="notice ok">Semua kelompok aktif sudah memiliki Master PIC atau sudah ditandai untuk diabaikan.</div>`}<div style="overflow-x:auto"><table><thead><tr><th>Zona</th><th>Lokasi</th><th>Item</th><th>Description</th><th>Qty</th></tr></thead><tbody>${sample.map(x=>`<tr><td>${spEsc(x.zone)}</td><td>${spEsc(x.rack)}</td><td>${spEsc(x.part)}</td><td>${spEsc(x.name)}</td><td>${Number(x.qty).toLocaleString('id-ID')}</td></tr>`).join('')}</tbody></table></div><div class="muted">Preview 5 baris pertama.</div>`;
   $('spCreateBtn').classList.toggle('hidden',missingGroups.length>0);
+  await spRenderLineQuickList();
  }catch(e){$('spPreview').innerHTML=`<div class="notice err">${spEsc(e.message||e)}</div>`;$('spCreateBtn').classList.add('hidden');$('spZoneWrap').classList.add('hidden');}
+}
+async function spRenderLineQuickList(){
+ const host=$('spLineQuickList');if(!host||!spPreviewRows.length)return;
+ const date=$('spDate')?.value||'';
+ const groups=[...new Set(spPreviewRows.map(x=>String(x.rack||'').trim().slice(0,5).toUpperCase()).filter(x=>/^PRM\d{2}$/.test(x)))].sort((a,b)=>a.localeCompare(b,'id',{numeric:true,sensitivity:'base'}));
+ const active=groups.filter(g=>!spIgnoredGroups.includes(g));
+ const q=await sb.from('sto_part_sessions').select('id,zone,status,pic_name,total_items,created_at').eq('sto_date',date).order('created_at',{ascending:false});
+ if(q.error)throw q.error;
+ const sessions=q.data||[];
+ host.classList.remove('hidden');
+ host.innerHTML=`<div class="sp-line-quick-title"><b>BUKA / BUAT SESSION PER LINE</b><small>${spEsc(date)} · ${active.length} LINE</small></div>`+active.map(g=>{
+  const rows=spPreviewRows.filter(x=>String(x.rack||'').trim().slice(0,5).toUpperCase()===g);
+  const sess=sessions.find(x=>String(x.zone||'').toUpperCase()===g);
+  const done=sess&&String(sess.status||'').toUpperCase()==='COMPLETED';
+  const status=sess?(done?'SELESAI':'SESSION ADA'):'BELUM STO';
+  const action=sess?(done?'':`<button type="button" onclick="spChooseLineGroup('${g}','${sess.id}')">BUKA SESSION</button>`):`<button type="button" class="secondary" onclick="spChooseLineGroup('${g}','')">PILIH LINE</button>`;
+  return `<div class="sp-line-quick-row"><div class="sp-line-quick-info"><b>${g}</b><small>${rows.length} item · PIC ${spEsc(sess?.pic_name||((spMasterPicCache[g]||[]).join(', ')||'belum dipilih'))}</small></div><div class="sp-line-quick-state ${done?'done':sess?'active':''}">${status}</div>${action}</div>`;
+ }).join('');
+}
+async function spChooseLineGroup(group,sessionId){
+ if(sessionId){await spOpenSession(sessionId);return;}
+ $('spZone').value=group;$('spZoneWrap').classList.remove('hidden');
+ await spLoadGroupPics(group);
+ $('spCreateBtn').classList.remove('hidden');
+ $('spZoneWrap').scrollIntoView({behavior:'smooth',block:'center'});
+ const pic=$('spPic');if(pic&&pic.options.length>1)pic.focus({preventScroll:true});
 }
 function spCompareRackLocation(a,b){
  // Format: PRM[NO STORE]-[LEVEL]-[KOLOM].
@@ -139,6 +166,7 @@ function spCompareRackLocation(a,b){
 }
 async function spCreateSession(){
  try{if(!spPreviewRows.length)throw Error('Preview checksheet terlebih dahulu.');spSelectedLocGroup=$('spZone').value;if(!spSelectedLocGroup)throw Error('Pilih kelompok lokasi yang akan diperiksa.');spSelectedZone=spSelectedLocGroup;const groupPics=await spLoadGroupPics(spSelectedLocGroup);if(!groupPics.length)throw Error('Master PIC untuk kelompok '+spSelectedLocGroup+' belum terdaftar. Isi dan simpan PIC saat preview upload.');if(!$('spPic').value)throw Error('Pilih PIC yang bertugas untuk kelompok lokasi ini.');const selectedRows=spPreviewRows.filter(x=>(x.rack||'').trim().slice(0,5).toUpperCase()===spSelectedLocGroup).sort((a,b)=>spCompareRackLocation(a.rack,b.rack));if(!selectedRows.length)throw Error('Tidak ada item pada zona tersebut.');
+ const existing=await sb.from('sto_part_sessions').select('id,status').eq('sto_date',$('spDate').value).eq('zone',spSelectedLocGroup).order('created_at',{ascending:false}).limit(1);if(existing.error)throw existing.error;if(existing.data?.length){if(String(existing.data[0].status||'').toUpperCase()==='COMPLETED')throw Error('LINE '+spSelectedLocGroup+' sudah selesai pada tanggal ini. Buka Riwayat STO untuk melihat hasilnya.');await spOpenSession(existing.data[0].id);return;}
  const u=await sb.auth.getUser();if(u.error||!u.data.user)throw Error('Sesi login tidak ditemukan.');
  const a=await sb.from('sto_part_sessions').insert({title:'STO PART - '+spSelectedZone,zone:spSelectedZone,sto_date:$('spDate').value,pic_name:$('spPic').value,status:'IN_PROGRESS',total_items:selectedRows.length,created_by:u.data.user.id}).select().single();if(a.error)throw a.error;spSessionId=a.data.id;
  const rows=selectedRows.map((x,i)=>({session_id:spSessionId,seq_no:i+1,rack:x.rack,part:x.part,name:x.name,qty:x.qty,actual_qty:null,status:'PENDING'}));
@@ -395,10 +423,11 @@ async function spGoNextLine(){
  await spLoadGroupPics(next);
  $('spCreateBtn').classList.remove('hidden');
  await spLoadHistory();
- $('spZoneWrap').scrollIntoView({behavior:'smooth',block:'center'});
+ await spRenderLineQuickList();
+ $('spLineQuickList').scrollIntoView({behavior:'smooth',block:'center'});
  const pic=$('spPic');if(pic&&pic.options.length>1&&pic.value)pic.focus({preventScroll:true});
 }
-function spBackHome(){$('spWork').classList.add('hidden');$('spHome').classList.remove('hidden');spLoadHistory();}
+async function spBackHome(){$('spWork').classList.add('hidden');$('spHome').classList.remove('hidden');await spLoadHistory();if(spPreviewRows.length)await spRenderLineQuickList();}
 
 </script>
 <script src="https://unpkg.com/html5-qrcode"></script>
@@ -3066,6 +3095,36 @@ body:has(#stoPart:not(.hidden)) #stoPart #spHome>.card:first-child{margin-top:10
 body:has(#stoPart:not(.hidden)) #stoPart #spHome>.card{margin-bottom:10px!important}
 body:has(#stoPart:not(.hidden)) .wrap{min-height:0!important}
 </style>
+
+<style id="sp-line-quick-and-compact-location-v1">
+/* Pilihan session per LINE: mudah dibuka tanpa mencari dropdown */
+.sp-line-quick-list{margin-top:12px;padding:12px;border:1px solid #cbdced;border-radius:15px;background:#f7fbff}
+.sp-line-quick-title{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;color:#17365f}
+.sp-line-quick-title small{color:#64748b;font-size:11px}
+.sp-line-quick-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 9px;align-items:center;padding:10px 0;border-top:1px solid #e0eaf3}
+.sp-line-quick-info{min-width:0;display:flex;flex-direction:column;gap:2px}
+.sp-line-quick-info b{font-size:17px;color:#1769aa}
+.sp-line-quick-info small{font-size:11px;color:#64748b;overflow-wrap:anywhere}
+.sp-line-quick-state{font-size:10px;font-weight:900;color:#a16207;background:#fff4d9;border-radius:20px;padding:5px 8px;white-space:nowrap}
+.sp-line-quick-state.active{color:#1769aa;background:#e5f1ff}.sp-line-quick-state.done{color:#16834a;background:#e7f7ed}
+.sp-line-quick-row button{grid-column:1/-1;width:100%;padding:10px 12px;font-size:13px}
+/* Input titik: alamat dan qty lebih ringkas, total berada di kanan */
+#spWork .sp-multi-location-card{padding:10px;margin-top:10px}
+#spWork .sp-multi-location-head{font-size:12px;margin-bottom:7px}
+#spWork .sp-multi-location-head button{padding:8px 10px;font-size:11px}
+#spWork .sp-location-layout{display:grid;grid-template-columns:minmax(0,1fr) 94px;gap:8px;align-items:stretch}
+#spWork #spLocationEntries{min-width:0}
+#spWork .sp-location-row{display:grid;grid-template-columns:minmax(0,1fr) 82px auto;gap:5px;align-items:center;padding:4px 0;border:0}
+#spWork .sp-location-row label{display:none!important}
+#spWork .sp-location-row select,#spWork .sp-location-row input{min-width:0;width:100%;font-size:14px!important;min-height:45px!important;padding:8px 7px!important;border-radius:9px}
+#spWork .sp-location-remove{padding:7px 6px!important;font-size:10px!important;min-height:38px}
+#spWork .sp-multi-location-total{margin:0;min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:7px 4px;border-radius:10px;background:#e5f1ff;border-left:0}
+#spWork .sp-multi-location-total span{font-size:11px!important;line-height:1.2}
+#spWork .sp-multi-location-total b{font-size:19px!important;line-height:1.2;white-space:nowrap}
+#spWork .sp-multi-location-card>small{display:none}
+@media(max-width:390px){#spWork .sp-location-layout{grid-template-columns:minmax(0,1fr) 82px;gap:6px}#spWork .sp-location-row{grid-template-columns:minmax(0,1fr) 72px auto;gap:4px}#spWork .sp-location-row select,#spWork .sp-location-row input{font-size:13px!important;padding:7px 5px!important}#spWork .sp-multi-location-total b{font-size:17px!important}}
+</style>
+
 </body></html>`);
  w.document.close();
  w.onload=()=>w.print();
@@ -3525,7 +3584,7 @@ async function epToggleMaster(table,id,is_active){const r=await sb.from(table).u
    
    <label>Upload Checksheet (Excel / CSV)</label><input id="spFile" type="file" accept=".xlsx,.xls,.csv"><div id="spZoneWrap" class="hidden" style="margin-top:12px"><label>Pilih Kelompok Lokasi PRM</label><select id="spZone"><option value="">Pilih Lokasi</option></select><label>PIC Bertugas</label><select id="spPic"><option value="">Pilih kelompok lokasi dahulu</option></select><div class="muted">PIC otomatis diisi jika hanya ada satu PIC terdaftar. Jika lebih dari satu, pilih PIC yang bertugas.</div></div>
    <button style="width:100%;margin-top:12px" onclick="spPreviewFile()">BACA & PREVIEW CHECKSHEET</button>
-   <div id="spPreview"></div>
+   <div id="spPreview"></div><div id="spLineQuickList" class="sp-line-quick-list hidden"></div>
    <button id="spCreateBtn" class="hidden" style="width:100%;margin-top:10px" onclick="spCreateSession()">BUAT SESSION & MULAI STO</button>
   </div>
   <div id="spPicMasterPanel" class="card hidden"><div class="topline"><h2>Master PIC STO PART</h2><button class="secondary smallbtn" onclick="$('spPicMasterPanel').classList.add('hidden')">TUTUP</button></div><p class="muted">Master ini khusus STO PART, terpisah dari Master PIC Delivery dan modul lainnya. Data lokasi aktif dan diabaikan tersimpan permanen.</p><div id="spPicMasterList">Memuat master...</div></div>
@@ -3566,7 +3625,7 @@ async function epToggleMaster(table,id,is_active){const r=await sb.from(table).u
     <div class="sp-inline-metric is-accuracy"><small>Akurasi</small><b id="spSumAccuracy">0%</b></div>
     <div class="sp-inline-metric is-progress"><small>Progress STO</small><b id="spSumProgress">0%</b><span class="sp-inline-progress"><i id="spSumProgressBar"></i></span></div>
    </section>
-   <section class="sp-multi-location-card"><div class="sp-multi-location-head"><b>INPUT AKTUAL PER TITIK LOKASI</b><button type="button" onclick="spAddLocationEntry()">+ TAMBAH TITIK</button></div><div id="spLocationEntries"></div><div class="sp-multi-location-total"><span>TOTAL AKTUAL</span><b id="spLocationTotal">0 PCS</b></div><small>Qty dari setiap titik dijumlahkan otomatis untuk dibandingkan dengan checksheet.</small></section>
+   <section class="sp-multi-location-card"><div class="sp-multi-location-head"><b>INPUT AKTUAL PER TITIK LOKASI</b><button type="button" onclick="spAddLocationEntry()">+ TITIK</button></div><div class="sp-location-layout"><div id="spLocationEntries"></div><div class="sp-multi-location-total"><span>TOTAL</span><b id="spLocationTotal">0 PCS</b></div></div></section>
    <div class="sp-nav-status"><button type="button" class="sp-arrow-btn" onclick="spMove(-1)" aria-label="Item sebelumnya">‹</button><div id="spCompare" class="notice sp-compare">Masukkan hasil aktual.</div><button type="button" class="sp-arrow-btn" onclick="spMove(1)" aria-label="Item berikutnya">›</button></div>
    
   </div>
