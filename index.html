@@ -148,7 +148,7 @@ async function spPreviewFile(){
   $('spZone').innerHTML='<option value="">Pilih kelompok lokasi</option>'+activeGroups.map(z=>`<option value="${spEsc(z)}">${spEsc(z)} (${spPreviewRows.filter(x=>(x.rack||'').trim().slice(0,5).toUpperCase()===z).length} item) · ${(spMasterPicCache[z]||[]).length} PIC</option>`).join('');
   $('spZoneWrap').classList.add('hidden');
   const sample=spPreviewRows.slice(0,5);
-  $('spPreview').innerHTML=`${missingGroups.length?`<div class="sp-missing-groups"><b>⚠️ ${missingGroups.length} LINE belum memiliki Master PIC</b><p>Pilih LINE pada daftar di bawah. PIC dapat didaftarkan langsung setelah LINE dipilih.</p></div>`:''}`;
+  $('spPreview').innerHTML=`${missingGroups.length?`<div class="sp-missing-groups"><b>⚠️ ${missingGroups.length} LINE belum memiliki Master PIC</b><p>Pilih LINE pada daftar di bawah, lalu pilih PIC dari Master PIC STO INGOT.</p></div>`:''}`;
   $('spCreateBtn').classList.add('hidden');
   await spRenderLineQuickList();
   spShowPreviewSuccess(spPreviewRows.length,activeGroups.length,excludedOther);
@@ -200,42 +200,52 @@ async function spRenderLineQuickList(){
 }
 let spLinePicModalGroup='';
 function spCloseLinePicModal(){const m=document.getElementById('spLinePicModal');if(m)m.remove();}
+async function spLoadIngotMasterPics(){
+ const r=await sb.from('delivery_pics').select('pic_name').eq('is_active',true).order('pic_name');
+ if(r.error)throw r.error;
+ return [...new Set((r.data||[]).map(x=>String(x.pic_name||'').trim()).filter(Boolean))];
+}
 function spOpenLinePicModal(group,names){
  spLinePicModalGroup=group;spCloseLinePicModal();
  const count=spPreviewRows.filter(x=>String(x.rack||'').trim().slice(0,5).toUpperCase()===group).length;
  const overlay=document.createElement('div');overlay.id='spLinePicModal';overlay.className='sp-line-pic-overlay';
  const hasPic=Array.isArray(names)&&names.length>0;
+ const assigned=spMasterPicCache[group]||[];
  overlay.innerHTML=`<section class="sp-line-pic-dialog" role="dialog" aria-modal="true" aria-labelledby="spLinePicTitle">
-  <header class="sp-line-pic-head"><div class="sp-line-pic-icon">♟</div><div class="sp-line-pic-head-copy"><small>STO PART · MASTER PIC</small><h2 id="spLinePicTitle">PILIH PIC LINE</h2><b>${spEsc(group)}</b></div><button type="button" class="sp-line-pic-close" onclick="spCloseLinePicModal()" aria-label="Tutup">×</button></header>
-  <div class="sp-line-pic-body"><div class="sp-line-pic-meta"><span>▦ ${count.toLocaleString('id-ID')} item</span><span class="${hasPic?'sp-pic-ready':'sp-pic-missing'}">${hasPic?'✓ PIC TERDAFTAR':'! BELUM ADA PIC'}</span></div>
-  ${hasPic?`<label for="spLinePicExisting">PIC Bertugas</label><select id="spLinePicExisting" class="sp-line-pic-select"><option value="">Pilih PIC yang bertugas</option>${names.map(n=>`<option value="${spEsc(n)}">${spEsc(n)}</option>`).join('')}</select><small class="sp-line-pic-hint">Daftar nama diambil dari Master PIC STO PART untuk LINE ${spEsc(group)}.</small>`:`<div class="sp-line-pic-empty"><b>Master PIC belum tersedia</b><small>Daftarkan PIC untuk LINE ${spEsc(group)} terlebih dahulu melalui Master PIC STO PART. Setelah disimpan, pilih LINE ini kembali.</small></div>`}
+  <header class="sp-line-pic-head"><div class="sp-line-pic-icon">♟</div><div class="sp-line-pic-head-copy"><small>STO PART · MASTER PIC STO INGOT</small><h2 id="spLinePicTitle">PILIH PIC LINE</h2><b>${spEsc(group)}</b></div><button type="button" class="sp-line-pic-close" onclick="spCloseLinePicModal()" aria-label="Tutup">×</button></header>
+  <div class="sp-line-pic-body"><div class="sp-line-pic-meta"><span>▦ ${count.toLocaleString('id-ID')} item</span><span class="${assigned.length?'sp-pic-ready':'sp-pic-missing'}">${assigned.length?'✓ PIC LINE TERSIMPAN':'! PILIH PIC STO INGOT'}</span></div>
+  ${hasPic?`<label for="spLinePicExisting">PIC Bertugas <small style="font-weight:600;color:#1769b0">(sumber: Master PIC STO INGOT)</small></label><select id="spLinePicExisting" class="sp-line-pic-select"><option value="">Pilih nama PIC</option>${names.map(n=>`<option value="${spEsc(n)}">${spEsc(n)}</option>`).join('')}</select><small class="sp-line-pic-hint">Daftar nama diambil dari Master PIC STO INGOT. Pilihan akan disimpan sebagai PIC untuk LINE ini.</small>`:`<div class="sp-line-pic-empty"><b>Master PIC STO INGOT belum tersedia</b><small>Tambahkan nama PIC terlebih dahulu melalui Master Data → Master PIC STO INGOT, lalu buka kembali LINE ini.</small></div>`}
   <div id="spLinePicModalError" class="sp-line-pic-error hidden"></div>
-  ${hasPic?`<button type="button" class="sp-line-pic-save" onclick="spConfirmExistingLinePic()">✓ PILIH PIC & LANJUTKAN</button>`:`<button type="button" class="sp-line-pic-save" onclick="spOpenMasterForLine('${spEsc(group)}')">＋ BUKA MASTER PIC</button>`}
+  ${hasPic?`<button type="button" class="sp-line-pic-save" onclick="spConfirmExistingLinePic()">✓ SIMPAN & LANJUT</button>`:`<button type="button" class="sp-line-pic-save" onclick="spOpenIngotPicMaster()">＋ BUKA MASTER PIC STO INGOT</button>`}
   <button type="button" class="sp-line-pic-cancel" onclick="spCloseLinePicModal()">BATAL</button>
   </div></section>`;
  document.body.appendChild(overlay);
- if(hasPic&&names.length===1)overlay.querySelector('#spLinePicExisting').value=names[0];
+ if(hasPic&&assigned.length===1&&names.includes(assigned[0]))overlay.querySelector('#spLinePicExisting').value=assigned[0];
+ else if(hasPic&&names.length===1)overlay.querySelector('#spLinePicExisting').value=names[0];
 }
-function spOpenMasterForLine(group){
+function spOpenIngotPicMaster(){
  spCloseLinePicModal();
- const panel=$('spPicMasterPanel');
- if(!panel){showMessagePopup('Panel Master PIC STO PART tidak ditemukan.',true);return;}
- panel.classList.remove('hidden');
- if($('spNewMasterLineCode'))$('spNewMasterLineCode').value=group;
- panel.scrollIntoView({behavior:'smooth',block:'start'});
- const input=$('spNewMasterLinePic');if(input)setTimeout(()=>input.focus(),350);
+ try{showMasterPage('pic');}catch(e){showMessagePopup('Buka Master Data → Master PIC untuk menambahkan PIC.',true);}
 }
 async function spChooseLineGroup(group,sessionId){
  if(sessionId){await spOpenSession(sessionId);return;}
  spSelectedLocGroup=group;spSelectedZone=group;$('spZone').value=group;$('spZoneWrap').classList.add('hidden');
- try{const names=await spLoadGroupPics(group);$('spPic').value=names.length===1?names[0]:'';spOpenLinePicModal(group,names);}
- catch(e){showMessagePopup('Gagal memuat PIC LINE '+group+': '+(e.message||e),true);}
+ try{const names=await spLoadIngotMasterPics();spOpenLinePicModal(group,names);}
+ catch(e){showMessagePopup('Gagal memuat Master PIC STO INGOT: '+(e.message||e),true);}
 }
-function spConfirmExistingLinePic(){
+async function spConfirmExistingLinePic(){
  const group=spLinePicModalGroup||spSelectedLocGroup;const chosen=$('spLinePicExisting')?.value||'';
  if(!chosen){const e=$('spLinePicModalError');if(e){e.textContent='Pilih PIC yang bertugas terlebih dahulu.';e.classList.remove('hidden');}return;}
- $('spPic').value=chosen;spCloseLinePicModal();$('spCreateBtn').classList.remove('hidden');$('spCreateBtn').textContent='BUAT SESSION '+group+' & MULAI STO';
- $('spCreateBtn').scrollIntoView({behavior:'smooth',block:'nearest'});
+ try{
+  const off=await sb.from('sto_part_location_pic_master').update({active:false}).eq('location_group',group);
+  if(off.error)throw off.error;
+  const q=await sb.from('sto_part_location_pic_master').upsert({location_group:group,pic_name:chosen,active:true},{onConflict:'location_group,pic_name'});
+  if(q.error)throw q.error;
+  spMasterPicCache[group]=[chosen];$('spPic').value=chosen;
+  const card=document.querySelector(`#spLineQuickList .sp-line-select-card[data-line="${group}"]`);
+  if(card){card.dataset.noPic='0';card.dataset.pic=chosen.toLowerCase();let tag=card.querySelector('.sp-line-select-pic');if(!tag){tag=document.createElement('span');tag.className='sp-line-select-pic';card.insertBefore(tag,card.querySelector('.sp-line-select-status'));}tag.textContent='PIC: '+chosen;}
+  spCloseLinePicModal();spRenderLineQuickList();$('spCreateBtn').classList.remove('hidden');$('spCreateBtn').textContent='BUAT SESSION '+group+' & MULAI STO';
+ }catch(e){const el=$('spLinePicModalError');if(el){el.textContent='Gagal menyimpan PIC LINE: '+(e.message||e);el.classList.remove('hidden');}}
 }
 function spCompareRackLocation(a,b){
  // Format umum: KODELINE-LEVEL-KOLOM, contoh PRM02-1-1 atau AAM01-1-1.
@@ -3760,7 +3770,7 @@ async function epToggleMaster(table,id,is_active){const r=await sb.from(table).u
    <div id="spPreview"></div><div id="spLineQuickList" class="sp-line-quick-list hidden"></div>
    <button id="spCreateBtn" class="hidden" style="width:100%;margin-top:10px" onclick="spCreateSession()">BUAT SESSION & MULAI STO</button>
   </div>
-  <div id="spPicMasterPanel" class="card hidden"><div class="topline"><h2>Master PIC STO PART</h2><button class="secondary smallbtn" onclick="$('spPicMasterPanel').classList.add('hidden')">TUTUP</button></div><p class="muted">Master ini khusus STO PART, terpisah dari Master PIC Delivery dan modul lainnya. Kode LINE memakai 5 karakter pertama kolom Location, misalnya PRM01, AAM01, CYL02, ETH01.</p><div class="modelbox"><b>＋ TAMBAH LINE BARU</b><label>Kode LINE (5 karakter)</label><input id="spNewMasterLineCode" maxlength="5" autocapitalize="characters" placeholder="Contoh: AAM01"><label>Nama PIC (pisahkan dengan koma jika lebih dari satu)</label><input id="spNewMasterLinePic" placeholder="Nama PIC"><button type="button" style="width:100%;margin-top:10px" onclick="spAddMasterLine()">SIMPAN LINE & PIC</button></div><div id="spPicMasterList">Memuat master...</div></div>
+  <div id="spPicMasterPanel" class="card hidden"><div class="topline"><h2>Master PIC STO PART</h2><button class="secondary smallbtn" onclick="$('spPicMasterPanel').classList.add('hidden')">TUTUP</button></div><p class="muted">Pengaturan kelompok LINE STO PART. Nama PIC dipilih dari Master PIC STO INGOT (Master Data → Master PIC); tidak perlu mengetik nama PIC baru di sini. Kode LINE memakai 5 karakter pertama kolom Location.</p><div class="modelbox"><b>＋ TAMBAH LINE BARU</b><label>Kode LINE (5 karakter)</label><input id="spNewMasterLineCode" maxlength="5" autocapitalize="characters" placeholder="Contoh: AAM01"><label>Nama PIC (pisahkan dengan koma jika lebih dari satu)</label><input id="spNewMasterLinePic" placeholder="Nama PIC"><button type="button" style="width:100%;margin-top:10px" onclick="spAddMasterLine()">SIMPAN LINE & PIC</button></div><div id="spPicMasterList">Memuat master...</div></div>
   <div class="card" id="spReportCard">
    <div class="topline"><h2 style="margin:0">Laporan STO per Lokasi</h2><button class="secondary smallbtn" type="button" onclick="spBuildSimpleReport()">BUAT LAPORAN</button></div>
    <label>Tanggal laporan</label><input id="spReportDate" type="date">
