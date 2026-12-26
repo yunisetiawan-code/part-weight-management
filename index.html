@@ -1304,6 +1304,14 @@ header small{font-size:13px!important;line-height:1.1!important}
 @media(max-width:380px){.sp-inline-summary{padding:9px 3px}.sp-inline-metric{padding:2px 2px}.sp-inline-metric small{font-size:10px}.sp-inline-metric b{font-size:16px}}
 </style>
 
+
+<style id="sp-line-filter-visibility-fix">
+/* Ensure hidden LINE cards stay hidden even when the card layout uses display:flex!important. */
+#spLineQuickList button.sp-line-select-card.hidden,
+#spLineQuickList .sp-line-select-card.hidden { display: none !important; }
+#spLineQuickList .sp-line-filter-tabs { display:grid !important; grid-template-columns:repeat(3,minmax(0,1fr)) !important; gap:7px !important; }
+#spLineQuickList .sp-line-filter-tabs button { min-width:0 !important; white-space:normal !important; }
+</style>
 </head>
 <body>
 <div id="appTopBar" class="app-topbar hidden"><div id="todayTop"></div><div class="topbar-right"><span class="pill" id="roleBadge">USER</span><button class="secondary smallbtn" onclick="logout()">Keluar</button></div></div>
@@ -3145,6 +3153,14 @@ body.sp-keyboard-open #spWork .sp-save-btn{
  body.sp-keyboard-open #spWork .sp-input-layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:5px!important}
  body.sp-keyboard-open #spWork .sp-calc-frame input{font-size:.88rem!important}
 }
+</style>
+
+<style id="sp-line-filter-visibility-fix">
+/* Ensure hidden LINE cards stay hidden even when the card layout uses display:flex!important. */
+#spLineQuickList button.sp-line-select-card.hidden,
+#spLineQuickList .sp-line-select-card.hidden { display: none !important; }
+#spLineQuickList .sp-line-filter-tabs { display:grid !important; grid-template-columns:repeat(3,minmax(0,1fr)) !important; gap:7px !important; }
+#spLineQuickList .sp-line-filter-tabs button { min-width:0 !important; white-space:normal !important; }
 </style>
 </head><body>${el.innerHTML}
 
