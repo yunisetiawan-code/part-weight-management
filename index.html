@@ -154,6 +154,40 @@ function spRenderHistory(){
  $('spHistoryCount').textContent=rows.length+' session';
  $('spHistoryRows').innerHTML=rows.map(x=>`<div class="sp-history-row"><div class="sp-history-main"><b>${spEsc(x.zone||x.title||'PRM')}</b><small>${spEsc(x.sto_date||'')} · ${spEsc(x.pic_name||'-')}</small></div><div class="sp-history-meta"><b>${Number(x.total_items||0).toLocaleString('id-ID')}</b><small>${x.status==='COMPLETED'?'Selesai':'Berjalan'}</small></div><button class="sp-icon-btn" title="Buka session" aria-label="Buka session" onclick="spOpenSession('${spEscAttr(x.id)}')">↗</button>${appRole==='admin'&&x.status!=='COMPLETED'?`<button type="button" class="danger smallbtn" style="padding:9px 11px;min-width:auto" onclick="spDeleteSession('${spEscAttr(x.id)}')">HAPUS</button>`:''}</div>`).join('')||'<div class="sp-history-empty">Tidak ada riwayat.</div>';
 }
+function spShowDeleteSessionConfirm(info){
+ return new Promise(resolve=>{
+  const old=document.getElementById('spDeleteSessionOverlay');if(old)old.remove();
+  const overlay=document.createElement('div');overlay.id='spDeleteSessionOverlay';overlay.className='sp-delete-overlay';
+  const checked=Number(info.checked||0),total=Number(info.total||0);
+  overlay.innerHTML=`<section class="sp-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="spDeleteTitle">
+   <header class="sp-delete-head"><div class="sp-delete-icon">▤</div><h2 id="spDeleteTitle">Hapus Session STO PART</h2><button type="button" class="sp-delete-close" aria-label="Tutup">×</button></header>
+   <div class="sp-delete-body">
+    <div class="sp-delete-alert"><div class="symbol">⚠️</div><div><b>Konfirmasi penghapusan</b><span>Anda akan menghapus session STO PART berikut. Periksa kembali informasinya.</span></div></div>
+    <div class="sp-delete-info">
+     <div><small>LOKASI</small><b>${spEsc(info.zone)}</b></div><div><small>TANGGAL STO</small><b>${spEsc(info.date)}</b></div>
+     <div><small>PIC</small><b>${spEsc(info.pic)}</b></div><div><small>TOTAL ITEM</small><b>${total.toLocaleString('id-ID')} item</b></div>
+    </div>
+    <div class="sp-delete-warning">${checked?`<strong>${checked.toLocaleString('id-ID')} item</strong> sudah memiliki hasil aktual. Semua hasil aktual dan detail titik lokasi dalam session ini ikut terhapus.`:'Session ini belum memiliki hasil aktual.'}</div>
+    <div class="sp-delete-permanent"><span>ℹ️</span><span>Penghapusan bersifat permanen dan tidak dapat dibatalkan.</span></div>
+    <div class="sp-delete-confirm"><label for="spDeleteConfirmText">Ketik <b>HAPUS</b> untuk mengaktifkan tombol penghapusan.</label><input id="spDeleteConfirmText" type="text" autocomplete="off" autocapitalize="characters" placeholder="Ketik HAPUS" /></div>
+   </div>
+   <div class="sp-delete-actions"><button type="button" class="sp-delete-cancel">BATAL</button><button type="button" class="sp-delete-submit" disabled>HAPUS SEKARANG</button></div>
+  </section>`;
+  document.body.appendChild(overlay);
+  const input=overlay.querySelector('#spDeleteConfirmText'),submit=overlay.querySelector('.sp-delete-submit');
+  let settled=false;
+  const finish=value=>{if(settled)return;settled=true;overlay.remove();resolve(value);};
+  const cancel=()=>finish(false);
+  overlay.querySelector('.sp-delete-close').addEventListener('click',cancel);
+  overlay.querySelector('.sp-delete-cancel').addEventListener('click',cancel);
+  overlay.addEventListener('click',e=>{if(e.target===overlay)cancel();});
+  input.addEventListener('input',()=>{submit.disabled=input.value.trim().toUpperCase()!=='HAPUS';});
+  submit.addEventListener('click',()=>{if(input.value.trim().toUpperCase()==='HAPUS')finish(true);});
+  overlay.addEventListener('keydown',e=>{if(e.key==='Escape')cancel();if(e.key==='Enter'&&!submit.disabled){e.preventDefault();finish(true);}});
+  setTimeout(()=>input.focus(),80);
+ });
+}
+
 async function spDeleteSession(id){
  try{
   if(appRole!=='admin'){alert('Hanya Admin yang boleh menghapus session STO PART.');return;}
@@ -165,8 +199,11 @@ async function spDeleteSession(id){
   const itemRows=itemsRes.data||[];
   const checked=itemRows.filter(x=>x.actual_qty!==null&&x.actual_qty!==undefined).length;
   const warning=checked>0?`\n\nPERHATIAN: ${checked} item sudah memiliki hasil aktual. Semua hasil dan detail titik lokasi dalam session ini ikut terhapus.`:'\n\nSession ini belum memiliki hasil aktual.';
-  const label=`HAPUS SESSION STO PART?\n\nLokasi: ${session.zone||session.title||'-'}\nTanggal: ${session.sto_date||'-'}\nPIC: ${session.pic_name||'-'}\nTotal item: ${itemRows.length}${warning}\n\nPenghapusan permanen dan tidak dapat dibatalkan.`;
-  if(!confirm(label))return;
+  const confirmed=await spShowDeleteSessionConfirm({
+   zone:session.zone||session.title||'-',date:session.sto_date||'-',pic:session.pic_name||'-',
+   total:itemRows.length,checked
+  });
+  if(!confirmed)return;
   const childLocations=await sb.from('sto_part_item_locations').delete().eq('session_id',id);
   if(childLocations.error)throw new Error('Gagal menghapus detail titik lokasi: '+childLocations.error.message);
   const childItems=await sb.from('sto_part_items').delete().eq('session_id',id);
@@ -1043,6 +1080,35 @@ header small{font-size:13px!important;line-height:1.1!important}
 
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style id="sp-save-popup-focus-style">#spSaveSuccessPopup{position:fixed!important;inset:0!important;z-index:2147483647!important}#spSaveSuccessPopup button{min-height:48px;touch-action:manipulation}</style>
+
+<style id="sp-delete-session-modern-modal">
+.sp-delete-overlay{position:fixed;inset:0;z-index:100000;background:rgba(8,22,40,.62);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box}
+.sp-delete-dialog{width:min(100%,470px);max-height:92dvh;overflow:auto;background:#fff;border:1px solid #d8e6f5;border-radius:24px;box-shadow:0 24px 70px rgba(5,24,48,.32);color:#172b45;font-family:inherit}
+.sp-delete-head{position:relative;display:flex;align-items:center;gap:13px;padding:18px 20px;background:linear-gradient(120deg,#087fce,#0750b5);color:#fff;border-radius:22px 22px 0 0}
+.sp-delete-icon{width:48px;height:48px;flex:0 0 48px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#d62839;font-size:25px;box-shadow:0 4px 12px #002e6840}
+.sp-delete-head h2{font-size:19px;line-height:1.2;margin:0;font-weight:900;color:#fff}
+.sp-delete-close{margin-left:auto;border:0!important;background:transparent!important;color:#fff!important;font-size:27px!important;padding:2px 5px!important;min-width:32px!important}
+.sp-delete-body{padding:18px;display:grid;gap:13px}
+.sp-delete-alert{display:flex;gap:11px;align-items:flex-start;background:#fff3d8;border:1px solid #ffe0a0;border-radius:15px;padding:13px;color:#7d4a00}
+.sp-delete-alert .symbol{font-size:25px;line-height:1.1}
+.sp-delete-alert b{display:block;font-size:15px;color:#a51f2b;margin-bottom:3px}
+.sp-delete-alert span{font-size:13px;line-height:1.4}
+.sp-delete-info{display:grid;grid-template-columns:1fr 1fr;gap:9px;background:#f2f7fd;border:1px solid #d7e6f7;border-radius:15px;padding:13px}
+.sp-delete-info div{min-width:0}.sp-delete-info small{display:block;color:#687b91;font-size:11px;margin-bottom:3px}.sp-delete-info b{display:block;color:#17365f;font-size:14px;overflow-wrap:anywhere}
+.sp-delete-warning{background:#fff0f1;border:1px solid #ffd2d7;border-radius:15px;padding:13px;color:#8c2530;font-size:13px;line-height:1.45}
+.sp-delete-warning strong{font-size:17px;color:#c21f32}
+.sp-delete-permanent{display:flex;gap:9px;align-items:flex-start;background:#eaf4ff;border-radius:12px;padding:11px;color:#24517f;font-size:12px;line-height:1.4}
+.sp-delete-confirm label{display:block;font-size:13px;font-weight:800;color:#263d58;margin-bottom:7px}
+.sp-delete-confirm input{width:100%;box-sizing:border-box;border:1.5px solid #b9cde3;border-radius:12px;padding:13px 14px;font-size:17px;font-weight:800;letter-spacing:2px;text-transform:uppercase;outline:none}
+.sp-delete-confirm input:focus{border-color:#1477c9;box-shadow:0 0 0 3px #1477c922}
+.sp-delete-actions{display:grid;grid-template-columns:.85fr 1.15fr;gap:10px;padding:0 18px 18px}
+.sp-delete-actions button{min-height:49px;border-radius:13px!important;font-size:14px!important;font-weight:900!important}
+.sp-delete-cancel{background:#eef5fc!important;color:#14549b!important;border:1px solid #c7dbee!important}
+.sp-delete-submit{background:linear-gradient(110deg,#d92335,#f04a20)!important;color:#fff!important;border:0!important;box-shadow:0 5px 12px #d9233530}
+.sp-delete-submit:disabled{opacity:.42;filter:grayscale(.35);box-shadow:none}
+@media(max-width:380px){.sp-delete-body{padding:14px;gap:10px}.sp-delete-info{padding:10px;gap:8px}.sp-delete-head{padding:15px}.sp-delete-actions{padding:0 14px 14px}.sp-delete-head h2{font-size:17px}}
+</style>
+
 </head>
 <body>
 <div id="appTopBar" class="app-topbar hidden"><div id="todayTop"></div><div class="topbar-right"><span class="pill" id="roleBadge">USER</span><button class="secondary smallbtn" onclick="logout()">Keluar</button></div></div>
