@@ -263,24 +263,29 @@ function spOpenIngotPicMaster(){
  try{showMasterPage('pic');}catch(e){showMessagePopup('Buka Master Data → Master PIC untuk menambahkan PIC.',true);}
 }
 async function spStartLineFromCard(group,sessionId){
- // Satu-satunya tindakan untuk memulai STO. Kartu LINE sendiri hanya memilih/highlight.
+ // Tombol aksi LINE: gunakan PIC yang SUDAH tampil/tersimpan pada kartu.
+ // Jangan membuka popup lagi jika LINE sudah memiliki assignment PIC.
  if(sessionId){await spOpenSession(sessionId);return;}
  spSelectedLocGroup=group;spSelectedZone=group;$('spZone').value=group;$('spZoneWrap').classList.add('hidden');
  try{
   const assigned=await spLoadGroupPics(group);
-  const ingotPics=await spLoadIngotMasterPics();
-  const normName=v=>spNorm(v);
-  const masterByNorm=new Map(ingotPics.map(n=>[normName(n),n]));
-  const valid=[...new Set(assigned.map(n=>masterByNorm.get(normName(n))).filter(Boolean))];
-  if(valid.length===1){
-   $('spPic').innerHTML=`<option value="${spEsc(valid[0])}">${spEsc(valid[0])}</option>`;
-   $('spPic').value=valid[0];spAutoCreateAfterPic=false;
-   await spCreateSession();return;
+  if(assigned.length){
+   // Jika satu PIC, gunakan langsung. Jika lebih dari satu PIC aktif pada LINE,
+   // gunakan daftar assignment yang tersimpan sebagai nilai PIC session agar operator
+   // tidak diminta memilih ulang setiap kali memulai STO.
+   const chosen=assigned.length===1?assigned[0]:assigned.join(', ');
+   const picSelect=$('spPic');
+   picSelect.innerHTML=`<option value="${spEsc(chosen)}">${spEsc(chosen)}</option>`;
+   picSelect.value=chosen;
+   spAutoCreateAfterPic=false;
+   await spCreateSession();
+   return;
   }
-  if(valid.length>1){spAutoCreateAfterPic=true;spOpenLinePicModal(group,valid);return;}
-  // Tidak ada PIC LINE yang tersimpan/valid: minta dipilih dari Master PIC STO INGOT.
-  if(!ingotPics.length)throw Error('Master PIC STO INGOT belum memiliki PIC aktif. Tambahkan PIC melalui Master Data terlebih dahulu.');
-  spAutoCreateAfterPic=true;spOpenLinePicModal(group,ingotPics);
+  // Hanya LINE tanpa assignment PIC yang boleh menampilkan popup pilihan PIC.
+  const ingotPics=await spLoadIngotMasterPics();
+  if(!ingotPics.length)throw Error('Master PIC STO INGOT belum memiliki PIC. Tambahkan PIC melalui Master Data terlebih dahulu.');
+  spAutoCreateAfterPic=true;
+  spOpenLinePicModal(group,ingotPics);
  }catch(e){spAutoCreateAfterPic=false;showMessagePopup('Tidak dapat memulai STO LINE '+group+': '+(e.message||e),true);}
 }
 function spChooseLineGroup(group,sessionId){
@@ -319,7 +324,7 @@ function spCompareRackLocation(a,b){
  return norm(a).localeCompare(norm(b),'id',{numeric:true,sensitivity:'base'});
 }
 async function spCreateSession(){
- try{if(!spPreviewRows.length)throw Error('Master Checksheet belum tersedia. Upload checksheet satu kali terlebih dahulu.');spSelectedLocGroup=$('spZone').value;if(!spSelectedLocGroup)throw Error('Pilih kelompok lokasi yang akan diperiksa.');spSelectedZone=spSelectedLocGroup;const groupPics=await spLoadGroupPics(spSelectedLocGroup);if(!groupPics.length)throw Error('Master PIC untuk kelompok '+spSelectedLocGroup+' belum terdaftar. Isi dan simpan PIC saat preview upload.');if(!$('spPic').value)throw Error('Pilih PIC yang bertugas untuk kelompok lokasi ini.');const selectedRows=spPreviewRows.filter(x=>(x.rack||'').trim().slice(0,5).toUpperCase()===spSelectedLocGroup).sort((a,b)=>spCompareRackLocation(a.rack,b.rack));if(!selectedRows.length)throw Error('Tidak ada item pada zona tersebut.');
+ try{if(!spPreviewRows.length)throw Error('Master Checksheet belum tersedia. Upload checksheet satu kali terlebih dahulu.');spSelectedLocGroup=$('spZone').value;if(!spSelectedLocGroup)throw Error('Pilih kelompok lokasi yang akan diperiksa.');spSelectedZone=spSelectedLocGroup;const currentPic=$('spPic').value;const groupPics=await spLoadGroupPics(spSelectedLocGroup);if(!groupPics.length)throw Error('Master PIC untuk kelompok '+spSelectedLocGroup+' belum terdaftar. Isi dan simpan PIC saat preview upload.');if(currentPic){$('spPic').innerHTML=`<option value="${spEsc(currentPic)}">${spEsc(currentPic)}</option>`;$('spPic').value=currentPic;}if(!$('spPic').value)throw Error('Pilih PIC yang bertugas untuk kelompok lokasi ini.');const selectedRows=spPreviewRows.filter(x=>(x.rack||'').trim().slice(0,5).toUpperCase()===spSelectedLocGroup).sort((a,b)=>spCompareRackLocation(a.rack,b.rack));if(!selectedRows.length)throw Error('Tidak ada item pada zona tersebut.');
  let existingQuery=sb.from('sto_part_sessions').select('id,status').eq('sto_date',$('spDate').value).eq('zone',spSelectedLocGroup).order('created_at',{ascending:false}).limit(1);if(spActiveDataset?.id)existingQuery=existingQuery.eq('dataset_id',spActiveDataset.id);const existing=await existingQuery;if(existing.error)throw existing.error;if(existing.data?.length){if(String(existing.data[0].status||'').toUpperCase()==='COMPLETED')throw Error('LINE '+spSelectedLocGroup+' sudah selesai pada tanggal ini. Buka Riwayat STO untuk melihat hasilnya.');await spOpenSession(existing.data[0].id);return;}
  const u=await sb.auth.getUser();if(u.error||!u.data.user)throw Error('Sesi login tidak ditemukan.');
  const a=await sb.from('sto_part_sessions').insert({title:'STO PART - '+spSelectedZone,zone:spSelectedZone,sto_date:$('spDate').value,pic_name:$('spPic').value,status:'IN_PROGRESS',total_items:selectedRows.length,created_by:u.data.user.id,dataset_id:spActiveDataset?.id||null}).select().single();if(a.error)throw a.error;spSessionId=a.data.id;
@@ -4393,4 +4398,12 @@ body.sp-keyboard-open #spWork .sp-location-row select,body.sp-keyboard-open #spW
 </style>
 
 <style>#spLineQuickList .sp-line-no-action{align-self:center;display:inline-flex;align-items:center;justify-content:center;padding:7px 9px;border-radius:9px;background:#fff2d5;color:#956300;font-size:10px;font-weight:800;text-align:center;line-height:1.15;}
+
+/* STO PART LINE ACTION FINAL: one compact row per LINE, action button on the right */
+#spLineQuickList .sp-line-picker-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important;width:100%!important;}
+#spLineQuickList .sp-line-row{display:grid!important;grid-template-columns:minmax(0,1fr) 104px!important;gap:8px!important;align-items:stretch!important;width:100%!important;min-width:0!important;}
+#spLineQuickList .sp-line-row .sp-line-select-card{width:100%!important;min-width:0!important;min-height:88px!important;box-sizing:border-box!important;margin:0!important;}
+#spLineQuickList .sp-line-row .sp-line-start-btn{display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;min-width:0!important;min-height:88px!important;box-sizing:border-box!important;margin:0!important;padding:6px!important;font-size:11px!important;line-height:1.2!important;white-space:normal!important;}
+#spLineQuickList .sp-line-row .sp-line-no-action{display:flex!important;align-items:center!important;justify-content:center!important;min-width:0!important;padding:6px!important;border-radius:12px!important;background:#fff4d8!important;color:#8b6414!important;font-size:10px!important;font-weight:800!important;text-align:center!important;}
+@media(max-width:380px){#spLineQuickList .sp-line-row{grid-template-columns:minmax(0,1fr) 88px!important;gap:6px!important;}#spLineQuickList .sp-line-row .sp-line-start-btn{font-size:10px!important;min-height:84px!important;}}
 </style>
