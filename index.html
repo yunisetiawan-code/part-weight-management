@@ -89,10 +89,11 @@ async function spDeleteMasterGroup(group){
   const g=await sb.from('sto_part_location_group_settings').delete().eq('location_group',group);
   if(g.error)throw g.error;
   delete spMasterPicCache[group];spIgnoredGroups=spIgnoredGroups.filter(x=>x!==group);
+  // Refresh master list only. Do not rerun Excel preview because it opens a second success overlay.
   await spOpenPicMaster();
-  if($('spFile').files[0])await spPreviewFile();
-  alert('Master kelompok '+group+' berhasil dihapus. Data session dan transaksi STO tetap aman.');
- }catch(e){alert('Gagal menghapus master '+group+': '+(e.message||e)+'\n\nJika muncul permission denied, hak DELETE Supabase/RLS perlu diatur untuk Admin.');}
+  if(spPreviewRows.length)await spRenderLineQuickList();
+  showSuccessMessagePopup('Master kelompok '+group+' berhasil dihapus. Data session dan transaksi STO tetap aman.');
+ }catch(e){showMessagePopup('Gagal menghapus master '+group+': '+(e.message||e)+'\n\nPeriksa izin DELETE Supabase/RLS untuk Admin.',true);}
 }
 async function spPreviewFile(){
  try{
@@ -642,7 +643,8 @@ body.scanner-active #reader{
 .message-popup-ok{width:100%!important;background:#0867b2!important;color:#fff!important;border:0!important;border-radius:12px!important;padding:14px 18px!important;font-size:18px!important;font-weight:900!important}
 .message-info .message-popup-head{background:linear-gradient(110deg,#176db2,#0c477f)}
 .message-info .message-popup-symbol{font-style:normal}
-
+.message-success .message-popup-head{background:linear-gradient(110deg,#159447,#08743a)}
+.message-success .message-popup-symbol{font-style:normal}
 
 .message-popup-head{padding:14px 16px!important}
 .message-popup-symbol{width:42px!important;height:42px!important;flex-basis:42px!important;font-size:27px!important}
@@ -1404,6 +1406,15 @@ const iso=()=>new Date().toISOString().slice(0,10);
 function closeMessagePopup(){
  const popup=$('appMessagePopup');
  if(popup)popup.remove();
+}
+function showSuccessMessagePopup(message){
+ closeMessagePopup();
+ const popup=document.createElement('div');
+ popup.id='appMessagePopup';
+ popup.className='saved-popup-backdrop message-popup-backdrop';
+ popup.style.cssText='position:fixed!important;top:0!important;right:0!important;bottom:0!important;left:0!important;width:100vw!important;height:100dvh!important;display:grid!important;place-items:center!important;box-sizing:border-box!important;margin:0!important;padding:14px!important;overflow-x:hidden!important;z-index:2147483647!important;background:rgba(12,27,48,.68)!important;';
+ popup.innerHTML='<div class="saved-popup message-popup message-success" role="alertdialog" aria-modal="true"><div class="message-popup-head"><span class="message-popup-symbol">✓</span><b>BERHASIL</b><button type="button" class="message-popup-close" aria-label="Tutup" onclick="closeMessagePopup()">×</button></div><div class="message-popup-body"><h3>Master Berhasil Dihapus</h3><p>'+esc(String(message||'Data berhasil diproses.'))+'</p><button type="button" class="message-popup-ok" onclick="closeMessagePopup()">OK</button></div></div>';
+ document.body.appendChild(popup);
 }
 function showMessagePopup(message,isError=true){
  closeMessagePopup();
