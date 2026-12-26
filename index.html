@@ -6,7 +6,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // STO PART independent guided session
-let spRows=[],spCurrent=null,spSessionId=null,spCurrentIndex=0,spPreviewRows=[],spSelectedZone='',spSelectedLocGroup='',spMasterPicCache={},spIgnoredGroups=[];
+let spRows=[],spCurrent=null,spSessionId=null,spActiveStoDate='',spActiveLine='',spCurrentIndex=0,spPreviewRows=[],spSelectedZone='',spSelectedLocGroup='',spMasterPicCache={},spIgnoredGroups=[];
 const spEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const spNorm=v=>String(v??'').trim().toLowerCase().replace(/[\s_\-./()]+/g,'');
 function spFind(row,keys){for(const w of keys){const k=Object.keys(row).find(x=>spNorm(x)===spNorm(w));if(k!==undefined)return row[k];}return '';}
@@ -274,7 +274,7 @@ function spRenderLocationEntries(){const host=$('spLocationEntries');if(!host)re
 function spAddLocationEntry(){spLocationEntries.push({location:spCurrent?.rack||'',actual_qty:''});spRenderLocationEntries();}
 function spRemoveLocationEntry(i){if(spLocationEntries.length<=1)return;spLocationEntries.splice(i,1);spRenderLocationEntries();}
 function spUpdateLocationTotal(){const filled=spLocationEntries.some(r=>String(r.actual_qty??'').trim()!=='');const total=spLocationEntries.reduce((a,r)=>a+(String(r.actual_qty??'').trim()===''?0:Number(r.actual_qty)||0),0);const el=$('spLocationTotal');if(el)el.textContent=total.toLocaleString('id-ID')+' PCS';const input=$('spDirectQty');if(input&&filled){input.value=String(total);spUseDirect();}else if(input&&!filled){input.value='';$('spCompare').textContent='Masukkan hasil aktual.';}}
-async function spOpenSession(id){try{spSessionId=id;const [a,b,c]=await Promise.all([sb.from('sto_part_sessions').select('*').eq('id',id).single(),sb.from('sto_part_items').select('*').eq('session_id',id).order('seq_no'),sb.from('sto_part_item_locations').select('*').eq('session_id',id).order('created_at')]);if(a.error||b.error||c.error)throw a.error||b.error||c.error;spCurrent=a.data;spRows=b.data||[];const byItem={};(c.data||[]).forEach(r=>(byItem[r.item_id]??=[]).push({location:r.location,actual_qty:String(r.actual_qty)}));spRows.forEach(x=>{x.location_entries=byItem[x.id]||(x.actual_qty!==null?[{location:x.rack||'',actual_qty:String(x.actual_qty)}]:[{location:x.rack||'',actual_qty:''}]);});$('spHome').classList.add('hidden');$('spWork').classList.remove('hidden');$('spSessionTitle').textContent='LOKASI '+(spCurrent.zone||spCurrent.title); $('spSessionMeta').textContent=`${spCurrent.sto_date} • PIC: ${spCurrent.pic_name} • Dibuat: ${new Date(spCurrent.created_at).toLocaleString('id-ID')}`;const i=spRows.findIndex(x=>x.actual_qty===null);spRender(i<0?0:i);}catch(e){alert('Gagal membuka STO: '+e.message);}}
+async function spOpenSession(id){try{spSessionId=id;const [a,b,c]=await Promise.all([sb.from('sto_part_sessions').select('*').eq('id',id).single(),sb.from('sto_part_items').select('*').eq('session_id',id).order('seq_no'),sb.from('sto_part_item_locations').select('*').eq('session_id',id).order('created_at')]);if(a.error||b.error||c.error)throw a.error||b.error||c.error;spCurrent=a.data;spActiveStoDate=a.data.sto_date||'';spActiveLine=a.data.zone||'';spRows=b.data||[];const byItem={};(c.data||[]).forEach(r=>(byItem[r.item_id]??=[]).push({location:r.location,actual_qty:String(r.actual_qty)}));spRows.forEach(x=>{x.location_entries=byItem[x.id]||(x.actual_qty!==null?[{location:x.rack||'',actual_qty:String(x.actual_qty)}]:[{location:x.rack||'',actual_qty:''}]);});$('spHome').classList.add('hidden');$('spWork').classList.remove('hidden');$('spSessionTitle').textContent='LOKASI '+(spCurrent.zone||spCurrent.title); $('spSessionMeta').textContent=`${spCurrent.sto_date} • PIC: ${spCurrent.pic_name} • Dibuat: ${new Date(spCurrent.created_at).toLocaleString('id-ID')}`;const i=spRows.findIndex(x=>x.actual_qty===null);spRender(i<0?0:i);}catch(e){alert('Gagal membuka STO: '+e.message);}}
 function spCalc(){const p=Number($('spPcsBox').value)||0,b=Number($('spBoxCount').value)||0,t=p*b;$('spCalcTotal').textContent=t.toLocaleString('id-ID');if($('spCalcFormula'))$('spCalcFormula').textContent=`${p} × ${b} = ${t}`;$('spDirectQty').value=String(t);spCompare(t);}
 function spUseDirect(){if($('spDirectQty').value!=='')spCompare(Number($('spDirectQty').value));}
 function spCompare(v){const d=v-Number(spCurrent.qty);$('spCompare').className='notice '+(d===0?'ok':'err');$('spCompare').textContent=`Aktual ${v} • Checksheet ${spCurrent.qty} • Selisih ${d>0?'+':''}${d} • ${d===0?'OK':'NG'}`;}
@@ -324,11 +324,14 @@ function spShowSavedPopup(v,delta,status,nextIndex,sheetQty){
     <div style="border-left:1px solid #b8ddc5;border-right:1px solid #b8ddc5"><small style="color:#c62828;font-weight:800">NG</small><div style="font-size:27px;font-weight:900;color:#c62828">${ng}</div></div>
     <div><small style="color:#245b9b;font-weight:800">AKURASI</small><div style="font-size:24px;font-weight:900;color:#1769aa">${accuracy.toLocaleString('id-ID',{maximumFractionDigits:1})}%</div></div>
    </div>
-   <button type="button" id="spCompleteOk" style="width:100%;border:0;border-radius:14px;background:linear-gradient(90deg,#159447,#087b3d);color:#fff;padding:15px;font-size:18px;font-weight:900;box-shadow:0 4px 10px #16834a33">✓ OK</button>
+   <button type="button" id="spNextLineBtn" style="width:100%;border:0;border-radius:14px;background:linear-gradient(90deg,#159447,#087b3d);color:#fff;padding:15px;font-size:17px;font-weight:900;box-shadow:0 4px 10px #16834a33;margin-bottom:9px">➜ INPUT LINE BERIKUTNYA</button>
+   <button type="button" id="spCompleteOk" style="width:100%;border:0;border-radius:14px;background:#eaf1f8;color:#17365d;padding:13px;font-size:15px;font-weight:850">KEMBALI KE MENU STO</button>
   </div>`;
   document.body.appendChild(popup);
   const close=()=>{popup.remove();const input=$('spDirectQty');if(input)input.blur();};
-  $('spCompleteOk').addEventListener('click',close);$('spCompleteClose').addEventListener('click',close);
+  $('spCompleteOk').addEventListener('click',()=>{close();spBackHome();});
+  $('spCompleteClose').addEventListener('click',()=>{close();spBackHome();});
+  $('spNextLineBtn').addEventListener('click',async()=>{const b=$('spNextLineBtn');b.disabled=true;b.textContent='MENYIAPKAN LINE...';try{await spGoNextLine();close();}catch(e){b.disabled=false;b.textContent='➜ INPUT LINE BERIKUTNYA';showMessagePopup('Tidak bisa membuka line berikutnya: '+(e.message||e),true);}});
   return;
  }
  const nextText=nextIndex>=0?'Item berikutnya siap diperiksa.':'Semua item dalam session sudah diperiksa.';
@@ -375,6 +378,26 @@ function spRenderSavedList(){const el=$('spItemList');if(!el)return;el.innerHTML
 function spMove(d){if(d>0){const n=spRows.findIndex((x,j)=>j>spCurrentIndex&&x.actual_qty===null);if(n<0){alert('Tidak ada item berikutnya yang belum dicek.');return;}spRender(n);}else spRender(spCurrentIndex-1);}
 async function spDeleteItem(id){if(!confirm('Hapus hasil aktual? Item akan kembali BELUM CEK.'))return;const dl=await sb.from('sto_part_item_locations').delete().eq('item_id',id);if(dl.error){alert(dl.error.message);return;}const r=await sb.from('sto_part_items').update({actual_qty:null,variance:null,status:'PENDING',checked_at:null}).eq('id',id);if(r.error){alert(r.error.message);return;}const i=spRows.findIndex(x=>x.id===id);Object.assign(spRows[i],{actual_qty:null,variance:null,status:'PENDING',checked_at:null});spUpdateInlineSummary();spRender(i);}
 async function spCompleteSession(){const n=spRows.filter(x=>x.actual_qty===null).length;if(n){alert(`Belum bisa finalisasi. Masih ${n} item belum diperiksa.`);return;}if(!confirm(`Semua ${spRows.length} item selesai. Finalisasi STO PART?`))return;const r=await sb.from('sto_part_sessions').update({status:'COMPLETED',completed_at:new Date().toISOString()}).eq('id',spSessionId);if(r.error){alert(r.error.message);return;}alert('STO PART berhasil difinalisasi.');spBackHome();}
+async function spGoNextLine(){
+ const date=spActiveStoDate||$('spDate')?.value;
+ const currentGroup=String(spActiveLine||spCurrent?.rack||'').trim().slice(0,5).toUpperCase();
+ const groups=[...new Set(spPreviewRows.map(x=>String(x.rack||'').trim().slice(0,5).toUpperCase()).filter(x=>/^PRM\d{2}$/.test(x)))].sort((a,b)=>a.localeCompare(b,'id',{numeric:true,sensitivity:'base'}));
+ if(!groups.length)throw new Error('Data preview Excel tidak tersedia. Kembali ke menu dan upload/preview checksheet terlebih dahulu.');
+ const q=await sb.from('sto_part_sessions').select('zone,status').eq('sto_date',date);
+ if(q.error)throw q.error;
+ const used=new Set((q.data||[]).map(x=>String(x.zone||'').trim().toUpperCase()));
+ const next=groups.find(g=>g!==currentGroup&&!used.has(g));
+ $('spWork').classList.add('hidden');$('spHome').classList.remove('hidden');
+ if(!next){await spLoadHistory();const wrap=$('spZoneWrap');if(wrap)wrap.scrollIntoView({behavior:'smooth',block:'center'});throw new Error('Semua line dari checksheet ini sudah memiliki session. Pilih session yang berjalan dari Riwayat STO, atau periksa tanggal/checksheet.');}
+ $('spDate').value=date;
+ $('spZoneWrap').classList.remove('hidden');
+ $('spZone').value=next;
+ await spLoadGroupPics(next);
+ $('spCreateBtn').classList.remove('hidden');
+ await spLoadHistory();
+ $('spZoneWrap').scrollIntoView({behavior:'smooth',block:'center'});
+ const pic=$('spPic');if(pic&&pic.options.length>1&&pic.value)pic.focus({preventScroll:true});
+}
 function spBackHome(){$('spWork').classList.add('hidden');$('spHome').classList.remove('hidden');spLoadHistory();}
 
 </script>
