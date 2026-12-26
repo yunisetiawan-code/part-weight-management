@@ -43,7 +43,7 @@ async function spSaveActiveDataset(rows,fileName,excluded){
 }
 async function spPrepareLineData(showSuccess=true,excluded=0){
  const locGroups=[...new Set(spPreviewRows.map(x=>String(x.rack||'').trim().slice(0,5).toUpperCase()).filter(x=>/^[A-Z0-9]{5}$/.test(x)))].sort((a,b)=>a.localeCompare(b,'id',{numeric:true,sensitivity:'base'}));
- const master=await sb.from('sto_part_location_pic_master').select('location_group,pic_name').eq('active',true);if(master.error)throw master.error;spMasterPicCache={};(master.data||[]).forEach(x=>(spMasterPicCache[x.location_group]??=[]).push(x.pic_name));
+ const master=await sb.from('sto_part_location_pic_master').select('location_group,pic_name').eq('active',true);if(master.error)throw master.error;spMasterPicCache={};(master.data||[]).forEach(x=>{const key=String(x.location_group||'').trim().slice(0,5).toUpperCase();const name=String(x.pic_name||'').trim();if(!/^[A-Z0-9]{5}$/.test(key)||!name)return;spMasterPicCache[key]??=[];if(!spMasterPicCache[key].some(n=>String(n).trim().toLowerCase()===name.toLowerCase()))spMasterPicCache[key].push(name);});
  const settings=await sb.from('sto_part_location_group_settings').select('location_group,ignored');if(settings.error)throw settings.error;spIgnoredGroups=(settings.data||[]).filter(x=>x.ignored).map(x=>x.location_group);
  const active=locGroups.filter(g=>!spIgnoredGroups.includes(g));
  $('spZone').innerHTML='<option value="">Pilih kelompok lokasi</option>'+active.map(z=>`<option value="${spEsc(z)}">${spEsc(z)} (${spPreviewRows.filter(x=>String(x.rack||'').trim().slice(0,5).toUpperCase()===z).length} item) · ${(spMasterPicCache[z]||[]).length} PIC</option>`).join('');
@@ -189,21 +189,34 @@ function spShowPreviewSuccess(total,lines,excluded){
  el.innerHTML=`<section class="sp-success-dialog" role="dialog" aria-modal="true"><div class="sp-success-mark">✓</div><h2>Checksheet Berhasil Dibaca</h2><p>Data siap digunakan untuk proses Stock Opname.</p><div class="sp-success-stats"><div><b>${Number(total).toLocaleString('id-ID')}</b><span>Total Item</span></div><div><b>${Number(lines).toLocaleString('id-ID')}</b><span>Kelompok LINE</span></div></div><div class="sp-success-note">${Number(excluded).toLocaleString('id-ID')} baris tanpa kode LINE 5 karakter tidak dimasukkan.</div><button type="button" onclick="document.getElementById('spPreviewSuccess')?.remove();document.getElementById('spLineQuickList')?.scrollIntoView({behavior:'smooth',block:'start'})">PILIH LINE STO</button></section>`;
  document.body.appendChild(el);
 }
-let spLineQuickFilter='all';
+// Navigasi LINE hanya dua kategori: belum memiliki assignment PIC dan sudah memiliki PIC.
+let spLineQuickFilter='missing';
 function spFilterLineQuickList(mode){
+ if(mode!=='missing'&&mode!=='ready')return;
  spLineQuickFilter=mode;
- document.querySelectorAll('[data-sp-line-filter]').forEach(b=>b.classList.toggle('active',b.dataset.spLineFilter===mode));
+ const host=$('spLineQuickList');
+ if(host)host.querySelectorAll('[data-sp-line-filter]').forEach(b=>b.classList.toggle('active',b.dataset.spLineFilter===mode));
  spApplyLineQuickFilter();
 }
 function spApplyLineQuickFilter(){
  const host=$('spLineQuickList');if(!host)return;
  const q=(host.querySelector('#spLineSearch')?.value||'').trim().toUpperCase();
+ let visible=0;
  host.querySelectorAll('.sp-line-row').forEach(row=>{
   const noPic=row.dataset.noPic==='1';
-  const match=(row.dataset.lineRow||'').includes(q);
-  const mode=spLineQuickFilter==='all'||(spLineQuickFilter==='missing'&&noPic)||(spLineQuickFilter==='ready'&&!noPic);
-  row.classList.toggle('hidden',!(match&&mode));
+  const match=(row.dataset.lineRow||'').toUpperCase().includes(q);
+  const categoryMatch=(spLineQuickFilter==='missing'&&noPic)||(spLineQuickFilter==='ready'&&!noPic);
+  const show=match&&categoryMatch;
+  // Inline important style prevents legacy grid CSS from exposing hidden rows on mobile.
+  row.classList.toggle('hidden',!show);
+  row.style.setProperty('display',show?'grid':'none','important');
+  if(show)visible++;
  });
+ let empty=host.querySelector('#spLineFilterEmpty');
+ if(!visible){
+  if(!empty){empty=document.createElement('div');empty.id='spLineFilterEmpty';empty.className='notice';host.querySelector('.sp-line-picker-grid')?.appendChild(empty);}
+  if(empty)empty.textContent=spLineQuickFilter==='ready'?'Belum ada LINE dengan PIC terdaftar.':'Tidak ada LINE tanpa PIC.';
+ }else if(empty)empty.remove();
 }
 async function spRenderLineQuickList(){
  const host=$('spLineQuickList');if(!host)return;if(!spPreviewRows.length){host.classList.add('hidden');return;}
@@ -215,7 +228,7 @@ async function spRenderLineQuickList(){
  const sessions=q.data||[];
  host.classList.remove('hidden');
  host.innerHTML=`<div class="sp-line-picker-head"><div><b>PILIH LINE UNTUK STO</b><small>${active.length} LINE tersedia · sentuh LINE yang akan dikerjakan</small></div><input id="spLineSearch" type="search" placeholder="Cari kode LINE..." oninput="spApplyLineQuickFilter()" autocomplete="off"></div>
- <div class="sp-line-filter-tabs"><button type="button" class="active" data-sp-line-filter="all" onclick="spFilterLineQuickList('all')">Semua (${active.length})</button><button type="button" data-sp-line-filter="missing" onclick="spFilterLineQuickList('missing')">Belum PIC (${active.filter(g=>!(spMasterPicCache[g]||[]).length).length})</button><button type="button" data-sp-line-filter="ready" onclick="spFilterLineQuickList('ready')">Sudah PIC (${active.filter(g=>(spMasterPicCache[g]||[]).length).length})</button></div>
+ <div class="sp-line-filter-tabs sp-line-filter-tabs-two"><button type="button" class="active" data-sp-line-filter="missing" onclick="spFilterLineQuickList('missing')">Belum PIC (${active.filter(g=>!(spMasterPicCache[g]||[]).length).length})</button><button type="button" data-sp-line-filter="ready" onclick="spFilterLineQuickList('ready')">Sudah PIC (${active.filter(g=>(spMasterPicCache[g]||[]).length).length})</button></div>
  <div class="sp-line-picker-grid">`+active.map((g,i)=>{
   const rows=spPreviewRows.filter(x=>String(x.rack||'').trim().slice(0,5).toUpperCase()===g);
   const sess=sessions.find(x=>String(x.zone||'').toUpperCase()===g);
@@ -483,19 +496,8 @@ function spUpdateInlineSummary(){
 }
 function spRender(i){if(!spRows.length)return;spUpdateInlineSummary();spCurrentIndex=Math.max(0,Math.min(i,spRows.length-1));spCurrent=spRows[spCurrentIndex];const done=spRows.filter(x=>x.actual_qty!==null).length,p=Math.round(done/spRows.length*100);$('spProgressText').textContent=`${done} / ${spRows.length} ITEM`;$('spProgressPct').textContent=p+'%';$('spProgressBar').style.width=p+'%';$('spProgressSub').textContent=`${spRows.length-done} item belum diperiksa`;$('spItemIndex').textContent=`ITEM ${spCurrentIndex+1} / ${spRows.length}`;$('spRack').textContent=(spCurrent.rack||'-');$('spPartInfo').textContent=`ITEM: ${spCurrent.part||'-'}`;$('spDescription').textContent=spCurrent.name||'-';$('spSheetQty').textContent=Number(spCurrent.qty).toLocaleString('id-ID')+' PCS';$('spPcsBox').value='';$('spBoxCount').value='';$('spDirectQty').value=spCurrent.actual_qty??'';spLocationEntries=(spCurrent.location_entries||[{location:spCurrent.rack||'',actual_qty:spCurrent.actual_qty===null?'':String(spCurrent.actual_qty)}]).map(x=>({...x}));spRenderLocationEntries();$('spCalcTotal').textContent='0';if($('spCalcFormula'))$('spCalcFormula').textContent='0 × 0 = 0';if(spCurrent.actual_qty!==null)spCompare(Number(spCurrent.actual_qty));else $('spCompare').textContent='Masukkan hasil aktual.';
  $('spItemList').innerHTML=spRows.map((x,j)=>`<div class="record"><b>${j+1}. ${spEsc(x.rack)}</b> • ${spEsc(x.part)}<br><small>Checksheet ${x.qty} • ${x.actual_qty===null?'BELUM CEK':`Aktual ${x.actual_qty} – ${x.status}`}</small> <button class="secondary smallbtn" onclick="spRender(${j})">BUKA / KOREKSI</button>${x.actual_qty!==null?`<button class="danger smallbtn" onclick="spDeleteItem('${x.id}')">HAPUS HASIL</button>`:''}</div>`).join('');
- // Fokus otomatis HARUS ke input Aktual (PCS) utama di atas tombol SIMPAN,
- // bukan ke Qty pada daftar INPUT AKTUAL PER TITIK LOKASI.
- requestAnimationFrame(()=>{
-   const target=$('spDirectQty');
-   if(target){
-     target.setAttribute('inputmode','numeric');
-     target.focus({preventScroll:true});
-     if(typeof target.select==='function')target.select();
-     setTimeout(()=>{
-       try{target.scrollIntoView({behavior:'smooth',block:'center'});}catch(e){}
-     },120);
-   }
- });
+ // Fokus otomatis ke Qty aktual pertama yang belum diisi setelah item/LINE dibuka.
+ requestAnimationFrame(()=>{const qtyInputs=[...document.querySelectorAll('#spLocationEntries .sp-location-row input[type="number"]')];const target=qtyInputs.find(el=>el.value.trim()==='')||qtyInputs[0];if(target){target.focus({preventScroll:true});if(typeof target.select==='function')target.select();}});
 }
 let spSaving=false,spAutoNextTimer=null;
 function spShowSavedPopup(v,delta,status,nextIndex,sheetQty){
@@ -1412,7 +1414,7 @@ header small{font-size:13px!important;line-height:1.1!important}
 /* Ensure hidden LINE cards stay hidden even when the card layout uses display:flex!important. */
 #spLineQuickList button.sp-line-select-card.hidden,
 #spLineQuickList .sp-line-select-card.hidden { display: none !important; }
-#spLineQuickList .sp-line-filter-tabs { display:grid !important; grid-template-columns:repeat(3,minmax(0,1fr)) !important; gap:7px !important; }
+#spLineQuickList .sp-line-filter-tabs { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:7px !important; }
 #spLineQuickList .sp-line-filter-tabs button { min-width:0 !important; white-space:normal !important; }
 </style>
 </head>
@@ -3262,7 +3264,7 @@ body.sp-keyboard-open #spWork .sp-save-btn{
 /* Ensure hidden LINE cards stay hidden even when the card layout uses display:flex!important. */
 #spLineQuickList button.sp-line-select-card.hidden,
 #spLineQuickList .sp-line-select-card.hidden { display: none !important; }
-#spLineQuickList .sp-line-filter-tabs { display:grid !important; grid-template-columns:repeat(3,minmax(0,1fr)) !important; gap:7px !important; }
+#spLineQuickList .sp-line-filter-tabs { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:7px !important; }
 #spLineQuickList .sp-line-filter-tabs button { min-width:0 !important; white-space:normal !important; }
 </style>
 </head><body>${el.innerHTML}
@@ -3344,7 +3346,7 @@ body:has(#stoPart:not(.hidden)) .wrap{min-height:0!important}
 .sp-line-picker-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .sp-line-picker-head b{display:block;color:#173b60;font-size:17px}.sp-line-picker-head small{display:block;color:#718096;font-size:11px;margin-top:3px}
 .sp-line-picker-head input{flex:1 1 145px;min-width:0;max-width:230px;padding:9px 11px!important;font-size:13px!important;border-radius:11px!important}
-.sp-line-filter-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0 11px}
+.sp-line-filter-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0 11px}
 .sp-line-filter-tabs button{padding:8px 4px!important;min-height:34px!important;border-radius:10px!important;background:#eaf3fc!important;color:#24547e!important;font-size:11px!important;font-weight:800!important;box-shadow:none!important}
 .sp-line-filter-tabs button.active{background:#1269b1!important;color:#fff!important}
 .sp-line-picker-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -3367,7 +3369,7 @@ body:has(#stoPart:not(.hidden)) .wrap{min-height:0!important}
 #spLineQuickList .sp-line-picker-head{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:8px!important;width:100%!important;}
 #spLineQuickList .sp-line-picker-head>div{width:100%!important;}
 #spLineQuickList .sp-line-picker-head input{display:block!important;width:100%!important;max-width:none!important;min-height:42px!important;box-sizing:border-box!important;}
-#spLineQuickList .sp-line-filter-tabs{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:5px!important;width:100%!important;margin:8px 0 12px!important;}
+#spLineQuickList .sp-line-filter-tabs{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important;width:100%!important;margin:8px 0 12px!important;}
 #spLineQuickList .sp-line-filter-tabs button{display:block!important;width:100%!important;min-width:0!important;min-height:38px!important;margin:0!important;padding:7px 3px!important;border:1px solid #cbdced!important;border-radius:9px!important;background:#eaf3fc!important;color:#24547e!important;font-size:10px!important;line-height:1.2!important;white-space:normal!important;box-shadow:none!important;}
 #spLineQuickList .sp-line-filter-tabs button.active{background:#1269b1!important;color:#fff!important;border-color:#1269b1!important;}
 #spLineQuickList .sp-line-picker-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important;width:100%!important;align-items:stretch!important;}
@@ -4292,7 +4294,7 @@ body.sp-keyboard-open #spWork .sp-location-row select,body.sp-keyboard-open #spW
 #spLineQuickList .sp-line-picker-head{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:8px!important;width:100%!important;}
 #spLineQuickList .sp-line-picker-head>div{width:100%!important;}
 #spLineQuickList .sp-line-picker-head input{display:block!important;width:100%!important;max-width:none!important;min-height:42px!important;box-sizing:border-box!important;}
-#spLineQuickList .sp-line-filter-tabs{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:5px!important;width:100%!important;margin:8px 0 12px!important;}
+#spLineQuickList .sp-line-filter-tabs{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important;width:100%!important;margin:8px 0 12px!important;}
 #spLineQuickList .sp-line-filter-tabs button{display:block!important;width:100%!important;min-width:0!important;min-height:38px!important;margin:0!important;padding:7px 3px!important;border:1px solid #cbdced!important;border-radius:9px!important;background:#eaf3fc!important;color:#24547e!important;font-size:10px!important;line-height:1.2!important;white-space:normal!important;box-shadow:none!important;}
 #spLineQuickList .sp-line-filter-tabs button.active{background:#1269b1!important;color:#fff!important;border-color:#1269b1!important;}
 #spLineQuickList .sp-line-picker-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important;width:100%!important;align-items:stretch!important;}
