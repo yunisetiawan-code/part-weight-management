@@ -110,10 +110,17 @@ async function spPreviewFile(){
   $('spZone').innerHTML='<option value="">Pilih kelompok lokasi</option>'+activeGroups.map(z=>`<option value="${spEsc(z)}">${spEsc(z)} (${spPreviewRows.filter(x=>(x.rack||'').trim().slice(0,5).toUpperCase()===z).length} item) · ${(spMasterPicCache[z]||[]).length} PIC</option>`).join('');
   $('spZoneWrap').classList.remove('hidden');
   const sample=spPreviewRows.slice(0,5);
-  $('spPreview').innerHTML=`<div class="notice ok">STO PART memproses lokasi berawalan <b>PRM</b> dan mengelompokkan PIC berdasarkan 5 karakter pertama alamat (contoh <b>PRM01</b>).<br>Item PRM terbaca: <b>${spPreviewRows.length.toLocaleString('id-ID')} item</b> dari <b>${locGroups.length} kelompok lokasi</b>.<br>Item non-PRM di luar scope: <b>${excludedNonPRM.toLocaleString('id-ID')} item</b> (tidak dimintakan PIC dan tidak masuk pilihan MP).<br>Mapping: A = Item, C = Description, E = Zona, F = Lokasi, H = Qty.<br>Kelompok PRM yang diabaikan: <b>${spIgnoredGroups.filter(g=>locGroups.includes(g)).length}</b>.</div>${missingGroups.length?`<div class="notice err"><b>Kelompok lokasi baru: ${missingGroups.length}</b><br>Isi PIC untuk lokasi yang menjadi tanggung jawab tim. Centang Abaikan untuk memindahkannya ke grup di bawah.<div id="spNewPicBox">${missingGroups.map(g=>`<div class="modelbox" id="spNewGroupCard_${spEsc(g)}"><label>${spEsc(g)}</label><input data-sp-group-pic data-sp-group="${spEsc(g)}" placeholder="Contoh: Budi, Andi"><label style="display:flex;align-items:center;gap:8px;font-weight:500"><input type="checkbox" data-sp-ignore-group data-sp-group="${spEsc(g)}" onchange="spToggleNewGroupIgnore(this)" style="width:auto"> Abaikan lokasi ini (bukan otoritas kami)</label></div>`).join('')}</div><button type="button" style="width:100%;margin-top:10px" onclick="spSaveNewGroupPics()">SIMPAN PIC & GROUP LOKASI</button>`:`<div class="notice ok">Semua kelompok aktif sudah memiliki Master PIC atau sudah ditandai untuk diabaikan.</div>`}<div style="overflow-x:auto"><table><thead><tr><th>Zona</th><th>Lokasi</th><th>Item</th><th>Description</th><th>Qty</th></tr></thead><tbody>${sample.map(x=>`<tr><td>${spEsc(x.zone)}</td><td>${spEsc(x.rack)}</td><td>${spEsc(x.part)}</td><td>${spEsc(x.name)}</td><td>${Number(x.qty).toLocaleString('id-ID')}</td></tr>`).join('')}</tbody></table></div><div class="muted">Preview 5 baris pertama.</div>`;
+  $('spPreview').innerHTML=`${missingGroups.length?`<div class="sp-missing-groups"><b>⚠️ Ada ${missingGroups.length} LINE yang belum memiliki Master PIC</b><p>Isi PIC untuk setiap LINE atau tandai lokasi yang memang diabaikan.</p><div id="spNewPicBox">${missingGroups.map(g=>`<div class="modelbox" id="spNewGroupCard_${spEsc(g)}"><label>${spEsc(g)}</label><input data-sp-group-pic data-sp-group="${spEsc(g)}" placeholder="Nama PIC, pisahkan dengan koma"><label style="display:flex;align-items:center;gap:8px;font-weight:500"><input type="checkbox" data-sp-ignore-group data-sp-group="${spEsc(g)}" onchange="spToggleNewGroupIgnore(this)" style="width:auto"> Abaikan LINE ini</label></div>`).join('')}</div><button type="button" style="width:100%;margin-top:10px" onclick="spSaveNewGroupPics()">SIMPAN MASTER PIC</button></div>`:''}`;
   $('spCreateBtn').classList.toggle('hidden',missingGroups.length>0);
   await spRenderLineQuickList();
+  spShowPreviewSuccess(spPreviewRows.length,activeGroups.length,excludedNonPRM);
  }catch(e){$('spPreview').innerHTML=`<div class="notice err">${spEsc(e.message||e)}</div>`;$('spCreateBtn').classList.add('hidden');$('spZoneWrap').classList.add('hidden');}
+}
+function spShowPreviewSuccess(total,lines,excluded){
+ const old=document.getElementById('spPreviewSuccess');if(old)old.remove();
+ const el=document.createElement('div');el.id='spPreviewSuccess';el.className='sp-success-overlay';
+ el.innerHTML=`<section class="sp-success-dialog" role="dialog" aria-modal="true"><div class="sp-success-mark">✓</div><h2>Checksheet Berhasil Dibaca</h2><p>Data siap digunakan untuk proses Stock Opname.</p><div class="sp-success-stats"><div><b>${Number(total).toLocaleString('id-ID')}</b><span>Total Item</span></div><div><b>${Number(lines).toLocaleString('id-ID')}</b><span>Kelompok LINE</span></div></div><div class="sp-success-note">${Number(excluded).toLocaleString('id-ID')} item non-PRM tidak dimasukkan ke proses STO PART.</div><button type="button" onclick="document.getElementById('spPreviewSuccess')?.remove();document.getElementById('spLineQuickList')?.scrollIntoView({behavior:'smooth',block:'start'})">PILIH LINE STO</button></section>`;
+ document.body.appendChild(el);
 }
 async function spRenderLineQuickList(){
  const host=$('spLineQuickList');if(!host||!spPreviewRows.length)return;
@@ -129,8 +136,8 @@ async function spRenderLineQuickList(){
   const sess=sessions.find(x=>String(x.zone||'').toUpperCase()===g);
   const done=sess&&String(sess.status||'').toUpperCase()==='COMPLETED';
   const status=sess?(done?'SELESAI':'SESSION ADA'):'BELUM STO';
-  const action=sess?(done?'':`<button type="button" onclick="spChooseLineGroup('${g}','${sess.id}')">BUKA SESSION</button>`):`<button type="button" class="secondary" onclick="spChooseLineGroup('${g}','')">PILIH LINE</button>`;
-  return `<div class="sp-line-quick-row"><div class="sp-line-quick-info"><b>${g}</b><small>${rows.length} item · PIC ${spEsc(sess?.pic_name||((spMasterPicCache[g]||[]).join(', ')||'belum dipilih'))}</small></div><div class="sp-line-quick-state ${done?'done':sess?'active':''}">${status}</div>${action}</div>`;
+  const action=sess?`<button type="button" class="${done?'sp-view-btn':''}" onclick="spChooseLineGroup('${g}','${sess.id}')">${done?'LIHAT HASIL':'LANJUTKAN SESSION'}</button>`:`<button type="button" onclick="spChooseLineGroup('${g}','')">BUAT SESSION <span>›</span></button>`;
+  return `<div class="sp-line-quick-row ${done?'is-done':sess?'is-active':''}"><div class="sp-line-number">${groups.indexOf(g)+1}</div><div class="sp-line-quick-info"><b>${g}</b><small>${rows.length.toLocaleString('id-ID')} item · PIC: ${spEsc(sess?.pic_name||((spMasterPicCache[g]||[]).join(', ')||'belum dipilih'))}</small></div><div class="sp-line-quick-state ${done?'done':sess?'active':''}">${done?'✓ SELESAI':sess?'● BERJALAN':'○ BELUM STO'}</div><div class="sp-line-action">${action}</div></div>`;
  }).join('');
 }
 async function spChooseLineGroup(group,sessionId){
@@ -4029,4 +4036,26 @@ body.sp-keyboard-open #spWork .sp-location-row select,body.sp-keyboard-open #spW
 .sp-multi-location-total b{font-size:20px;color:#1769aa}
 .sp-multi-location-card>small{display:block;color:#64748b;font-size:11px;margin-top:7px;line-height:1.4}
 @media(max-width:380px){.sp-multi-location-head{font-size:11px}.sp-multi-location-head button{font-size:11px;padding:8px 7px}.sp-location-row{grid-template-columns:minmax(0,1fr) minmax(78px,.7fr) auto;gap:5px}.sp-location-row select,.sp-location-row input{font-size:13px;padding:9px 6px}.sp-location-remove{padding:9px 6px!important}}
+</style>
+
+
+<style id="sp-preview-line-polish-v2">
+#spPreview .notice.ok{display:none!important}
+.sp-success-overlay{position:fixed;inset:0;z-index:10050;background:rgba(8,24,45,.68);display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(4px)}
+.sp-success-dialog{width:min(100%,420px);background:#fff;border-radius:24px;padding:25px 22px 22px;text-align:center;box-shadow:0 22px 70px rgba(0,0,0,.28);border:1px solid #dce9f7;color:#142b46;animation:spPopIn .22s ease-out}
+@keyframes spPopIn{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+.sp-success-mark{width:66px;height:66px;margin:0 auto 12px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#20b66b,#078747);color:white;font-size:39px;font-weight:900;box-shadow:0 8px 20px #18a45b44}
+.sp-success-dialog h2{font-size:22px;margin:5px 0;color:#12365d}.sp-success-dialog p{margin:0 0 18px;color:#64748b;font-size:14px}
+.sp-success-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.sp-success-stats>div{padding:15px 8px;background:linear-gradient(145deg,#eef7ff,#e2efff);border:1px solid #d4e6fa;border-radius:15px;display:flex;flex-direction:column;gap:4px}.sp-success-stats b{font-size:27px;color:#1267ad}.sp-success-stats span{font-size:12px;font-weight:800;color:#52677e}
+.sp-success-note{margin:12px 0 18px;padding:11px 12px;background:#f3f6fa;border-radius:12px;color:#64748b;font-size:12px;line-height:1.45}.sp-success-dialog button{width:100%;min-height:50px;border-radius:13px;background:linear-gradient(100deg,#1676d2,#0755a7);color:#fff;font-weight:900;font-size:15px;box-shadow:0 6px 15px #1268b533}
+.sp-line-quick-list{margin-top:14px!important;padding:16px!important;border:1px solid #d9e7f5!important;border-radius:20px!important;background:linear-gradient(160deg,#f7fbff,#edf5ff)!important;box-shadow:0 8px 22px rgba(20,65,110,.08)}
+.sp-line-quick-title{display:block!important;margin-bottom:13px!important}.sp-line-quick-title b{display:block;font-size:18px;color:#153b63}.sp-line-quick-title small{display:block;margin-top:4px;font-size:12px;color:#718096}
+.sp-line-quick-row{position:relative;display:grid!important;grid-template-columns:38px minmax(0,1fr) auto!important;gap:8px 10px!important;align-items:center!important;margin:8px 0;padding:12px!important;border:1px solid #dce7f2!important;border-radius:15px!important;background:#fff!important;box-shadow:0 3px 8px rgba(18,54,90,.05)}
+.sp-line-number{grid-row:1/3;width:34px;height:34px;border-radius:10px;background:linear-gradient(145deg,#2587d5,#07559d);color:white;display:grid;place-items:center;font-size:16px;font-weight:900}
+.sp-line-quick-info b{font-size:18px!important;color:#132f50!important}.sp-line-quick-info small{font-size:11px!important;line-height:1.35;white-space:normal!important}
+.sp-line-quick-state{grid-column:3;grid-row:1;font-size:10px!important;font-weight:900;padding:6px 8px!important;border-radius:30px!important;background:#fff3d8!important;color:#9a6500!important}.sp-line-quick-state.active{background:#e6f2ff!important;color:#1264a9!important}.sp-line-quick-state.done{background:#e5f8ed!important;color:#13834a!important}
+.sp-line-action{grid-column:2/4}.sp-line-action button{width:100%;min-height:42px;padding:9px 12px!important;border-radius:11px!important;background:linear-gradient(100deg,#1478d2,#0756a5)!important;color:#fff!important;font-size:13px!important;font-weight:900!important}.sp-line-action button.sp-view-btn{background:#e8f7ee!important;color:#16834a!important;border:1px solid #bce6cd!important;box-shadow:none!important}
+.sp-line-quick-row.is-active{border-color:#9ccbf2!important}.sp-line-quick-row.is-done{border-color:#bde5ce!important;background:#fbfffc!important}
+.sp-missing-groups{margin:10px 0;padding:14px;border:1px solid #f1d29b;border-radius:15px;background:#fffaf0}.sp-missing-groups>b{color:#925d08}.sp-missing-groups p{font-size:13px;color:#64748b}
+@media(max-width:380px){.sp-line-quick-row{grid-template-columns:32px minmax(0,1fr)!important}.sp-line-quick-state{grid-column:2;grid-row:2;justify-self:start}.sp-line-action{grid-column:1/-1}.sp-success-dialog{padding:22px 17px}}
 </style>
