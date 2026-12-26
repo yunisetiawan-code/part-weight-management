@@ -231,8 +231,29 @@ function spOpenIngotPicMaster(){
 }
 async function spStartLineFromCard(group,sessionId){
  if(sessionId){await spOpenSession(sessionId);return;}
- spAutoCreateAfterPic=true;
- await spChooseLineGroup(group,sessionId);
+ // Jika PIC untuk LINE ini sudah dipetakan dan masih aktif di Master PIC STO INGOT,
+ // langsung buat/buka session tanpa menampilkan popup pilihan PIC lagi.
+ spSelectedLocGroup=group;
+ spSelectedZone=group;
+ $('spZone').value=group;
+ $('spZoneWrap').classList.add('hidden');
+ try{
+  const ingotPics=await spLoadIngotMasterPics();
+  const mappedPics=await spLoadGroupPics(group);
+  const assigned=mappedPics.find(name=>ingotPics.includes(name));
+  if(assigned){
+   $('spPic').value=assigned;
+   spAutoCreateAfterPic=false;
+   await spCreateSession();
+   return;
+  }
+  // Popup hanya diperlukan bila LINE belum punya PIC aktif yang valid.
+  spAutoCreateAfterPic=true;
+  spOpenLinePicModal(group,ingotPics);
+ }catch(e){
+  spAutoCreateAfterPic=false;
+  showMessagePopup('Gagal memeriksa PIC LINE '+group+': '+(e.message||e),true);
+ }
 }
 async function spChooseLineGroup(group,sessionId){
  if(sessionId){await spOpenSession(sessionId);return;}
