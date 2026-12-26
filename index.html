@@ -470,8 +470,16 @@ function spExportSimpleReport(){
 let spLocationEntries=[];
 function spEscAttr(v){return String(v??'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/'/g,'&#39;');}
 function spLocationOptions(selected){const vals=[...new Set(spRows.map(x=>String(x.rack||'').trim()).filter(Boolean))].sort(spCompareRackLocation);if(selected&&!vals.includes(selected))vals.push(selected);return vals.map(v=>`<option value="${spEscAttr(v)}" ${v===selected?'selected':''}>${spEsc(v)}</option>`).join('');}
-function spRenderLocationEntries(){const host=$('spLocationEntries');if(!host)return;host.innerHTML=spLocationEntries.map((r,i)=>`<div class="sp-location-row"><label>Titik ${i+1}</label><select aria-label="Lokasi titik ${i+1}" onchange="spLocationEntries[${i}].location=this.value">${spLocationOptions(r.location)}</select><input type="number" min="0" step="1" inputmode="numeric" placeholder="Qty aktual" value="${r.actual_qty??''}" aria-label="Qty titik ${i+1}" oninput="spLocationEntries[${i}].actual_qty=this.value;spUpdateLocationTotal()"><button type="button" class="sp-location-remove" onclick="spRemoveLocationEntry(${i})" ${spLocationEntries.length===1?'disabled':''}>HAPUS</button></div>`).join('');spUpdateLocationTotal();}
-function spAddLocationEntry(){spLocationEntries.push({location:spCurrent?.rack||'',actual_qty:''});spRenderLocationEntries();}
+function spRenderLocationEntries(focusIndex=-1){
+ const host=$('spLocationEntries');if(!host)return;
+ host.innerHTML=spLocationEntries.map((r,i)=>`<div class="sp-location-row"><label>Titik ${i+1}</label><select aria-label="Lokasi titik ${i+1}" onchange="spLocationEntries[${i}].location=this.value">${spLocationOptions(r.location)}</select><input id="spLocationQty_${i}" type="number" min="0" step="1" inputmode="numeric" pattern="[0-9]*" placeholder="Qty" value="${spEscAttr(r.actual_qty??'')}" aria-label="Qty titik ${i+1}" oninput="spLocationEntries[${i}].actual_qty=this.value;spUpdateLocationTotal()"><button type="button" class="sp-location-remove" onclick="spRemoveLocationEntry(${i})" ${spLocationEntries.length===1?'disabled':''}>HAPUS</button></div>`).join('');
+ spUpdateLocationTotal();
+ if(focusIndex>=0){setTimeout(()=>{const input=$('spLocationQty_'+focusIndex);if(input){input.focus({preventScroll:true});input.scrollIntoView({block:'nearest',behavior:'smooth'});}},120);}
+}
+function spAddLocationEntry(){
+ spLocationEntries.push({location:spCurrent?.rack||'',actual_qty:''});
+ spRenderLocationEntries(spLocationEntries.length-1);
+}
 function spRemoveLocationEntry(i){if(spLocationEntries.length<=1)return;spLocationEntries.splice(i,1);spRenderLocationEntries();}
 function spUpdateLocationTotal(){const filled=spLocationEntries.some(r=>String(r.actual_qty??'').trim()!=='');const total=spLocationEntries.reduce((a,r)=>a+(String(r.actual_qty??'').trim()===''?0:Number(r.actual_qty)||0),0);const el=$('spLocationTotal');if(el)el.textContent=total.toLocaleString('id-ID')+' PCS';const input=$('spDirectQty');if(input&&filled){input.value=String(total);spKeypadSync();spUseDirect();}else if(input&&!filled){input.value='';spKeypadSync();$('spCompare').textContent='Masukkan hasil aktual.';}}
 async function spOpenSession(id){try{spSessionId=id;const [a,b,c]=await Promise.all([sb.from('sto_part_sessions').select('*').eq('id',id).single(),sb.from('sto_part_items').select('*').eq('session_id',id).order('seq_no'),sb.from('sto_part_item_locations').select('*').eq('session_id',id).order('created_at')]);if(a.error||b.error||c.error)throw a.error||b.error||c.error;spCurrent=a.data;spActiveStoDate=a.data.sto_date||'';spActiveLine=a.data.zone||'';spRows=b.data||[];const byItem={};(c.data||[]).forEach(r=>(byItem[r.item_id]??=[]).push({location:r.location,actual_qty:String(r.actual_qty)}));spRows.forEach(x=>{x.location_entries=byItem[x.id]||(x.actual_qty!==null?[{location:x.rack||'',actual_qty:String(x.actual_qty)}]:[{location:x.rack||'',actual_qty:''}]);});$('spHome').classList.add('hidden');$('spWork').classList.remove('hidden');$('spSessionTitle').textContent='LOKASI '+(spCurrent.zone||spCurrent.title); $('spSessionMeta').textContent=`${spCurrent.sto_date} • PIC: ${spCurrent.pic_name} • Dibuat: ${new Date(spCurrent.created_at).toLocaleString('id-ID')}`;const i=spRows.findIndex(x=>x.actual_qty===null);spRender(i<0?0:i);}catch(e){alert('Gagal membuka STO: '+e.message);}}
@@ -3375,7 +3383,7 @@ body:has(#stoPart:not(.hidden)) .wrap{min-height:0!important}
 /* Input titik: alamat dan qty lebih ringkas, total berada di kanan */
 #spWork .sp-multi-location-card{padding:10px;margin-top:10px}
 #spWork .sp-multi-location-head{font-size:12px;margin-bottom:7px}
-#spWork .sp-multi-location-head button{padding:8px 10px;font-size:11px}
+#spWork .sp-multi-location-head button{padding:8px 11px;font-size:11px;font-weight:900;border-radius:10px;white-space:nowrap}
 #spWork .sp-location-layout{display:grid;grid-template-columns:minmax(0,1fr) 94px;gap:8px;align-items:stretch}
 #spWork #spLocationEntries{min-width:0}
 #spWork .sp-location-row{display:grid;grid-template-columns:minmax(0,1fr) 82px auto;gap:5px;align-items:center;padding:4px 0;border:0}
@@ -3948,7 +3956,7 @@ async function epToggleMaster(table,id,is_active){const r=await sb.from(table).u
     <div class="sp-inline-metric is-accuracy"><small>Akurasi</small><b id="spSumAccuracy">0%</b></div>
     <div class="sp-inline-metric is-progress"><small>Progress STO</small><b id="spSumProgress">0%</b><span class="sp-inline-progress"><i id="spSumProgressBar"></i></span></div>
    </section>
-   <section class="sp-multi-location-card"><div class="sp-multi-location-head"><b>INPUT AKTUAL PER TITIK LOKASI</b><button type="button" onclick="spAddLocationEntry()">+ TITIK</button></div><div class="sp-location-layout"><div id="spLocationEntries"></div><div class="sp-multi-location-total"><span>TOTAL</span><b id="spLocationTotal">0 PCS</b></div></div></section>
+   <section class="sp-multi-location-card"><div class="sp-multi-location-head"><b>INPUT AKTUAL PER TITIK LOKASI</b><button type="button" onclick="spAddLocationEntry()">＋ TAMBAH TITIK</button></div><div class="sp-location-layout"><div id="spLocationEntries"></div><div class="sp-multi-location-total"><span>TOTAL</span><b id="spLocationTotal">0 PCS</b></div></div></section>
    <div class="sp-nav-status"><button type="button" class="sp-arrow-btn" onclick="spMove(-1)" aria-label="Item sebelumnya">‹</button><div id="spCompare" class="notice sp-compare">Masukkan hasil aktual.</div><button type="button" class="sp-arrow-btn" onclick="spMove(1)" aria-label="Item berikutnya">›</button></div>
    
   </div>
