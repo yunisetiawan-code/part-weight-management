@@ -1828,7 +1828,39 @@ async function fgDeactivateMaster(id){if(appRole!=='admin')return;if(!confirm('N
 function fgRenderUnitOptions(){const loc=$('fgLocation')?.value||'',sel=$('fgUnit');if(!sel)return;const old=sel.value,rows=fgMasterUnits.filter(x=>!loc||x.work_location===loc);sel.innerHTML='<option value="">Pilih forklift</option>'+rows.map(x=>`<option value="${esc(x.id)}">${esc(x.unit_no)} · ${esc(x.forklift_type)} · ${esc(x.work_location)}</option>`).join('');if(rows.some(x=>x.id===old))sel.value=old;fgShowUnitInfo();fgRenderChecklist();}
 function fgShowUnitInfo(){const x=fgMasterUnits.find(x=>x.id===$('fgUnit')?.value),box=$('fgUnitInfo');if(box)box.textContent=x?`Unit ${x.unit_no} · ${x.forklift_type} · Lokasi ${x.work_location} · QR ${x.unit_no}`:'Pilih atau scan QR forklift.';}
 let fgPicAssignments=[];let fgAllPicNames=[];
-async function fgLoadPics(){const sel=$('fgInspector');const base=await sb.from('delivery_pics').select('pic_name').order('pic_name');if(base.error)throw base.error;fgAllPicNames=[...new Set((base.data||[]).map(x=>String(x.pic_name||'').trim()).filter(Boolean))];const ar=await sb.from('forklift_pic_area_assignments').select('pic_name,area,active').eq('active',true).order('area').order('pic_name');if(ar.error)throw ar.error;fgPicAssignments=ar.data||[];if(sel)fgRenderInspectorOptions();const master=$('fgPicAreaName');if(master){const used=new Set(fgPicAssignments.map(x=>x.pic_name));master.innerHTML='<option value="">Pilih PIC</option>'+fgAllPicNames.filter(n=>!used.has(n)).map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');}fgRenderPicAreaList();}
+async function fgLoadPics(){
+ const sel=$('fgInspector'),master=$('fgPicAreaName'),msgBox=$('fgPicAreaMsg');
+ try{
+  // Gunakan sumber data yang sama persis dengan Master PIC Delivery.
+  // Ambil ulang dari Supabase agar daftar selalu terbaru.
+  let sourcePics=[];
+  const base=await sb.from('delivery_pics').select('pic_name').order('pic_name');
+  if(base.error)throw new Error('Gagal membaca Master PIC Delivery: '+base.error.message);
+  sourcePics=(base.data||[]).map(x=>String(x.pic_name||'').trim()).filter(Boolean);
+  // Fallback ke cache Master PIC utama bila query mengembalikan data kosong.
+  if(!sourcePics.length&&Array.isArray(pics))sourcePics=pics.map(x=>String(x.pic_name||'').trim()).filter(Boolean);
+  fgAllPicNames=[...new Set(sourcePics)];
+  // Tampilkan nama sumber lebih dahulu; kegagalan tabel pembagian tidak boleh
+  // membuat dropdown PIC tampak kosong tanpa keterangan.
+  if(master)master.innerHTML='<option value="">Memuat pembagian PIC...</option>';
+  const ar=await sb.from('forklift_pic_area_assignments').select('pic_name,area,active').eq('active',true).order('area').order('pic_name');
+  if(ar.error)throw new Error('Daftar PIC dari Master PIC Delivery terbaca, tetapi tabel pembagian PIC Forklift bermasalah: '+ar.error.message);
+  fgPicAssignments=ar.data||[];
+  if(sel)fgRenderInspectorOptions();
+  if(master){
+   const used=new Set(fgPicAssignments.map(x=>String(x.pic_name||'').toLowerCase()));
+   const available=fgAllPicNames.filter(n=>!used.has(n.toLowerCase()));
+   master.innerHTML='<option value="">'+(available.length?'Pilih PIC':'Semua PIC aktif sudah dibagi area')+'</option>'+available.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  }
+  fgRenderPicAreaList();
+  if(msgBox)msgBox.innerHTML=fgAllPicNames.length?'<div class="notice good">Master PIC Delivery terhubung: '+fgAllPicNames.length+' nama PIC aktif/terdaftar.</div>':'<div class="notice err">Master PIC Delivery belum memiliki nama PIC.</div>';
+ }catch(e){
+  if(master)master.innerHTML='<option value="">Gagal memuat pembagian PIC</option>';
+  if(msgBox)msgBox.innerHTML='<div class="notice err">'+esc(e.message||e)+'</div>';
+  console.error('GEMBA Forklift PIC:',e);
+  throw e;
+ }
+}
 function fgRenderInspectorOptions(){const sel=$('fgInspector');if(!sel)return;const area=$('fgLocation')?.value||'',keep=sel.value;const names=fgPicAssignments.filter(x=>x.area===area&&x.active).map(x=>x.pic_name);sel.innerHTML='<option value="">'+(area?'Pilih PIC '+area:'Pilih lokasi forklift dahulu')+'</option>'+names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');if(names.includes(keep))sel.value=keep;}
 function fgRenderPicAreaList(){const host=$('fgPicAreaList');if(!host)return;host.innerHTML=['FG','CKD','ENVIGO'].map(area=>`<div class="card" style="padding:10px;margin:8px 0;box-shadow:none"><b>${area}</b>${fgPicAssignments.filter(x=>x.area===area&&x.active).map(x=>`<div class="record"><span>${esc(x.pic_name)}</span><button type="button" class="danger smallbtn" onclick="fgRemovePicArea('${esc(x.pic_name)}')">HAPUS</button></div>`).join('')||'<small class="muted">Belum ada PIC</small>'}</div>`).join('');}
 async function fgAssignPicArea(){try{if(appRole!=='admin')throw Error('Hanya Admin yang dapat mengatur pembagian PIC.');const name=$('fgPicAreaName').value,area=$('fgPicArea').value;if(!name)throw Error('Pilih nama PIC terlebih dahulu.');if(fgPicAssignments.some(x=>x.pic_name.toLowerCase()===name.toLowerCase()))throw Error('PIC ini sudah terdaftar pada area '+fgPicAssignments.find(x=>x.pic_name.toLowerCase()===name.toLowerCase()).area+'. Satu PIC hanya boleh memiliki satu area.');const r=await sb.from('forklift_pic_area_assignments').upsert({pic_name:name,area,active:true,created_by:user?.id||null},{onConflict:'pic_name'});if(r.error)throw r.error;$('fgPicAreaMsg').innerHTML='<div class="notice good">PIC berhasil ditetapkan ke area '+esc(area)+'.</div>';await fgLoadPics();}catch(e){$('fgPicAreaMsg').innerHTML=`<div class="notice err">${esc(e.message||e)}</div>`;}}
