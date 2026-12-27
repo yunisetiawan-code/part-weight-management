@@ -12,6 +12,8 @@ const spNorm=v=>String(v??'').trim().toLowerCase().replace(/[\s_\-./()]+/g,'');
 function spFind(row,keys){for(const w of keys){const k=Object.keys(row).find(x=>spNorm(x)===spNorm(w));if(k!==undefined)return row[k];}return '';}
 async function spInit(){
  $('spDate').value=$('spDate').value||new Date().toLocaleDateString('en-CA');if($('spReportDate'))$('spReportDate').value=new Date().toLocaleDateString('en-CA');$('spZone').onchange=()=>spLoadGroupPics($('spZone').value).catch(e=>alert('Gagal memuat PIC kelompok: '+e.message));
+ // Saat tanggal STO berubah, muat ulang status session untuk tanggal tersebut.
+ $('spDate').onchange=()=>spRenderLineQuickList().catch(e=>showMessagePopup('Gagal memuat session tanggal '+$('spDate').value+': '+(e.message||e),true));
  $('spPic').innerHTML='<option value="">Pilih kelompok lokasi dahulu</option>';
  await spLoadActiveDataset();
  await spLoadHistory();
@@ -221,25 +223,30 @@ function spApplyLineQuickFilter(){
 async function spRenderLineQuickList(){
  const host=$('spLineQuickList');if(!host)return;if(!spPreviewRows.length){host.classList.add('hidden');return;}
  const date=$('spDate')?.value||'';
- const groups=[...new Set(spPreviewRows.map(x=>String(x.rack||'').trim().slice(0,5).toUpperCase()).filter(x=>/^[A-Z0-9]{5}$/.test(x)))].sort((a,b)=>a.localeCompare(b,'id',{numeric:true,sensitivity:'base'}));
- const active=groups.filter(g=>!spIgnoredGroups.includes(g));
- let sessionQuery=sb.from('sto_part_sessions').select('id,zone,status,pic_name,total_items,created_at,dataset_id').eq('sto_date',date).order('created_at',{ascending:false});if(spActiveDataset?.id)sessionQuery=sessionQuery.eq('dataset_id',spActiveDataset.id);const q=await sessionQuery;
+ const masterGroups=[...new Set(spPreviewRows.map(x=>String(x.rack||'').trim().slice(0,5).toUpperCase()).filter(x=>/^[A-Z0-9]{5}$/.test(x)))];
+ // Ambil session berdasarkan TANGGAL STO saja, tanpa membatasi dataset_id.
+ // Dengan begitu session tanggal lama tetap bisa dilanjutkan setelah Master Checksheet di-upload ulang.
+ const q=await sb.from('sto_part_sessions').select('id,zone,status,pic_name,total_items,created_at,dataset_id').eq('sto_date',date).order('created_at',{ascending:false});
  if(q.error)throw q.error;
  const sessions=q.data||[];
+ // Gabungkan LINE dari master aktif dan LINE yang hanya ada pada session lama.
+ const groups=[...new Set([...masterGroups,...sessions.map(x=>String(x.zone||'').trim().slice(0,5).toUpperCase()).filter(x=>/^[A-Z0-9]{5}$/.test(x))])].sort((a,b)=>a.localeCompare(b,'id',{numeric:true,sensitivity:'base'}));
+ const active=groups.filter(g=>!spIgnoredGroups.includes(g));
  host.classList.remove('hidden');
  host.innerHTML=`<div class="sp-line-picker-head"><div><b>PILIH LINE UNTUK STO</b><small>${active.length} LINE tersedia · sentuh LINE yang akan dikerjakan</small></div><input id="spLineSearch" type="search" placeholder="Cari kode LINE..." oninput="spApplyLineQuickFilter()" autocomplete="off"></div>
  <div class="sp-line-filter-tabs sp-line-filter-tabs-two"><button type="button" class="active" data-sp-line-filter="missing" onclick="spFilterLineQuickList('missing')">Belum PIC (${active.filter(g=>!(spMasterPicCache[g]||[]).length).length})</button><button type="button" data-sp-line-filter="ready" onclick="spFilterLineQuickList('ready')">Sudah PIC (${active.filter(g=>(spMasterPicCache[g]||[]).length).length})</button></div>
  <div class="sp-line-picker-grid">`+active.map((g,i)=>{
   const rows=spPreviewRows.filter(x=>String(x.rack||'').trim().slice(0,5).toUpperCase()===g);
-  const sess=sessions.find(x=>String(x.zone||'').toUpperCase()===g);
+  const sess=sessions.find(x=>String(x.zone||'').trim().slice(0,5).toUpperCase()===g);
   const done=sess&&String(sess.status||'').toUpperCase()==='COMPLETED';
-  const names=spMasterPicCache[g]||[];const noPic=!names.length;
-  const status=sess?(done?'SELESAI':'BERJALAN'):(noPic?'TANPA PIC':'BELUM STO');
-  const picLabel=names.length?names.join(', '):'';
+  const names=spMasterPicCache[g]||[];const noPic=!names.length&&!sess;
+  const displayCount=rows.length||Number(sess?.total_items||0);
+  const picLabel=names.length?names.join(', '):(sess?.pic_name||'');
+  const status=sess?(done?'COMPLETED':'BERJALAN'):(noPic?'TANPA PIC':'BELUM STO');
   const actionLabel=sess?(done?'LIHAT HASIL':'LANJUTKAN'):(noPic?'PIC BELUM DIATUR':'MULAI STO');
   const actionClass=sess?(done?'sp-line-start-btn is-done':'sp-line-start-btn is-running'):(noPic?'sp-line-start-btn is-disabled':'sp-line-start-btn');
   const actionControl=done?`<span class="sp-line-no-action is-completed">✓ COMPLETED</span>`:(noPic&&!sess?`<span class="sp-line-no-action">PIC BELUM DIATUR</span>`:`<button type="button" class="${actionClass}" onclick="spStartLineFromCard('${spEsc(g)}','${sess?.id||''}')">${actionLabel}</button>`);
-  return `<div class="sp-line-row ${done?'is-locked':''}" data-line-row="${spEsc(g)}" data-no-pic="${noPic?1:0}"><button type="button" ${done?'disabled aria-disabled="true"':''} class="sp-line-select-card ${done?'is-done':''}" data-line="${spEsc(g)}" data-no-pic="${noPic?1:0}" data-pic="${spEsc(picLabel.toLowerCase())}" onclick="spChooseLineGroup('${spEsc(g)}','${sess?.id||''}')"><span class="sp-line-select-code">${spEsc(g)}</span><span class="sp-line-select-count">${rows.length.toLocaleString('id-ID')} item</span>${names.length?`<span class="sp-line-select-pic">PIC: ${spEsc(picLabel)}</span>`:''}<span class="sp-line-select-status ${done?'done':noPic?'missing':sess?'running':'ready'}">${done?'✓ ':''}${status}</span></button>${actionControl}</div>`;
+  return `<div class="sp-line-row ${done?'is-locked':''}" data-line-row="${spEsc(g)}" data-no-pic="${noPic?1:0}"><button type="button" ${done?'disabled aria-disabled="true"':''} class="sp-line-select-card ${done?'is-done':''}" data-line="${spEsc(g)}" data-no-pic="${noPic?1:0}" data-pic="${spEsc(picLabel.toLowerCase())}" onclick="spChooseLineGroup('${spEsc(g)}','${sess?.id||''}')"><span class="sp-line-select-code">${spEsc(g)}</span><span class="sp-line-select-count">${displayCount.toLocaleString('id-ID')} item</span>${names.length?`<span class="sp-line-select-pic">PIC: ${spEsc(picLabel)}</span>`:''}<span class="sp-line-select-status ${done?'done':noPic?'missing':sess?'running':'ready'}">${done?'✓ ':''}${status}</span></button>${actionControl}</div>`;
  }).join('')+`</div>`;
  spApplyLineQuickFilter();
 }
@@ -342,7 +349,10 @@ function spCompareRackLocation(a,b){
 }
 async function spCreateSession(){
  try{if(!spPreviewRows.length)throw Error('Master Checksheet belum tersedia. Upload checksheet satu kali terlebih dahulu.');spSelectedLocGroup=$('spZone').value;if(!spSelectedLocGroup)throw Error('Pilih kelompok lokasi yang akan diperiksa.');spSelectedZone=spSelectedLocGroup;const currentPic=$('spPic').value;const groupPics=await spLoadGroupPics(spSelectedLocGroup);if(!groupPics.length)throw Error('Master PIC untuk kelompok '+spSelectedLocGroup+' belum terdaftar. Isi dan simpan PIC saat preview upload.');if(currentPic){$('spPic').innerHTML=`<option value="${spEsc(currentPic)}">${spEsc(currentPic)}</option>`;$('spPic').value=currentPic;}if(!$('spPic').value)throw Error('Pilih PIC yang bertugas untuk kelompok lokasi ini.');const selectedRows=spPreviewRows.filter(x=>(x.rack||'').trim().slice(0,5).toUpperCase()===spSelectedLocGroup).sort((a,b)=>spCompareRackLocation(a.rack,b.rack));if(!selectedRows.length)throw Error('Tidak ada item pada zona tersebut.');
- let existingQuery=sb.from('sto_part_sessions').select('id,status').eq('sto_date',$('spDate').value).eq('zone',spSelectedLocGroup).order('created_at',{ascending:false}).limit(1);if(spActiveDataset?.id)existingQuery=existingQuery.eq('dataset_id',spActiveDataset.id);const existing=await existingQuery;if(existing.error)throw existing.error;if(existing.data?.length){if(String(existing.data[0].status||'').toUpperCase()==='COMPLETED')throw Error('LINE '+spSelectedLocGroup+' sudah selesai pada tanggal ini. Buka Riwayat STO untuk melihat hasilnya.');await spOpenSession(existing.data[0].id);return;}
+ // Prioritaskan session tanggal+LINE yang sudah ada, termasuk session dari dataset upload sebelumnya.
+ const existing=await sb.from('sto_part_sessions').select('id,status').eq('sto_date',$('spDate').value).eq('zone',spSelectedLocGroup).order('created_at',{ascending:false}).limit(1);
+ if(existing.error)throw existing.error;
+ if(existing.data?.length){if(String(existing.data[0].status||'').toUpperCase()==='COMPLETED')throw Error('LINE '+spSelectedLocGroup+' sudah COMPLETED pada tanggal ini dan terkunci.');await spOpenSession(existing.data[0].id);return;}
  const u=await sb.auth.getUser();if(u.error||!u.data.user)throw Error('Sesi login tidak ditemukan.');
  const a=await sb.from('sto_part_sessions').insert({title:'STO PART - '+spSelectedZone,zone:spSelectedZone,sto_date:$('spDate').value,pic_name:$('spPic').value,status:'IN_PROGRESS',total_items:selectedRows.length,created_by:u.data.user.id,dataset_id:spActiveDataset?.id||null}).select().single();if(a.error)throw a.error;spSessionId=a.data.id;
  const rows=selectedRows.map((x,i)=>({session_id:spSessionId,seq_no:i+1,rack:x.rack,part:x.part,name:x.name,qty:x.qty,actual_qty:null,status:'PENDING'}));
