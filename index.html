@@ -26,7 +26,7 @@ async function spLoadActiveDataset(){
   let all=[],from=0,step=1000;
   while(true){const r=await sb.from('sto_part_checksheet_rows').select('part_code,description,zone,location,qty,line_code,row_no').eq('dataset_id',d.data.id).order('row_no').range(from,from+step-1);if(r.error)throw r.error;all=all.concat(r.data||[]);if(!r.data||r.data.length<step)break;from+=step;}
   spPreviewRows=all.map(x=>({part:x.part_code,name:x.description,zone:x.zone,rack:x.location,qty:Number(x.qty),_row:x.row_no}));
-  if(info)info.innerHTML=`<div class="sp-dataset-active"><b>✓ MASTER CHECKSHEET AKTIF</b><span>${spEsc(d.data.file_name||'Checksheet')} · ${Number(d.data.total_items||all.length).toLocaleString('id-ID')} item · ${Number(d.data.line_count||0).toLocaleString('id-ID')} LINE</span><small>Upload: ${new Date(d.data.uploaded_at).toLocaleString('id-ID')} · Data ini bisa dipakai berulang kali sampai ada upload baru.</small></div>`;
+  if(info){const uploadedAt=new Date(d.data.uploaded_at);const uploadDate=uploadedAt.toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'});const uploadTime=uploadedAt.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit'});info.innerHTML=`<div class="sp-dataset-active"><div class="sp-dataset-status">✓ MASTER CHECKSHEET AKTIF</div><div class="sp-dataset-file">${spEsc(d.data.file_name||'Checksheet')}</div><div class="sp-dataset-counts"><span>▦ ${Number(d.data.total_items||all.length).toLocaleString('id-ID')} item</span><span>▤ ${Number(d.data.line_count||0).toLocaleString('id-ID')} LINE</span></div><div class="sp-upload-stamp"><div><small>TANGGAL UPLOAD</small><strong>${spEsc(uploadDate)}</strong></div><div><small>JAM UPLOAD</small><strong>${spEsc(uploadTime)} WIB</strong></div></div><div class="sp-dataset-note">Data tersimpan di Supabase dan bisa dipakai berulang kali untuk memilih LINE STO. Upload ulang hanya jika ada checksheet baru. Riwayat data sebelumnya tetap tersimpan.</div></div>`;}
   if(spPreviewRows.length){await spPrepareLineData(false);}
   return true;
  }catch(e){if(info)info.innerHTML=`<div class="notice err">Gagal memuat Master Checksheet. Pastikan SQL setup STO PART sudah dijalankan. Detail: ${spEsc(e.message||e)}</div>`;return false;}
@@ -3916,10 +3916,9 @@ async function epToggleMaster(table,id,is_active){const r=await sb.from(table).u
  <div id="spHome">
   <div class="card">
    <div class="topline"><h2>Buat Session STO PART</h2><button class="secondary smallbtn" type="button" onclick="spOpenPicMaster()">MASTER PIC STO PART</button></div>
-   <label>Tanggal STO</label><input id="spDate" type="date">
-   
-   <label>Upload / Ganti Master Checksheet (Excel / CSV)</label><input id="spFile" type="file" accept=".xlsx,.xls,.csv"><div id="spDatasetInfo" style="margin-top:10px"></div><small class="muted">Upload cukup satu kali. Data tersimpan di Supabase dan dapat dipakai berulang kali untuk memilih LINE STO. Upload ulang hanya jika ada checksheet baru.</small><div id="spZoneWrap" class="hidden" style="margin-top:12px"><label>Pilih Kelompok LINE (5 karakter pertama Location)</label><select id="spZone"><option value="">Pilih Lokasi</option></select><label>PIC Bertugas</label><select id="spPic"><option value="">Pilih kelompok lokasi dahulu</option></select><div class="muted">PIC otomatis diisi jika hanya ada satu PIC terdaftar. Jika lebih dari satu, pilih PIC yang bertugas.</div></div>
-   <button style="width:100%;margin-top:12px" onclick="spPreviewFile()">UPLOAD & SIMPAN MASTER CHECKSHEET</button>
+   <div class="sp-upload-section"><label for="spDate">Tanggal STO</label><input id="spDate" type="date"></div>
+   <div class="sp-upload-section"><label for="spFile">Upload / Ganti Master Checksheet (Excel / CSV)</label><input id="spFile" type="file" accept=".xlsx,.xls,.csv"><div id="spDatasetInfo" style="margin-top:12px"></div><small class="muted">Upload cukup satu kali. Data tersimpan di Supabase dan dapat dipakai berulang kali untuk memilih LINE STO. Upload ulang hanya jika ada checksheet baru.</small><div id="spZoneWrap" class="hidden" style="margin-top:12px"><label>Pilih Kelompok LINE (5 karakter pertama Location)</label><select id="spZone"><option value="">Pilih Lokasi</option></select><label>PIC Bertugas</label><select id="spPic"><option value="">Pilih kelompok lokasi dahulu</option></select><div class="muted">PIC otomatis diisi jika hanya ada satu PIC terdaftar. Jika lebih dari satu, pilih PIC yang bertugas.</div></div>
+   <button class="sp-upload-save-btn" style="width:100%;margin-top:14px" onclick="spPreviewFile()">UPLOAD & SIMPAN MASTER CHECKSHEET</button></div>
    <div id="spPreview"></div><div id="spLineQuickList" class="sp-line-quick-list hidden"></div>
    <button id="spCreateBtn" class="hidden" style="width:100%;margin-top:10px" onclick="spCreateSession()">BUAT SESSION & MULAI STO</button>
   </div>
@@ -4507,11 +4506,26 @@ body.sp-keyboard-open #spWork .sp-location-row select,body.sp-keyboard-open #spW
 .sp-line-pic-body{padding:18px!important}.sp-line-pic-meta{display:flex!important;justify-content:space-between!important;align-items:center!important;gap:8px!important;margin-bottom:17px!important;font-size:12px!important;font-weight:800!important;color:#52677d!important}.sp-pic-ready,.sp-pic-missing{padding:5px 9px!important;border-radius:20px!important;font-size:10px!important;font-weight:900!important}.sp-pic-ready{background:#e2f7e9!important;color:#147844!important}.sp-pic-missing{background:#fff0ca!important;color:#956000!important}
 .sp-line-pic-body label{display:block!important;margin:0 0 7px!important;font-size:13px!important;font-weight:900!important;color:#203d5b!important}.sp-line-pic-body input,.sp-line-pic-body select{display:block!important;width:100%!important;min-height:49px!important;box-sizing:border-box!important;padding:11px 13px!important;border:1.5px solid #cfdae6!important;border-radius:12px!important;background:#f9fbfe!important;color:#18334f!important;font-size:16px!important;outline:none!important}.sp-line-pic-body input:focus,.sp-line-pic-body select:focus{border-color:#1681c4!important;box-shadow:0 0 0 3px rgba(22,129,196,.12)!important}.sp-line-pic-hint{display:block!important;margin-top:6px!important;color:#718096!important;font-size:11px!important}.sp-line-pic-save{display:block!important;width:100%!important;min-height:49px!important;margin-top:17px!important;border:0!important;border-radius:12px!important;background:linear-gradient(135deg,#14965b,#087b48)!important;color:#fff!important;font-size:14px!important;font-weight:900!important;box-shadow:0 4px 0 #08653d!important}.sp-line-pic-save:disabled{opacity:.65!important}.sp-line-pic-cancel{display:block!important;width:100%!important;min-height:42px!important;margin-top:9px!important;border:1px solid #d8e1eb!important;border-radius:12px!important;background:#f2f6fa!important;color:#52677d!important;font-size:13px!important;font-weight:800!important}.sp-line-pic-error{margin-top:10px!important;padding:9px 11px!important;border-radius:9px!important;background:#fff0f0!important;color:#b42318!important;font-size:12px!important;font-weight:700!important}.sp-line-pic-error.hidden{display:none!important}.sp-line-pic-saved{margin-bottom:12px!important;padding:10px!important;border-radius:10px!important;background:#e5f8ec!important;color:#167347!important;font-size:12px!important;font-weight:800!important}
 
-/* STO PART persistent master checksheet */
-#spDatasetInfo .sp-dataset-active{background:#eaf7ef;border:1px solid #b8e4c9;border-radius:12px;padding:11px 13px;display:flex;flex-direction:column;gap:4px;color:#145b35}
-#spDatasetInfo .sp-dataset-active b{font-size:13px;font-weight:900}
-#spDatasetInfo .sp-dataset-active span{font-size:13px;font-weight:800}
-#spDatasetInfo .sp-dataset-active small{font-size:11px;color:#557365;line-height:1.4}
+/* STO PART persistent master checksheet — upload panel refreshed */
+#stoPart #spHome>.card:first-child .sp-upload-section{padding:14px;margin:12px 0;border:1px solid #dce7f1;border-radius:16px;background:#f8fbff}
+#stoPart #spHome>.card:first-child .sp-upload-section>label{display:block;margin:0 0 9px;font-size:15px;font-weight:900;color:#193b5d}
+#stoPart #spDate{display:block;width:100%;box-sizing:border-box;min-height:60px;padding:12px 14px;border:1.5px solid #cbd9e6;border-radius:13px;background:#fff;color:#183550;font-size:21px;font-weight:850;letter-spacing:.2px}
+#stoPart #spFile{display:block;width:100%;box-sizing:border-box;min-height:58px;padding:10px;border:1.5px dashed #9bbbd5;border-radius:13px;background:#fff;color:#294965;font-size:14px}
+#stoPart #spFile::file-selector-button{border:0;border-radius:9px;background:#e5f1fc;color:#145f9c;padding:10px 12px;font-weight:850;margin-right:9px}
+#spDatasetInfo .sp-dataset-active{background:linear-gradient(145deg,#f0fbf4,#e5f7ec);border:1.5px solid #a9ddbd;border-radius:15px;padding:14px;display:flex;flex-direction:column;gap:9px;color:#145b35}
+#spDatasetInfo .sp-dataset-status{font-size:14px;font-weight:950;letter-spacing:.2px;color:#137744}
+#spDatasetInfo .sp-dataset-file{font-size:15px;font-weight:900;color:#173b5d;overflow-wrap:anywhere}
+#spDatasetInfo .sp-dataset-counts{display:flex;flex-wrap:wrap;gap:8px}
+#spDatasetInfo .sp-dataset-counts span{padding:6px 10px;border-radius:9px;background:#fff;color:#285879;font-size:13px;font-weight:850}
+#spDatasetInfo .sp-upload-stamp{display:grid;grid-template-columns:1.15fr .85fr;gap:8px;margin-top:2px}
+#spDatasetInfo .sp-upload-stamp>div{min-width:0;padding:11px 10px;border-radius:11px;background:#fff;border:1px solid #cde8d6}
+#spDatasetInfo .sp-upload-stamp small{display:block;font-size:10px;font-weight:900;letter-spacing:.7px;color:#5b7b68;margin-bottom:5px}
+#spDatasetInfo .sp-upload-stamp strong{display:block;font-size:clamp(17px,4.4vw,21px);line-height:1.2;font-weight:950;color:#126c40;overflow-wrap:anywhere}
+#spDatasetInfo .sp-upload-stamp>div:last-child strong{font-size:clamp(19px,5vw,24px);font-variant-numeric:tabular-nums}
+#spDatasetInfo .sp-dataset-note{font-size:12px;line-height:1.5;color:#557365}
+#stoPart .sp-upload-save-btn{min-height:56px;border-radius:13px;font-size:15px;font-weight:950;letter-spacing:.15px;box-shadow:0 3px 0 #0d568d}
+@media(max-width:380px){#spDatasetInfo .sp-upload-stamp{grid-template-columns:1fr 1fr}#spDatasetInfo .sp-upload-stamp strong{font-size:16px}}
+
 #spLineQuickList .sp-line-row{grid-template-columns:minmax(0,1fr) 92px!important;}
 #spLineQuickList .sp-line-start-btn{min-height:74px!important}
 </style>
