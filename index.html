@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#10243a"><title>System CKD</title>
+<meta name="theme-color" content="#10243a"><title>Part Weight Management</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // STO PART independent guided session
@@ -835,7 +835,7 @@ body.scanner-active #reader{
 }
 
 
-/* Cekstok Ingot message popup: lock to the full viewport, centered on small phones */
+/* Stock Taking message popup: lock to the full viewport, centered on small phones */
 #appMessagePopup.message-popup-backdrop{
  position:fixed!important;top:0!important;right:0!important;bottom:0!important;left:0!important;
  width:100vw!important;height:100vh!important;height:100dvh!important;
@@ -999,7 +999,7 @@ body.scanner-active #reader{
 #stockHistoryCard .batch-overall-summary{margin-top:12px}
 
 
-/* Cekstok Ingot: Model Part and Actual Weight side by side */
+/* Stock Taking: Model Part and Actual Weight side by side */
 .stock-model-weight-row{display:grid;grid-template-columns:1fr 1fr;gap:9px;align-items:end;margin-top:2px}
 .stock-model-weight-row>div{min-width:0}
 .stock-model-weight-row label{margin:12px 0 6px}
@@ -1074,6 +1074,9 @@ body.scanner-active #reader{
 .module-home-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.module-home-grid button{min-width:0;min-height:108px;padding:14px 10px!important;border:1.5px solid #d6e2ef!important;border-radius:17px!important;background:#fff!important;color:#17365d!important;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;text-align:left;box-shadow:0 5px 14px #15385b0d}.module-home-grid button span{font-size:25px}.module-home-grid button b{font-size:14px;line-height:1.25;font-weight:950}.module-home-grid button small{font-size:11px;line-height:1.3;color:#6b7b8d;font-weight:600}
 .module-backbar{display:flex;align-items:center;margin:0 0 12px;padding:8px 0}.module-backbar button{display:flex;align-items:center;gap:8px;min-height:44px;padding:10px 15px!important;border:1px solid #c7d7e8!important;border-radius:13px!important;background:#fff!important;color:#174777!important;font-weight:900!important;box-shadow:0 3px 10px #17365b0c}
 .dashboard-compact{display:none!important}@media(max-width:390px){.module-home-grid{gap:8px}.module-home-grid button{min-height:100px;padding:11px 9px!important}.module-home-grid button b{font-size:12px}.module-home-heading h2{font-size:19px}}
+
+/* MANPOWER ABSENCE CONTROL - isolated styles */
+.ma-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:14px}.ma-tabs button{font-size:11px;padding:10px 4px;background:#edf3fa;color:#174477;border:1px solid #d5e1ef}.ma-tabs button.active{background:#123e70;color:#fff}.ma-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:14px 0}.ma-stat{border-radius:13px;padding:14px;background:#f1f5f9;display:flex;flex-direction:column;gap:4px}.ma-stat b{font-size:27px}.ma-stat span{font-size:12px;color:#526174}.ma-stat.red{background:#fff0f0;color:#b42318}.ma-stat.green{background:#eaf8ef;color:#167342}.ma-stat.orange{background:#fff5e5;color:#a65b00}.ma-stat.blue{background:#edf5ff;color:#175ca5}.ma-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ma-box{background:#f4f7fb;border:1px solid #dce6f1;border-radius:12px;padding:12px;margin:12px 0}.ma-radio{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0}.ma-radio label{display:flex;align-items:center;gap:5px;font-size:13px}.ma-radio input{width:auto}.ma-primary{width:100%;margin-top:14px;background:linear-gradient(120deg,#0756a5,#147bd1);color:#fff;border:0;border-radius:11px;padding:13px;font-weight:800}.ma-row{border:1px solid #e1e8f0;border-radius:12px;padding:12px;margin:9px 0;display:flex;justify-content:space-between;align-items:center;gap:8px}.ma-row small{display:block;color:#667085;margin-top:4px}.ma-chip{display:inline-block;padding:5px 8px;border-radius:20px;background:#fff2d9;color:#925600;font-size:11px;font-weight:700}.ma-chip.ok{background:#e8f7ee;color:#167342}.ma-chip.info{background:#eaf3ff;color:#175ca5}.ma-chip.red{background:#ffeded;color:#b42318}.ma-modal{position:fixed;inset:0;background:#0008;z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px}.ma-modal-card{background:#fff;border-radius:16px;padding:16px;width:min(560px,100%);max-height:88vh;overflow:auto}.ma-table{width:100%;border-collapse:collapse;font-size:12px}.ma-table th,.ma-table td{padding:8px 6px;border-bottom:1px solid #e5eaf0;text-align:left}.ma-table th{background:#f2f6fb}.ma-table-wrap{overflow:auto}.ma-detail-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.ma-detail-actions button{min-height:44px}@media(max-width:520px){.ma-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.ma-form-grid{grid-template-columns:1fr}.ma-row{align-items:flex-start}}
 </style>
 <style>
 .stock-save-btn{font-size:18px!important;font-weight:900!important;padding:16px!important;background:#176fae!important;color:#fff!important;border-radius:14px!important}
@@ -1169,7 +1172,7 @@ body.scanner-active #reader{
 
 
 <style>
-/* Layout riwayat Cekstok Ingot: ringkas, portrait-friendly, total di bawah detail model */
+/* Layout riwayat Stock Taking: ringkas, portrait-friendly, total di bawah detail model */
 #stockHistoryCard .stock-model-group{
  border:1px solid #cbd8e7;border-radius:17px;padding:10px;margin:14px 0;
  background:#fff;overflow:hidden
@@ -1350,7 +1353,7 @@ header small{font-size:13px!important;line-height:1.1!important}
 </style>
 
 <style>
-/* Compact BON INGOT dashboard for mobile */
+/* Compact BON Produksi dashboard for mobile */
 #dashboardModeCard{display:none!important}
 #deliveryMonitoringCard{padding:14px 16px!important;margin-top:12px!important}
 .compact-monitor-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
@@ -1409,7 +1412,7 @@ header small{font-size:13px!important;line-height:1.1!important}
 </style>
 
 <style>
-/* Cekstok Ingot success popup uses the same centered portrait layout as BON INGOT */
+/* Stock Taking success popup uses the same centered portrait layout as BON Produksi */
 #stockSavedPopup.saved-popup-backdrop{
  position:fixed!important;inset:0!important;width:100vw!important;width:100dvw!important;
  height:100vh!important;height:100dvh!important;min-height:100dvh!important;
@@ -1557,28 +1560,29 @@ header small{font-size:13px!important;line-height:1.1!important}
 <section id="config" class="card hidden" aria-hidden="true" style="display:none"></section>
 <section id="login" class="card hidden"><h2>Login Part Weight Management</h2><label>Email</label><input id="email" type="email" autocomplete="username"><label>Password</label><input id="password" type="password" autocomplete="current-password"><button style="width:100%;margin-top:14px" onclick="login()">Login</button><div id="loginMsg"></div></section>
 <section id="app" class="hidden">
-<div class="card dashboard-compact"><div class="topline"><div><div class="tabs"><button class="active" data-tab="delivery" onclick="showTab('delivery')">Bon Ingot</button><button data-tab="stock" onclick="showTab('stock')">Cekstok Ingot</button><button data-tab="master" onclick="showTab('master')">Master Data</button><button data-tab="archive" onclick="showTab('archive')">Archive</button><button data-tab="supplier" onclick="showTab('supplier')">Cek Timbangan Ingot</button><button data-tab="emptyPallet" onclick="showTab('emptyPallet')">STO Pallet Kosong</button><button data-tab="stoPart" onclick="showTab('stoPart')">STO PART</button><button data-tab="forkliftGemba" onclick="showTab('forkliftGemba')">GEMBA FORKLIFT</button></div><b id="welcome" class="hidden">Dashboard</b></div></div><span id="dashPallet" class="hidden">0</span><span id="dashDev" class="hidden">0</span></div>
+<div class="card dashboard-compact"><div class="topline"><div><div class="tabs"><button class="active" data-tab="delivery" onclick="showTab('delivery')">Bon Produksi</button><button data-tab="stock" onclick="showTab('stock')">Stock Taking</button><button data-tab="master" onclick="showTab('master')">Master Data</button><button data-tab="archive" onclick="showTab('archive')">Archive</button><button data-tab="supplier" onclick="showTab('supplier')">Cek Timbangan Supplier</button><button data-tab="emptyPallet" onclick="showTab('emptyPallet')">STO Pallet Kosong</button><button data-tab="stoPart" onclick="showTab('stoPart')">STO PART</button><button data-tab="forkliftGemba" onclick="showTab('forkliftGemba')">GEMBA FORKLIFT</button></div><b id="welcome" class="hidden">Dashboard</b></div></div><span id="dashPallet" class="hidden">0</span><span id="dashDev" class="hidden">0</span></div>
 <div id="moduleDashboardHome" class="card module-dashboard-home hidden">
- <div class="module-home-heading"><div><h2>SYSTEM CKD</h2><p>LOGISTICS &amp; WAREHOUSE</p></div><span class="pill">MENU UTAMA</span></div>
+ <div class="module-home-heading"><div><h2>MANAGEMENT INGOT CKD</h2><p>LOGISTICS &amp; WAREHOUSE</p></div><span class="pill">MENU UTAMA</span></div>
  <div class="module-home-grid">
-  <button type="button" onclick="showTab('delivery')"><span>📦</span><b>BON INGOT</b><small>Input dan monitoring delivery</small></button>
-  <button type="button" onclick="showTab('stock')"><span>📋</span><b>CEKSTOK INGOT</b><small>Input dan rekonsiliasi stok</small></button>
+  <button type="button" onclick="showTab('delivery')"><span>📦</span><b>BON PRODUKSI</b><small>Input dan monitoring delivery</small></button>
+  <button type="button" onclick="showTab('stock')"><span>📋</span><b>STOCK TAKING</b><small>Input dan rekonsiliasi stok</small></button>
   <button type="button" onclick="showTab('master')" id="homeMasterButton"><span>⚙️</span><b>MASTER DATA</b><small>Pengaturan data utama</small></button>
   <button type="button" onclick="showTab('archive')"><span>🗂️</span><b>ARCHIVE</b><small>Riwayat transaksi</small></button>
-  <button type="button" onclick="showTab('supplier')"><span>⚖️</span><b>CEK TIMBANGAN INGOT</b><small>Verifikasi berat supplier</small></button>
+  <button type="button" onclick="showTab('supplier')"><span>⚖️</span><b>CEK TIMBANGAN SUPPLIER</b><small>Verifikasi berat supplier</small></button>
   <button type="button" onclick="showTab('emptyPallet')"><span>🧺</span><b>STO PALLET KOSONG</b><small>Pemeriksaan pallet</small></button>
   <button type="button" onclick="showTab('stoPart')"><span>📝</span><b>STO PART</b><small>Stock opname part</small></button>
   <button type="button" onclick="showTab('forkliftGemba')"><span>🚜</span><b>GEMBA FORKLIFT</b><small>Daily inspection dan audit</small></button>
+  <button type="button" onclick="showTab('manpowerAbsence')"><span>👥</span><b>MANPOWER CONTROL</b><small>Monitoring ketidakhadiran MP</small></button>
  </div>
 </div>
 <div class="card today-batches-card" id="deliveryMonitoringCard"><div class="compact-monitor-head"><div class="compact-monitor-copy"><h2 id="monitoringHeading">Monitoring BON Hari Ini</h2></div><div class="compact-monitor-actions"><button class="secondary smallbtn" onclick="showTab('archive')">REKAP</button><button class="secondary smallbtn" onclick="loadTodayBatchOverview()">REFRESH</button></div></div><div id="todayBatchOverview"><p class="muted">Memuat...</p></div></div>
-<div class="card today-batches-card hidden" id="stockMonitoringCard"><div class="topline"><div><h2 style="margin:0">Monitoring Cekstok Ingot Hari Ini</h2><p class="muted" style="margin:4px 0 0">Ringkasan hasil scan Cekstok Ingot berdasarkan tanggal hari ini.</p></div><button class="secondary smallbtn" onclick="refreshStockDisplay()">REFRESH</button></div><div id="todayStockOverview"></div></div>
+<div class="card today-batches-card hidden" id="stockMonitoringCard"><div class="topline"><div><h2 style="margin:0">Monitoring Stock Taking Hari Ini</h2><p class="muted" style="margin:4px 0 0">Ringkasan hasil scan Stock Taking berdasarkan tanggal hari ini.</p></div><button class="secondary smallbtn" onclick="refreshStockDisplay()">REFRESH</button></div><div id="todayStockOverview"></div></div>
 <div id="reader" class="hidden"></div>
 
 <div id="delivery" class="panel">
-<div class="card" id="deliveryInputCard"><div class="topline"><h2 style="margin:0">Input BON INGOT</h2><button class="smallbtn" onclick="startNewDeliveryBatch()">＋ BUAT BATCH BARU</button></div>
+<div class="card" id="deliveryInputCard"><div class="topline"><h2 style="margin:0">Input BON Produksi</h2><button class="smallbtn" onclick="startNewDeliveryBatch()">＋ BUAT BATCH BARU</button></div>
 <p class="muted">Pilih tanggal, shift, dan PIC. Gunakan BUAT BATCH BARU jika ingin memulai batch terpisah.</p><div id="activeBatchNotice"></div><div id="dMsg" aria-live="polite"></div>
-<label>Tanggal BON INGOT</label><input id="dDate" type="date" onchange="cancelPendingBatchIfChanged();renderDeliveryCurrent()">
+<label>Tanggal BON Produksi</label><input id="dDate" type="date" onchange="cancelPendingBatchIfChanged();renderDeliveryCurrent()">
 <div class="row compact-pic-shift"><div><label>Shift</label><select id="dSession" onchange="cancelPendingBatchIfChanged();renderDeliveryCurrent()"><option value="Shift 1">Shift 1</option><option value="Shift 2">Shift 2</option><option value="Shift 3">Shift 3</option></select></div><div><label>PIC Delivery</label><select id="dPic" onfocus="ensurePicsLoaded()" onclick="ensurePicsLoaded()" onchange="this.dataset.lastSelected=this.value;cancelPendingBatchIfChanged();renderDeliveryCurrent()"><option value="">Pilih PIC</option></select></div></div>
 <div class="row model-weight-row"><div><label>Model</label><select id="dModel"></select></div><div><label>Berat (KG)</label><input id="dWeight" type="number" inputmode="decimal" step="0.001" min="0.001" placeholder="25.500"></div></div>
 <label>Barcode / Unique QR Code</label><div class="row"><input id="dQr" placeholder="Scan atau ketik barcode"><button class="secondary" onclick="scan('dQr')">Scan</button></div>
@@ -1586,10 +1590,10 @@ header small{font-size:13px!important;line-height:1.1!important}
 <div id="deliveryCurrent" class="hidden"></div><div id="waPushPanel" class="hidden"></div>
 <div class="card"><h2>Rekap Delivery per Model</h2><div id="deliverySummary"></div></div></div>
 <div id="archive" class="panel hidden">
-<div class="card"><h2>Archive Transaction</h2><p class="muted">Riwayat transaksi Delivery dan Cekstok Ingot ditampilkan terpisah.</p>
-<div id="archiveChoiceList" style="margin:14px 0"><button class="archive-choice" type="button" onclick="showArchiveType('delivery')"><span>🚚</span><strong>Archive Delivery</strong><span>›</span></button><button class="archive-choice" type="button" onclick="showArchiveType('stock')"><span>📋</span><strong>Archive Cekstok Ingot</strong><span>›</span></button></div>
+<div class="card"><h2>Archive Transaction</h2><p class="muted">Riwayat transaksi Delivery dan Stock Taking ditampilkan terpisah.</p>
+<div id="archiveChoiceList" style="margin:14px 0"><button class="archive-choice" type="button" onclick="showArchiveType('delivery')"><span>🚚</span><strong>Archive Delivery</strong><span>›</span></button><button class="archive-choice" type="button" onclick="showArchiveType('stock')"><span>📋</span><strong>Archive Stock Taking</strong><span>›</span></button></div>
 <section id="archiveDeliverySection" class="hidden"><button class="archive-back" type="button" onclick="showArchiveType('home')">← KEMBALI</button><h3>Archive Delivery</h3><p class="muted">Batch penerimaan barang yang sudah dikonfirmasi terkirim ke WhatsApp.</p><div id="archiveList">Memuat arsip Delivery...</div></section>
-<section id="archiveStockSection" class="hidden"><button class="archive-back" type="button" onclick="showArchiveType('home')">← KEMBALI</button><h3>Archive Cekstok Ingot</h3><p class="muted">Hasil Cekstok Ingot berdasarkan tanggal dan shift pencatatan.</p><div id="archiveStockList">Memuat arsip Cekstok Ingot...</div></section></div>
+<section id="archiveStockSection" class="hidden"><button class="archive-back" type="button" onclick="showArchiveType('home')">← KEMBALI</button><h3>Archive Stock Taking</h3><p class="muted">Hasil Stock Taking berdasarkan tanggal dan shift pencatatan.</p><div id="archiveStockList">Memuat arsip Stock Taking...</div></section></div>
 <div class="card hidden" id="archiveCleanCard"><h2>Data Cleansing / Hapus Riwayat</h2><p class="muted">Khusus Admin. Data hari ini langsung ditampilkan dengan filter Semua Shift, Semua PIC, dan Semua Batch. Ubah filter bila ingin mencari tanggal atau batch lain. Riwayat OPEN maupun ARCHIVE dapat dihapus permanen.</p>
 <label>Tanggal</label><input type="date" id="cleanDate">
 <label>Shift</label><select id="cleanShift"><option value="">Semua shift</option><option>Shift 1</option><option>Shift 2</option><option>Shift 3</option></select>
@@ -1598,10 +1602,10 @@ header small{font-size:13px!important;line-height:1.1!important}
 <button class="secondary" style="width:100%;margin-top:10px" onclick="previewDeliveryCleanup()">LIHAT DATA YANG AKAN DIHAPUS</button>
 <div id="cleanPreview"></div></div></div>
 <div id="stock" class="panel hidden">
-<div class="card" id="stockInputCard"><div class="topline"><h2 style="margin:0">Entry Cekstok Ingot</h2><span class="pill" style="background:#fff0b8;color:#17365f">MODE: CEKSTOK INGOT</span></div>
+<div class="card" id="stockInputCard"><div class="topline"><h2 style="margin:0">Entry Stock Taking</h2><span class="pill" style="background:#fff0b8;color:#17365f">MODE: STOCK TAKING</span></div>
 <div class="row"><div><label>Tanggal STO</label><input id="sDate" type="date" onchange="refreshStockDisplay()"></div><div><label>Shift</label><select id="sSession" onchange="refreshStockDisplay()"><option>Shift 1</option><option>Shift 2</option><option>Shift 3</option></select></div></div>
-<div class="model-weight-row stock-model-weight-row"><div><label>Model Part</label><select id="sModel"></select></div><div><label>Berat Aktual (KG)</label><input id="sWeight" type="number" inputmode="decimal" step="0.001" min="0.001" placeholder="Masukkan berat"></div></div><label>Unique QR Code</label><div class="row"><input id="sQr" placeholder="Scan / ketik kode QR"><button class="secondary" onclick="scan('sQr')">Scan QR</button></div><button id="saveStockBtn" class="stock-save-btn" style="width:100%;margin-top:14px" onclick="saveStock()">SAVE CEKSTOK INGOT</button></div>
-<div class="card" id="stockHistoryCard"><div class="topline"><div><h2 style="margin:0">Riwayat Transaksi Cekstok Ingot</h2><p class="muted" style="margin:4px 0 0">Hanya data Cekstok Ingot sesuai tanggal dan shift yang dipilih.</p></div><button class="secondary smallbtn" onclick="refreshStockDisplay()">REFRESH</button></div><div class="stock-history-toolbar">
+<div class="model-weight-row stock-model-weight-row"><div><label>Model Part</label><select id="sModel"></select></div><div><label>Berat Aktual (KG)</label><input id="sWeight" type="number" inputmode="decimal" step="0.001" min="0.001" placeholder="Masukkan berat"></div></div><label>Unique QR Code</label><div class="row"><input id="sQr" placeholder="Scan / ketik kode QR"><button class="secondary" onclick="scan('sQr')">Scan QR</button></div><button id="saveStockBtn" class="stock-save-btn" style="width:100%;margin-top:14px" onclick="saveStock()">SAVE STOCK TAKING</button></div>
+<div class="card" id="stockHistoryCard"><div class="topline"><div><h2 style="margin:0">Riwayat Transaksi Stock Taking</h2><p class="muted" style="margin:4px 0 0">Hanya data Stock Taking sesuai tanggal dan shift yang dipilih.</p></div><button class="secondary smallbtn" onclick="refreshStockDisplay()">REFRESH</button></div><div class="stock-history-toolbar">
  <label class="stock-select-all"><input type="checkbox" id="stockSelectAll" onchange="toggleAllStockRows(this.checked)"> Pilih semua</label>
  <button class="secondary smallbtn" onclick="deleteSelectedStockRows()">DELETE PILIHAN</button>
  <button class="danger smallbtn" onclick="deleteAllStockRows()">DELETE ALL</button>
@@ -1618,7 +1622,7 @@ header small{font-size:13px!important;line-height:1.1!important}
 <div id="stockHistoryDisplay"></div></div>
 
 <div class="card" id="stoBodReport">
- <div class="topline"><div><h2 style="margin:0">BOD REPORT – DAILY CEKSTOK INGOT vs BAAN</h2><p class="muted" style="margin:4px 0 0">Perbandingan Actual dan BAAN per model berdasarkan periode tanggal.</p></div><button class="secondary smallbtn" onclick="loadStoBodReport()">REFRESH</button></div>
+ <div class="topline"><div><h2 style="margin:0">BOD REPORT – DAILY STOCK TAKING vs BAAN</h2><p class="muted" style="margin:4px 0 0">Perbandingan Actual dan BAAN per model berdasarkan periode tanggal.</p></div><button class="secondary smallbtn" onclick="loadStoBodReport()">REFRESH</button></div>
  <div class="bod-filter">
   <div><label>Dari tanggal</label><input type="date" id="bodStoFrom"></div>
   <div><label>Sampai tanggal</label><input type="date" id="bodStoTo"></div>
@@ -1634,13 +1638,13 @@ header small{font-size:13px!important;line-height:1.1!important}
 
 <div class="card" id="stockReconCard">
  <div class="topline">
-  <div><h2 style="margin:0">Reconciliation Cekstok Ingot</h2>
+  <div><h2 style="margin:0">Reconciliation Stock Taking</h2>
    <p class="muted" style="margin:4px 0 0">Masukkan saldo BAAN untuk setiap model sebelum submit laporan.</p>
   </div>
   <button class="secondary smallbtn" onclick="renderRecon()">REFRESH</button>
  </div>
  <div id="recon"></div>
- <button class="batch-wa" style="width:100%;margin-top:14px;padding:15px;font-size:15px" onclick="submitStockTakingWhatsApp()">SUBMIT CEKSTOK INGOT / WHATSAPP</button>
+ <button class="batch-wa" style="width:100%;margin-top:14px;padding:15px;font-size:15px" onclick="submitStockTakingWhatsApp()">SUBMIT STOCK TAKING / WHATSAPP</button>
 </div>
 </div>
 <div id="master" class="panel hidden"><div class="card"><div class="topline"><h2 style="margin:0">Pengaturan Master Data</h2><button class="secondary smallbtn" onclick="showTab('delivery')">KEMBALI</button></div><p class="muted">Halaman khusus Admin. Pengaturan PIC dan Model terpisah dari halaman Entry Data.</p><div class="subtabs"><button class="active" data-master="pic" onclick="showMasterPage('pic')">Master PIC</button><button data-master="supplier" onclick="showMasterPage('supplier')">Master Supplier</button><button data-master="model" onclick="showMasterPage('model')">Master Model</button><button data-master="users" onclick="showMasterPage('users')">Pengguna</button><button data-master="whatsapp" onclick="showMasterPage('whatsapp')">WhatsApp</button></div></div><div id="masterPicPage" class="master-page"><div class="card"><h2>Master PIC Delivery</h2><p class="muted">Tambahkan nama PIC satu kali. Operator memilih nama yang tersedia saat Entry Data.</p><label>Nama PIC</label><input id="newPic" placeholder="Contoh: Budi Santoso"><button style="width:100%;margin-top:12px" onclick="addPic()">Tambah PIC</button><div id="picMsg"></div><div id="picList"></div></div></div><div id="masterSupplierPage" class="master-page hidden"><div class="card"><h2>Master Supplier Timbangan</h2><p class="muted">Atur target sampling dan toleransi per supplier. Operator hanya memilih supplier; target terisi otomatis.</p><label>Nama Supplier</label><input id="swMasterSupplierName" placeholder="Nama supplier"><label>Target Sampling (lot)</label><select id="swMasterTarget"><option value="2">2 Lot</option><option value="3">3 Lot</option><option value="5" selected>5 Lot</option><option value="10">10 Lot</option></select><label>Batas OK / Toleransi (%)</label><input id="swMasterTolerance" type="number" min="0" max="5" step="0.1" value="0.5"><button style="width:100%;margin-top:12px" onclick="swSaveMasterSupplier()">SIMPAN MASTER SUPPLIER</button><div id="swMasterMsg"></div><div id="swMasterList"></div></div></div><div id="masterPartPage" class="master-page hidden"><div class="card"><h2>Master Part Number Timbangan</h2><p class="muted">Daftarkan part number dan hubungkan ke model. Operator memilih part; model terisi otomatis.</p><label>Part Number</label><input id="swNewPartNo" placeholder="Contoh: 12345-ABC"><label>Model</label><select id="swNewPartModel"><option value="">Pilih model</option></select><button style="width:100%;margin-top:12px" onclick="swSavePartMaster()">SIMPAN MASTER PART</button><div id="swPartMasterMsg"></div><div id="swPartMasterList"></div></div></div>
@@ -1660,6 +1664,37 @@ header small{font-size:13px!important;line-height:1.1!important}
  </div>
  <div class="card"><div class="topline"><h2 style="margin:0">Master Supplier & Standard</h2><span class="pill">ADMIN</span></div><p class="muted">Master khusus STO. Tidak mengubah Master Data modul lain.</p><div id="epMaster">Menu ini hanya untuk Admin.</div></div>
  <div class="card"><h2>Riwayat / Laporan</h2><div id="epHistory"></div><button class="secondary" style="width:100%;margin-top:10px" onclick="epLoadHistory()">REFRESH RIWAYAT</button></div>
+</div>
+<div id="manpowerAbsence" class="panel hidden">
+ <div class="card ma-header"><div class="topline"><div><h2 style="margin:0">MANPOWER ABSENCE CONTROL</h2><p class="muted" style="margin:5px 0 0">Pencatatan ketidakhadiran, kelengkapan dokumen, dan tindak lanjut MP.</p></div><span class="pill">MP CONTROL</span></div>
+  <div class="ma-tabs"><button class="active" onclick="maSection('maDashboard',this)">DASHBOARD</button><button onclick="maSection('maInput',this)">INPUT ABSEN</button><button onclick="maSection('maList',this);maLoadList()">DAFTAR MP</button><button onclick="maSection('maReport',this);maLoadReport()">LAPORAN</button></div>
+ </div>
+ <section id="maDashboard">
+  <div class="card"><div class="topline"><h3 style="margin:0">Ringkasan Hari Ini</h3><input id="maDashDate" type="date" style="max-width:160px" onchange="maLoadDashboard()"></div>
+   <div class="ma-stats"><div class="ma-stat red"><b id="maTotal">0</b><span>Tidak Masuk</span></div><div class="ma-stat green"><b id="maComplete">0</b><span>Dokumen Lengkap</span></div><div class="ma-stat orange"><b id="maPending">0</b><span>Menunggu Dokumen</span></div><div class="ma-stat blue"><b id="maNoInfo">0</b><span>Belum Ada Info</span></div></div>
+   <h4>Rekap Per Area</h4><div id="maAreaSummary" class="table-wrap">Memuat data...</div>
+   <button class="ma-primary" onclick="maSection('maInput',document.querySelector('.ma-tabs button:nth-child(2)'))">＋ INPUT KETIDAKHADIRAN</button>
+  </div>
+ </section>
+ <section id="maInput" class="hidden">
+  <div class="card"><div class="topline"><h3 style="margin:0">Input Ketidakhadiran MP</h3><span class="pill">ADMIN</span></div>
+   <div class="ma-form-grid"><div><label>Tanggal tidak masuk *</label><input id="maDate" type="date"></div><div><label>Area *</label><select id="maArea"><option value="">Pilih area</option><option>FG</option><option>CKD</option><option>ENVIGO</option></select></div></div>
+   <label>Nama MP *</label><select id="maPic"><option value="">Pilih nama MP</option></select>
+   <label>Alasan tidak masuk *</label><select id="maReason"><option value="">Pilih alasan</option><option>Sakit</option><option>Cuti</option><option>Izin</option><option>Lainnya</option></select>
+   <div class="ma-box"><b>Status pemberitahuan kepada FM</b><div class="ma-radio"><label><input type="radio" name="maNotice" value="Sudah izin ke FM" checked onchange="maToggleFm()"> Sudah izin ke FM</label><label><input type="radio" name="maNotice" value="Tidak ada informasi" onchange="maToggleFm()"> Tidak ada informasi</label></div>
+    <div id="maFmFields"><label>Nama FM yang dihubungi</label><input id="maFmName" placeholder="Nama FM"><label>Media pemberitahuan</label><select id="maChannel"><option>WhatsApp</option><option>Telepon</option><option>Langsung</option><option>Lainnya</option></select><label>Waktu / keterangan izin</label><input id="maNoticeDetail" placeholder="Contoh: WA pukul 06.00, izin sakit"></div>
+   </div>
+   <label>Status dokumen</label><select id="maDocStatus" onchange="maToggleDoc()"><option value="Menunggu Dokumen">Menunggu dokumen</option><option value="Dokumen Lengkap">Dokumen lengkap</option><option value="Tidak Memerlukan Dokumen">Tidak memerlukan dokumen</option></select>
+   <div id="maDocFields" class="ma-box"><label>Jenis dokumen</label><select id="maDocType"><option>Surat Dokter</option><option>Surat Cuti</option><option>Bukti Izin Lainnya</option></select><label>Nomor surat (opsional jika upload)</label><input id="maDocNo" placeholder="Nomor surat"><label>Upload foto / PDF (opsional jika nomor surat diisi)</label><input id="maDocFile" type="file" accept="image/*,.pdf"><small class="muted">Surat boleh menyusul. Data tetap berstatus menunggu dokumen sampai diverifikasi.</small></div>
+   <label>Catatan Admin</label><textarea id="maNote" rows="2" placeholder="Keterangan tambahan (opsional)"></textarea>
+   <button class="ma-primary" onclick="maSaveAbsence()">SIMPAN KETIDAKHADIRAN</button><button class="secondary" style="width:100%;margin-top:8px" onclick="maResetForm()">RESET FORM</button><div id="maInputMsg"></div>
+  </div>
+ </section>
+ <section id="maList" class="hidden"><div class="card"><div class="topline"><h3 style="margin:0">Daftar Ketidakhadiran</h3><button class="secondary smallbtn" onclick="maLoadList()">REFRESH</button></div>
+  <div class="ma-form-grid"><div><label>Tanggal</label><input id="maListDate" type="date" onchange="maLoadList()"></div><div><label>Area</label><select id="maListArea" onchange="maLoadList()"><option value="">Semua Area</option><option>FG</option><option>CKD</option><option>ENVIGO</option></select></div></div><div id="maListRows">Belum ada data.</div>
+ </div></section>
+ <section id="maReport" class="hidden"><div class="card"><h3>Laporan Bulanan</h3><label>Pilih bulan</label><input id="maMonth" type="month" onchange="maLoadReport()"><div id="maReportSummary"></div><button class="ma-primary" onclick="maShareDailyImage()">💬 KIRIM WHATSAPP SUMMARY (GAMBAR)</button><small class="muted">Gambar dibuat dari data harian yang dipilih pada dashboard.</small></div></section>
+ <div id="maDetailModal" class="ma-modal hidden"><div class="ma-modal-card"><div class="topline"><h3 style="margin:0">Detail Ketidakhadiran</h3><button class="secondary smallbtn" onclick="maCloseDetail()">TUTUP</button></div><div id="maDetailBody"></div></div></div>
 </div>
 <div id="forkliftGemba" class="panel hidden">
  <div class="card">
@@ -1684,7 +1719,7 @@ header small{font-size:13px!important;line-height:1.1!important}
  <div id="fgHistorySection" class="hidden"><div class="card"><h3>RIWAYAT DAILY INSPECTION</h3><div class="row"><div><label>Dari tanggal</label><input id="fgFrom" type="date"></div><div><label>Sampai tanggal</label><input id="fgTo" type="date"></div></div><button class="secondary" style="width:100%;margin:8px 0" onclick="fgLoadHistory()">TAMPILKAN RIWAYAT</button><div id="fgHistory"></div></div></div>
 </div>
 <div id="supplier" class="panel hidden">
- <div class="card"><h2>CEK TIMBANGAN INGOT</h2>
+ <div class="card"><h2>CEK TIMBANGAN SUPPLIER</h2>
   <div class="card" id="swBundleCard" style="border:1px solid #cbd5e1;background:#f8fbff">
    <h3>VERIFIKASI BUNDEL</h3>
    <div class="sw-entry-grid">
@@ -1737,7 +1772,7 @@ header small{font-size:13px!important;line-height:1.1!important}
 </div>
 <div class="card" id="recentHistoryCard" style="display:none!important"><h2>Riwayat transaksi terbaru</h2><div id="history" class="muted">Belum ada data.</div><button class="secondary" style="width:100%;margin-top:12px" onclick="exportCsv()">Export CSV / Excel</button></div>
 </section>
-</div><div class="bottom"><span>System CKD • Data tersimpan di Supabase</span></div>
+</div><div class="bottom"><span>Part Weight Management • Data tersimpan di Supabase</span></div>
 <script>
 const SUPABASE_URL="https://srkqatggdjsjdhcekgau.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_I6ksEsXN3Y8X896musNnZw_uQezO3DL";
@@ -1811,7 +1846,7 @@ function showDeliverySavedOk(totalQty=0,totalPallet=0){
  popup.className='saved-popup-backdrop';
  popup.innerHTML=`<div class="saved-popup saved-popup-bon" role="alertdialog" aria-modal="true">
   <div class="saved-popup-icon">✓</div>
-  <h3>Data BON INGOT berhasil diinput!</h3>
+  <h3>Data BON Produksi berhasil diinput!</h3>
   <div class="saved-popup-totals">
    <div><span class="saved-popup-symbol">KG</span><small>Total Qty</small><strong>${qty} KG</strong></div>
    <div><span class="saved-popup-symbol">▤</span><small>Total Pallet</small><strong>${pallets} PALLET</strong></div>
@@ -1834,7 +1869,7 @@ function showStockSavedPopup(model,weight,qr){
  popup.id='stockSavedPopup';popup.className='saved-popup-backdrop stock-save-confirm-backdrop';
  popup.innerHTML=`<div class="saved-popup saved-popup-bon" role="alertdialog" aria-modal="true">
   <div class="saved-popup-icon">✓</div>
-  <h3>Data Cekstok Ingot berhasil disimpan!</h3>
+  <h3>Data Stock Taking berhasil disimpan!</h3>
   <div class="stock-confirm-summary">
    <div><small>MODEL PART</small><strong>${esc(model)}</strong></div>
    <div><small>BERAT AKTUAL</small><strong>${esc(fmtKg(weight))} KG</strong></div>
@@ -1882,7 +1917,7 @@ function updateDashboardMode(t){
  const isStock=t==='stock';
  $('dashboardModeCard')?.classList.toggle('hidden',t==='master'||t==='archive');
  const title=$('dashboardModeTitle'),subtitle=$('dashboardModeSubtitle'),badge=$('dashboardModeBadge'),icon=$('dashboardModeIcon');
- if(title){title.textContent=isStock?'DASHBOARD CEKSTOK INGOT':'DASHBOARD DELIVERY';subtitle.textContent=isStock?'MONITORING HASIL CEKSTOK INGOT HARI INI':'MONITORING BATCH DELIVERY HARI INI';badge.textContent=isStock?'MODE: CEKSTOK INGOT':'MODE: DELIVERY';icon.textContent=isStock?'📋':'🚚';}
+ if(title){title.textContent=isStock?'DASHBOARD STOCK TAKING':'DASHBOARD DELIVERY';subtitle.textContent=isStock?'MONITORING HASIL STOCK TAKING HARI INI':'MONITORING BATCH DELIVERY HARI INI';badge.textContent=isStock?'MODE: STOCK TAKING':'MODE: DELIVERY';icon.textContent=isStock?'📋':'🚚';}
  $('deliveryMonitoringCard')?.classList.toggle('hidden',isStock);
  $('stockMonitoringCard')?.classList.toggle('hidden',!isStock);
  if(isStock){renderStockDashboard();}
@@ -1999,6 +2034,29 @@ function fgDownloadMonthlyPDF(){
 
 async function fgApproveMonthly(unitNo,month){const userInfo=await sb.auth.getUser();if(!userInfo.data.user)throw Error('Sesi login tidak ditemukan.');const roleCheck=await sb.from('app_user_roles').select('role').eq('email',userInfo.data.user.email).maybeSingle();if(roleCheck.error)throw roleCheck.error;const role=String(roleCheck.data?.role||'').toLowerCase();if(!['admin','supervisor logistics'].includes(role)){alert('Hanya Supervisor Logistics yang ditetapkan atau Admin berwenang melakukan approval. Tetapkan role Supervisor Logistics pada akun yang berwenang.');return;}const approvedAt=new Date().toISOString();const r=await sb.from('forklift_monthly_audits').upsert({unit_no:unitNo,audit_month:month+'-01',status:'APPROVED',approved_by:userInfo.data.user.id,approved_at:approvedAt},{onConflict:'unit_no,audit_month'}).select('id').single();if(r.error){alert('Approval gagal: '+r.error.message);return;}const h=await sb.from('forklift_audit_approvals').insert({audit_id:r.data.id,approver_id:userInfo.data.user.id,approval_status:'APPROVED',approved_at:approvedAt});if(h.error){alert('Status audit tersimpan, tetapi riwayat approval gagal: '+h.error.message);return;}alert('Audit bulanan berhasil di-approve.');await fgBuildMonthlyAudit();}
 
+// MANPOWER ABSENCE CONTROL — independent Supabase module
+let maRowsCache=[];
+function maSection(id,btn){['maDashboard','maInput','maList','maReport'].forEach(x=>$(x)?.classList.toggle('hidden',x!==id));document.querySelectorAll('.ma-tabs button').forEach(x=>x.classList.remove('active'));if(btn)btn.classList.add('active');if(id==='maDashboard')maLoadDashboard();}
+function maToday(){return new Date().toLocaleDateString('en-CA')}
+function maToggleFm(){const v=document.querySelector('input[name="maNotice"]:checked')?.value;$('maFmFields').classList.toggle('hidden',v!=='Sudah izin ke FM')}
+function maToggleDoc(){const v=$('maDocStatus').value;$('maDocFields').classList.toggle('hidden',v!=='Menunggu Dokumen'&&v!=='Dokumen Lengkap')}
+function maResetForm(){['maPic','maArea','maReason','maFmName','maNoticeDetail','maDocNo','maNote'].forEach(id=>$(id).value='');$('maDocFile').value='';$('maDate').value=maToday();$('maDocStatus').value='Menunggu Dokumen';document.querySelector('input[name="maNotice"][value="Sudah izin ke FM"]').checked=true;maToggleFm();maToggleDoc();}
+async function maInit(){if(!$('maDate'))return;$('maDate').value=$('maDate').value||maToday();$('maDashDate').value=$('maDashDate').value||maToday();$('maListDate').value=$('maListDate').value||maToday();$('maMonth').value=$('maMonth').value||maToday().slice(0,7);await maLoadPics();await maLoadDashboard();}
+async function maLoadPics(){const sel=$('maPic');if(!sel)return;const {data,error}=await sb.from('delivery_pics').select('pic_name').order('pic_name');if(error)throw error;sel.innerHTML='<option value="">Pilih nama MP</option>'+(data||[]).filter(x=>x.pic_name).map(x=>`<option>${esc(x.pic_name)}</option>`).join('');}
+async function maUploadEvidence(rowId){const f=$('maDocFile').files?.[0];if(!f)return null;const ext=(f.name.split('.').pop()||'jpg').toLowerCase();const path=`${rowId}/${Date.now()}.${ext}`;const {error}=await sb.storage.from('manpower-absence').upload(path,f,{upsert:false,contentType:f.type||'application/octet-stream'});if(error)throw error;return path;}
+async function maSaveAbsence(){if(appRole!=='admin'){alert('Hanya Admin yang dapat input ketidakhadiran.');return;}const date=$('maDate').value,area=$('maArea').value,pic=$('maPic').value,reason=$('maReason').value;if(!date||!area||!pic||!reason){alert('Tanggal, area, nama MP, dan alasan wajib diisi.');return;}const notice=document.querySelector('input[name="maNotice"]:checked')?.value||'Tidak ada informasi';const docStatus=$('maDocStatus').value;const docNo=$('maDocNo').value.trim();const file=$('maDocFile').files?.[0];if(docStatus==='Dokumen Lengkap'&&!docNo&&!file){alert('Dokumen lengkap memerlukan nomor surat atau file bukti.');return;}const payload={absence_date:date,area,mp_name:pic,reason,notice_status:notice,fm_name:notice==='Sudah izin ke FM'?$('maFmName').value.trim():null,notice_channel:notice==='Sudah izin ke FM'?$('maChannel').value:null,notice_detail:notice==='Sudah izin ke FM'?$('maNoticeDetail').value.trim():null,document_status:docStatus,document_type:docStatus!=='Tidak Memerlukan Dokumen'?$('maDocType').value:null,document_number:docNo||null,admin_note:$('maNote').value.trim()||null,created_by:(await sb.auth.getUser()).data.user?.id};try{const {data,error}=await sb.from('manpower_absences').insert(payload).select().single();if(error)throw error;if(file){const path=await maUploadEvidence(data.id);const up=await sb.from('manpower_absences').update({document_path:path}).eq('id',data.id);if(up.error)throw up.error;}$('maInputMsg').innerHTML='<div class="notice">Data ketidakhadiran berhasil disimpan.</div>';maResetForm();await maLoadDashboard();}catch(e){alert('Gagal menyimpan. Pastikan SQL dan Storage Manpower Absence sudah disiapkan. '+(e.message||e));}}
+async function maFetch(date,area=''){let q=sb.from('manpower_absences').select('*').eq('absence_date',date).order('created_at',{ascending:false});if(area)q=q.eq('area',area);const {data,error}=await q;if(error)throw error;return data||[];}
+function maStatusChip(r){if(r.document_status==='Dokumen Lengkap')return '<span class="ma-chip ok">Dokumen Lengkap</span>';if(r.notice_status==='Tidak ada informasi')return '<span class="ma-chip red">Belum Ada Info</span>';return '<span class="ma-chip">Menunggu Dokumen</span>';}
+async function maLoadDashboard(){if(!sb||!$('maDashDate'))return;try{const rows=await maFetch($('maDashDate').value||maToday());maRowsCache=rows;$('maTotal').textContent=rows.length;$('maComplete').textContent=rows.filter(x=>x.document_status==='Dokumen Lengkap'||x.document_status==='Tidak Memerlukan Dokumen').length;$('maPending').textContent=rows.filter(x=>x.document_status==='Menunggu Dokumen').length;$('maNoInfo').textContent=rows.filter(x=>x.notice_status==='Tidak ada informasi').length;const areas=['FG','CKD','ENVIGO'];$('maAreaSummary').innerHTML=`<table class="ma-table"><thead><tr><th>Area</th><th>Tidak masuk</th><th>Lengkap</th><th>Menunggu</th></tr></thead><tbody>${areas.map(a=>{const z=rows.filter(x=>x.area===a);return `<tr><th>${a}</th><td>${z.length}</td><td>${z.filter(x=>x.document_status!=='Menunggu Dokumen').length}</td><td>${z.filter(x=>x.document_status==='Menunggu Dokumen').length}</td></tr>`}).join('')}</tbody></table>`;}catch(e){$('maAreaSummary').innerHTML=`<div class="notice err">${esc(e.message||e)}</div>`;}}
+async function maLoadList(){try{const rows=await maFetch($('maListDate').value||maToday(),$('maListArea').value);maRowsCache=rows;$('maListRows').innerHTML=rows.map(r=>`<div class="ma-row"><div><b>${esc(r.mp_name)}</b><small>${esc(r.area)} · ${esc(r.reason)} · ${r.notice_status==='Sudah izin ke FM'?'Izin ke FM':'Belum ada informasi'}</small><small>${esc(r.document_type||'Tanpa dokumen')} ${r.document_number?'· No. '+esc(r.document_number):''}</small></div><div>${maStatusChip(r)}<button class="secondary smallbtn" style="margin-top:6px" onclick="maOpenDetail('${r.id}')">DETAIL</button></div></div>`).join('')||'<div class="notice">Tidak ada data ketidakhadiran pada tanggal ini.</div>';}catch(e){$('maListRows').innerHTML=`<div class="notice err">${esc(e.message||e)}</div>`;}}
+async function maOpenDetail(id){const r=maRowsCache.find(x=>x.id===id)||(await sb.from('manpower_absences').select('*').eq('id',id).single()).data;if(!r)return;window.maCurrent=r;let fileUrl='';if(r.document_path){const u=await sb.storage.from('manpower-absence').createSignedUrl(r.document_path,900);fileUrl=u.data?.signedUrl||'';}$('maDetailBody').innerHTML=`<p><b>${esc(r.mp_name)}</b> · ${esc(r.area)} · ${esc(r.absence_date)}</p><p>Alasan: ${esc(r.reason)}<br>Pemberitahuan: ${esc(r.notice_status)}<br>FM: ${esc(r.fm_name||'-')}<br>Media: ${esc(r.notice_channel||'-')}<br>Status dokumen: ${esc(r.document_status)}<br>Jenis: ${esc(r.document_type||'-')}<br>Nomor: ${esc(r.document_number||'-')}</p>${fileUrl?`<a href="${fileUrl}" target="_blank" rel="noopener">Lihat dokumen</a>`:''}<div class="ma-detail-actions"><button onclick="maUpdateDocument()">UPDATE DOKUMEN</button><button class="secondary" onclick="maRecordSP()">CATAT SP</button></div><div id="maDetailMsg"></div>`;$('maDetailModal').classList.remove('hidden');}
+function maCloseDetail(){$('maDetailModal').classList.add('hidden')}
+async function maUpdateDocument(){if(appRole!=='admin'){alert('Hanya Admin.');return;}const r=window.maCurrent;const no=prompt('Nomor surat (kosongkan jika hanya upload):',r.document_number||'');if(no===null)return;const status=prompt('Status dokumen: ketik LENGKAP atau MENUNGGU','LENGKAP');if(!status)return;let path=r.document_path;try{const f=await maPickFile();if(f){const ext=(f.name.split('.').pop()||'jpg').toLowerCase();path=`${r.id}/${Date.now()}.${ext}`;const up=await sb.storage.from('manpower-absence').upload(path,f);if(up.error)throw up.error;}const complete=status.toUpperCase()==='LENGKAP';const {error}=await sb.from('manpower_absences').update({document_number:no.trim()||null,document_status:complete?'Dokumen Lengkap':'Menunggu Dokumen',document_path:path,verified_by:(await sb.auth.getUser()).data.user?.id,verified_at:complete?new Date().toISOString():null}).eq('id',r.id);if(error)throw error;alert('Dokumen diperbarui.');maCloseDetail();await maLoadList();await maLoadDashboard();}catch(e){alert(e.message||e);}}
+function maPickFile(){return new Promise(resolve=>{const i=document.createElement('input');i.type='file';i.accept='image/*,.pdf';i.onchange=()=>resolve(i.files?.[0]||null);i.click();});}
+async function maRecordSP(){if(appRole!=='admin'){alert('Hanya Admin yang dapat mencatat SP.');return;}const r=window.maCurrent;const type=prompt('Jenis SP (SP1 / SP2 / SP3):','SP1');if(!type)return;if(!['SP1','SP2','SP3'].includes(type.toUpperCase())){alert('Jenis SP harus SP1, SP2, atau SP3.');return;}const no=prompt('Nomor dokumen SP:','');if(no===null)return;const note=prompt('Catatan / dasar penerbitan SP:','');if(note===null)return;const {error}=await sb.from('manpower_absence_sp').insert({absence_id:r.id,mp_name:r.mp_name,sp_type:type.toUpperCase(),sp_number:no||null,sp_note:note||null,issued_by:(await sb.auth.getUser()).data.user?.id});if(error){alert('Gagal mencatat SP: '+error.message);return;}alert('Riwayat SP berhasil dicatat.');}
+async function maLoadReport(){if(!sb||!$('maMonth'))return;const month=$('maMonth').value||maToday().slice(0,7);const start=month+'-01';const end=new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).toLocaleDateString('en-CA');try{const {data,error}=await sb.from('manpower_absences').select('*').gte('absence_date',start).lte('absence_date',end).order('absence_date');if(error)throw error;const rows=data||[];const areas=['FG','CKD','ENVIGO'];$('maReportSummary').innerHTML=`<div class="ma-stats"><div class="ma-stat red"><b>${rows.length}</b><span>Total kejadian</span></div><div class="ma-stat green"><b>${rows.filter(x=>x.document_status!=='Menunggu Dokumen').length}</b><span>Dokumen lengkap / tidak perlu</span></div><div class="ma-stat orange"><b>${rows.filter(x=>x.document_status==='Menunggu Dokumen').length}</b><span>Menunggu dokumen</span></div><div class="ma-stat blue"><b>${new Set(rows.map(x=>x.mp_name)).size}</b><span>MP berbeda</span></div></div><table class="ma-table"><thead><tr><th>Area</th><th>Kejadian</th><th>Lengkap</th><th>Menunggu</th></tr></thead><tbody>${areas.map(a=>{const z=rows.filter(x=>x.area===a);return `<tr><th>${a}</th><td>${z.length}</td><td>${z.filter(x=>x.document_status!=='Menunggu Dokumen').length}</td><td>${z.filter(x=>x.document_status==='Menunggu Dokumen').length}</td></tr>`}).join('')}</tbody></table><h4>Rekap per MP</h4>${[...new Set(rows.map(x=>x.mp_name))].map(n=>{const z=rows.filter(x=>x.mp_name===n);return `<div class="ma-row"><div><b>${esc(n)}</b><small>${esc(z[0].area)} · ${z.length} hari tidak masuk</small></div><span class="ma-chip">${z.filter(x=>x.document_status==='Menunggu Dokumen').length} menunggu</span></div>`}).join('')||'<p class="muted">Belum ada data pada bulan ini.</p>'}`;}catch(e){$('maReportSummary').innerHTML=`<div class="notice err">${esc(e.message||e)}</div>`;}}
+async function maShareDailyImage(){const date=$('maDashDate').value||maToday();const rows=await maFetch(date);const c=document.createElement('canvas');c.width=1000;c.height=Math.max(650,300+rows.length*68);const x=c.getContext('2d');x.fillStyle='#f3f7fc';x.fillRect(0,0,c.width,c.height);x.fillStyle='#123e70';x.fillRect(0,0,c.width,150);x.fillStyle='#fff';x.font='bold 38px Arial';x.fillText('MANPOWER ABSENCE REPORT',42,62);x.font='24px Arial';x.fillText('PT KAYABA INDONESIA  |  '+new Date(date+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'}),42,108);const complete=rows.filter(r=>r.document_status!=='Menunggu Dokumen').length,pending=rows.length-complete,noInfo=rows.filter(r=>r.notice_status==='Tidak ada informasi').length;x.fillStyle='#fff';x.fillRect(35,180,930,105);x.fillStyle='#152b45';x.font='bold 28px Arial';x.fillText(`TIDAK MASUK: ${rows.length}     LENGKAP: ${complete}     MENUNGGU: ${pending}     TANPA INFO: ${noInfo}`,55,244);let y=345;x.fillStyle='#123e70';x.font='bold 23px Arial';x.fillText('NAMA MP',45,y);x.fillText('AREA',490,y);x.fillText('ALASAN / STATUS',620,y);y+=24;for(const r of rows){x.fillStyle='#fff';x.fillRect(35,y,930,58);x.fillStyle='#18283b';x.font='bold 22px Arial';x.fillText(r.mp_name.slice(0,28),48,y+36);x.font='20px Arial';x.fillText(r.area,500,y+36);x.fillText((r.reason+' · '+(r.document_status==='Dokumen Lengkap'?'Lengkap':r.document_status==='Menunggu Dokumen'?'Menunggu surat':r.notice_status==='Tidak ada informasi'?'Tanpa info':'Tidak perlu surat')).slice(0,38),620,y+36);y+=66;}x.fillStyle='#123e70';x.fillRect(35,y+12,930,54);x.fillStyle='#fff';x.font='bold 19px Arial';x.fillText('Status mangkir tidak ditetapkan otomatis. Perlu klarifikasi dan keputusan berwenang.',52,y+46);const blob=await new Promise(res=>c.toBlob(res,'image/png'));const file=new File([blob],`Manpower-Absence-${date}.png`,{type:'image/png'});if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:'Manpower Absence Report'});}catch(e){if(e.name!=='AbortError')alert(e.message||e);}}else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;a.click();alert('Gambar diunduh. Silakan lampirkan ke WhatsApp.');}}
+
 async function showDashboardHome(){
  await stopActiveScanner();
  document.querySelectorAll('.panel').forEach(x=>x.classList.add('hidden'));
@@ -2029,7 +2087,7 @@ async function showTab(t){
  updateDashboardMode(t);
  const onMaster=t==='master';
  // Dashboard monitoring harus mengikuti mode yang dipilih.
- // Jangan membuka kembali kartu Delivery saat tab Cekstok Ingot aktif.
+ // Jangan membuka kembali kartu Delivery saat tab Stock Taking aktif.
  $('deliveryMonitoringCard')?.classList.toggle('hidden', onMaster || t!=='delivery');
  $('stockMonitoringCard')?.classList.toggle('hidden', onMaster || t!=='stock');
  $('recentHistoryCard')?.classList.toggle('hidden',onMaster || t==='stock');
@@ -2048,6 +2106,7 @@ async function showTab(t){
  if(t==='supplier'){await swInit();}
  if(t==='stoPart'){await spInit(); requestAnimationFrame(()=>window.scrollTo({top:0,behavior:'smooth'}));}
  if(t==='forkliftGemba'){fgInit(); target.scrollIntoView({behavior:'smooth',block:'start'});}
+ if(t==='manpowerAbsence'){maInit();target.scrollIntoView({behavior:'smooth',block:'start'});}
  if(t==='emptyPallet'){ $('epDate').value=$('epDate').value||new Date().toLocaleDateString('en-CA'); await epLoadPicsForSTO(); await epLoadHistory(); if(appRole==='admin')await epLoadMaster(); }
  if(t==='archive'){
   showArchiveType('home');
@@ -2249,7 +2308,7 @@ async function saveDelivery(){
   if(result.error){if(result.error.code==='23505')throw Error('Barcode '+q+' sudah pernah digunakan pada tanggal '+date+', '+shift+', PIC '+pic+'. Barcode boleh digunakan jika tanggal, shift, atau PIC berbeda.');throw result.error;}
   const wasEdit=!!editId;if(!wasEdit){pendingNewBatchNo=null;pendingNewBatchContext=null;$('saveDeliveryBtn').disabled=false;$('saveDeliveryBtn').textContent='SAVE PART DELIVERY';$('activeBatchNotice').innerHTML='';}cancelDeliveryEdit();
   if(!wasEdit){$('dWeight').value='';$('dQr').value='';}
-  if(wasEdit){msg('dMsg','Perubahan BON INGOT berhasil disimpan.');}else{
+  if(wasEdit){msg('dMsg','Perubahan BON Produksi berhasil disimpan.');}else{
    const {data:savedRows,error:sumError}=await sb.from('delivery_records')
     .select('id,weight_kg').eq('session_id',sid);
    if(sumError)throw sumError;
@@ -2273,7 +2332,7 @@ async function saveStock(){
  try{
   const w=Number($('sWeight').value),q=$('sQr').value.trim(),m=$('sModel').value,date=$('sDate').value,shift=$('sSession').value;
   if(!m||!q||!Number.isFinite(w)||w<=0)throw Error('Pilih model, isi berat valid, dan scan QR.');
-  if(!date||!shift)throw Error('Tanggal dan Shift Cekstok Ingot wajib dipilih.');
+  if(!date||!shift)throw Error('Tanggal dan Shift Stock Taking wajib dipilih.');
   const {data:duplicate,error:checkError}=await sb.from('stock_taking_records')
    .select('id').eq('sto_date',date).eq('sto_shift',shift).eq('qr_code',q).limit(1);
   if(checkError)throw checkError;
@@ -2288,7 +2347,7 @@ async function saveStock(){
   $('sWeight').value='';$('sQr').value='';
   await refreshStockDisplay();
   showStockSavedPopup(modelName,w,q);
- }catch(e){showMessagePopup(e.message||'Gagal menyimpan Cekstok Ingot.',true)}
+ }catch(e){showMessagePopup(e.message||'Gagal menyimpan Stock Taking.',true)}
 }
 async function addModel(){if(appRole!=='admin'){msg('mMsg','Hanya Admin yang dapat mengelola Master Model.',true);return}let code=$('newModel').value.trim().toUpperCase(),name=$('newName').value.trim()||code;if(!code){msg('mMsg','Kode model wajib diisi.',true);return}let {error}=await sb.from('part_models').insert({model_code:code,model_name:name});if(error){msg('mMsg',error.message,true);return}$('newModel').value='';$('newName').value='';msg('mMsg','Model berhasil ditambahkan.');await loadModels()}
 function localDateKey(){
@@ -2424,7 +2483,7 @@ function renderStockHistory(){
  if($('stockSelectAll'))$('stockSelectAll').checked=allSelected;
 
  if(!rows.length){
-  box.innerHTML='<p class="muted">Belum ada data Cekstok Ingot untuk tanggal dan shift ini.</p>';
+  box.innerHTML='<p class="muted">Belum ada data Stock Taking untuk tanggal dan shift ini.</p>';
   return;
  }
 
@@ -2485,13 +2544,13 @@ function toggleAllStockRows(checked){
 async function deleteStockRow(id){
  const row=(cachedStock||[]).find(r=>String(r.id)===String(id));
  if(!row)return;
- if(appRole!=='admin'&&String(row.created_by)!==String(user?.id)){showMessagePopup('Anda hanya dapat menghapus data Cekstok Ingot milik sendiri.',true);return;}
- if(!await appConfirm('Hapus data Cekstok Ingot ini?'))return;
+ if(appRole!=='admin'&&String(row.created_by)!==String(user?.id)){showMessagePopup('Anda hanya dapat menghapus data Stock Taking milik sendiri.',true);return;}
+ if(!await appConfirm('Hapus data Stock Taking ini?'))return;
  const {error}=await sb.from('stock_taking_records').delete().eq('id',id);
  if(error){showMessagePopup('Gagal menghapus data: '+error.message,true);return;}
  selectedStockRows.delete(String(id));
  await refreshStockDisplay();
- showMessagePopup('Data Cekstok Ingot berhasil dihapus.',false);
+ showMessagePopup('Data Stock Taking berhasil dihapus.',false);
 }
 async function deleteSelectedStockRows(){
  const ids=[...selectedStockRows];
@@ -2499,23 +2558,23 @@ async function deleteSelectedStockRows(){
  const visible=getVisibleStockRows();
  const allowed=visible.filter(r=>ids.includes(String(r.id))&&(appRole==='admin'||String(r.created_by)===String(user?.id)));
  if(!allowed.length){showMessagePopup('Tidak ada data terpilih yang boleh Anda hapus.',true);return;}
- if(!await appConfirm('Hapus '+allowed.length+' data Cekstok Ingot yang dipilih?'))return;
+ if(!await appConfirm('Hapus '+allowed.length+' data Stock Taking yang dipilih?'))return;
  const {error}=await sb.from('stock_taking_records').delete().in('id',allowed.map(r=>r.id));
  if(error){showMessagePopup('Gagal menghapus data pilihan: '+error.message,true);return;}
  allowed.forEach(r=>selectedStockRows.delete(String(r.id)));
  await refreshStockDisplay();
- showMessagePopup(allowed.length+' data Cekstok Ingot berhasil dihapus.',false);
+ showMessagePopup(allowed.length+' data Stock Taking berhasil dihapus.',false);
 }
 async function deleteAllStockRows(){
  const rows=getVisibleStockRows();
  const allowed=rows.filter(r=>appRole==='admin'||String(r.created_by)===String(user?.id));
- if(!allowed.length){showMessagePopup('Tidak ada data Cekstok Ingot yang dapat dihapus pada tanggal dan shift ini.',true);return;}
- if(!await appConfirm('Hapus SEMUA '+allowed.length+' data Cekstok Ingot pada tanggal dan shift yang dipilih?'))return;
+ if(!allowed.length){showMessagePopup('Tidak ada data Stock Taking yang dapat dihapus pada tanggal dan shift ini.',true);return;}
+ if(!await appConfirm('Hapus SEMUA '+allowed.length+' data Stock Taking pada tanggal dan shift yang dipilih?'))return;
  const {error}=await sb.from('stock_taking_records').delete().in('id',allowed.map(r=>r.id));
  if(error){showMessagePopup('Gagal menghapus seluruh data: '+error.message,true);return;}
  selectedStockRows.clear();
  await refreshStockDisplay();
- showMessagePopup('Seluruh data Cekstok Ingot pada periode ini berhasil dihapus.',false);
+ showMessagePopup('Seluruh data Stock Taking pada periode ini berhasil dihapus.',false);
 }
 
 function toggleStockReportMenu(){
@@ -2524,7 +2583,7 @@ function toggleStockReportMenu(){
 function closeStockReportMenu(){const m=$('stockReportMenu');if(m)m.classList.add('hidden');}
 function getStockTakingFormData(){
  const rows=getVisibleStockRows();
- if(!rows.length){showMessagePopup('Belum ada data Cekstok Ingot untuk dibuat laporan.',true);return null;}
+ if(!rows.length){showMessagePopup('Belum ada data Stock Taking untuk dibuat laporan.',true);return null;}
  const date=$('sDate')?.value||localDateKey(),shift=$('sSession')?.value||'-';
  const grouped=new Map();
  rows.forEach(r=>{
@@ -2541,7 +2600,7 @@ function buildStockTakingFormHtml(d){
   const total=items.reduce((a,r)=>a+Number(r.weight_kg||0),0);
   sections+=`<h3 style="color:#12345a;margin:16px 0 7px">MODEL: ${esc(code)}</h3><table><thead><tr><th>No</th><th>Kode / QR</th><th>Waktu</th><th>Berat (KG)</th></tr></thead><tbody>${items.map((r,i)=>`<tr><td>${i+1}</td><td><b>${esc(r.qr_code||'-')}</b></td><td>${r.created_at?new Date(r.created_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}):'-'}</td><td>${fmtKg(r.weight_kg)}</td></tr>`).join('')}</tbody></table><div class="st-total">TOTAL BERAT ${esc(code)}: ${fmtKg(total)} KG</div>`;
  }
- return `<div class="stock-taking-print" id="stockTakingFormPrintable"><div class="st-head"><h2>CEKSTOK INGOT REPORT</h2><div>PT KAYABA INDONESIA</div><small>LOGISTICS & WAREHOUSE | PART WEIGHT MANAGEMENT CKD-RM 2026</small></div><div class="st-meta"><div><b>Tanggal STO:</b> ${dateLabel}</div><div><b>Shift:</b> ${esc(d.shift)}</div><div><b>Jumlah scan:</b> ${d.rows.length} data</div><div><b>Model:</b> ${[...d.grouped.keys()].map(esc).join(', ')}</div></div>${sections}<div class="st-foot"><b>CEKSTOK INGOT CKD-RM 2026</b><br>Logistics & Warehouse<br><small>Generated from Part Weight Management</small></div></div>`;
+ return `<div class="stock-taking-print" id="stockTakingFormPrintable"><div class="st-head"><h2>STOCK TAKING REPORT</h2><div>PT KAYABA INDONESIA</div><small>LOGISTICS & WAREHOUSE | PART WEIGHT MANAGEMENT CKD-RM 2026</small></div><div class="st-meta"><div><b>Tanggal STO:</b> ${dateLabel}</div><div><b>Shift:</b> ${esc(d.shift)}</div><div><b>Jumlah scan:</b> ${d.rows.length} data</div><div><b>Model:</b> ${[...d.grouped.keys()].map(esc).join(', ')}</div></div>${sections}<div class="st-foot"><b>STOCK TAKING CKD-RM 2026</b><br>Logistics & Warehouse<br><small>Generated from Part Weight Management</small></div></div>`;
 }
 function viewStockTakingForm(){
  closeStockReportMenu();const d=getStockTakingFormData();if(!d)return;
@@ -2574,7 +2633,7 @@ async function shareStockTakingWhatsApp(){
   canvas.width=width;canvas.height=height;
   ctx.fillStyle='#ffffff';ctx.fillRect(0,0,width,height);
   ctx.fillStyle='#12345a';ctx.fillRect(25,25,950,125);
-  ctx.fillStyle='#ffffff';ctx.textAlign='center';ctx.font='bold 34px Arial';ctx.fillText('CEKSTOK INGOT REPORT',500,75);
+  ctx.fillStyle='#ffffff';ctx.textAlign='center';ctx.font='bold 34px Arial';ctx.fillText('STOCK TAKING REPORT',500,75);
   ctx.font='bold 23px Arial';ctx.fillText('PT KAYABA INDONESIA',500,112);
   ctx.font='18px Arial';ctx.fillText('LOGISTICS & WAREHOUSE | PART WEIGHT MANAGEMENT CKD-RM 2026',500,138);
   const dateLabel=new Date(d.date+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'});
@@ -2594,15 +2653,15 @@ async function shareStockTakingWhatsApp(){
    });
    ctx.fillStyle='#fff2b7';ctx.fillRect(35,y,930,48);ctx.fillStyle='#173b67';ctx.font='bold 22px Arial';ctx.fillText('TOTAL BERAT '+code+': '+fmtKg(total)+' KG',55,y+31);y+=68;
   }
-  ctx.fillStyle='#eaf3ff';ctx.fillRect(35,y,930,65);ctx.fillStyle='#173b67';ctx.textAlign='center';ctx.font='bold 21px Arial';ctx.fillText('CEKSTOK INGOT CKD-RM 2026',500,y+27);ctx.font='17px Arial';ctx.fillText('Logistics & Warehouse',500,y+51);
+  ctx.fillStyle='#eaf3ff';ctx.fillRect(35,y,930,65);ctx.fillStyle='#173b67';ctx.textAlign='center';ctx.font='bold 21px Arial';ctx.fillText('STOCK TAKING CKD-RM 2026',500,y+27);ctx.font='17px Arial';ctx.fillText('Logistics & Warehouse',500,y+51);
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
   if(!blob)throw new Error('Gagal membuat gambar laporan.');
   const file=new File([blob],'Stock-Taking-'+d.date+'.png',{type:'image/png'});
   if(navigator.canShare&&navigator.canShare({files:[file]})){
-   await navigator.share({files:[file],title:'Cekstok Ingot Report',text:'Cekstok Ingot Report – '+dateLabel+' | '+d.shift});
+   await navigator.share({files:[file],title:'Stock Taking Report',text:'Stock Taking Report – '+dateLabel+' | '+d.shift});
   }else{
    const a=document.createElement('a');const url=URL.createObjectURL(blob);a.href=url;a.download=file.name;a.click();
-   showMessagePopup('Gambar laporan sudah diunduh. Buka WhatsApp, pilih lampiran Galeri, lalu kirim gambar Cekstok Ingot.',false);
+   showMessagePopup('Gambar laporan sudah diunduh. Buka WhatsApp, pilih lampiran Galeri, lalu kirim gambar Stock Taking.',false);
    setTimeout(()=>URL.revokeObjectURL(url),30000);
   }
  }catch(e){if(e?.name!=='AbortError')showMessagePopup('Gagal membuat/membagikan gambar: '+(e.message||e),true);}
@@ -2610,15 +2669,15 @@ async function shareStockTakingWhatsApp(){
 }
 
 async function refreshStockDisplay(){
- const box=$('stockHistoryDisplay');if(box)box.innerHTML='<p class="muted">Memuat data Cekstok Ingot...</p>';
+ const box=$('stockHistoryDisplay');if(box)box.innerHTML='<p class="muted">Memuat data Stock Taking...</p>';
  const {data,error}=await sb.from('stock_taking_records').select('*,part_models(model_code),stock_taking_periods(work_sessions(work_date,session_code))').order('created_at',{ascending:false}).limit(1000);
- if(error){if(box)box.innerHTML='<p class="bad">Gagal memuat Cekstok Ingot: '+esc(error.message)+'</p>';return;}
+ if(error){if(box)box.innerHTML='<p class="bad">Gagal memuat Stock Taking: '+esc(error.message)+'</p>';return;}
  cachedStock=data||[];
  renderStockHistory();
  renderStockDashboard();
  if($('bodStoFrom')&&!$('bodStoFrom').value){setStoBodRange(6);}
  if($('recon'))await renderRecon();
- if($('dashboardModeTitle')?.textContent==='DASHBOARD CEKSTOK INGOT')renderStockDashboard();
+ if($('dashboardModeTitle')?.textContent==='DASHBOARD STOCK TAKING')renderStockDashboard();
 }
 async function refresh(){let {data:d,error:de}=await sb.from('delivery_records').select('*,part_models(model_code),work_sessions(id,work_date,session_code,pic_name,batch_no)').order('created_at',{ascending:false}).limit(1000);if(de){console.error(de);return}cachedDelivery=d||[];render();if(!$('delivery')?.classList.contains('hidden'))await loadTodayBatchOverview();if(!$('stock')?.classList.contains('hidden'))await refreshStockDisplay()}
 function fmtKg(value){const n=Number(value||0);return n.toFixed(3).replace(/\.?0+$/,'');}
@@ -2820,7 +2879,7 @@ async function loadArchive(){
  }catch(e){box.innerHTML='<p class="bad">Gagal memuat arsip Delivery: '+esc(e.message||e)+'</p><button onclick="loadArchive()">COBA LAGI</button>';}
 }
 async function loadStockArchive(){
- const box=$('archiveStockList');if(!box)return;box.textContent='Memuat arsip Cekstok Ingot...';
+ const box=$('archiveStockList');if(!box)return;box.textContent='Memuat arsip Stock Taking...';
  try{
   const groups=new Map();
   (cachedStock||[]).forEach(r=>{const k=String(r.period_id||'tanpa-periode');if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);});
@@ -2830,12 +2889,12 @@ async function loadStockArchive(){
    const date=first.sto_date||ws.work_date||'-',shift=first.sto_shift||ws.session_code||'-';
    const total=rs.reduce((a,r)=>a+Number(r.weight_kg||0),0);
    const details=rs.map((r,i)=>`<div style="display:grid;grid-template-columns:34px 1fr 95px;gap:5px;padding:10px;border:1px solid #d7e0e8;${i?'border-top:0':''};align-items:center"><span>${i+1}</span><span><b>${esc(r.part_models?.model_code||'Model')}</b><br><small>${esc(r.qr_code||'-')}</small></span><b style="text-align:right">${fmtKg(r.weight_kg)} KG</b></div>`).join('');
-   cards.push(`<div class="modelbox" style="border:1px solid #c8e8d0;border-radius:16px;padding:14px;margin:12px 0"><b style="background:#dcfce7;color:#166534;padding:7px 12px;border-radius:9px">CEKSTOK INGOT</b><span style="float:right;color:#166534;font-weight:800">DATA STO</span>
+   cards.push(`<div class="modelbox" style="border:1px solid #c8e8d0;border-radius:16px;padding:14px;margin:12px 0"><b style="background:#dcfce7;color:#166534;padding:7px 12px;border-radius:9px">STOCK TAKING</b><span style="float:right;color:#166534;font-weight:800">DATA STO</span>
    <h3>${esc(date)} • ${esc(shift)}</h3><div style="background:#e4f8e9;padding:12px;border-radius:10px;font-size:18px;font-weight:900;color:#166534">${rs.length} PALLET • ${fmtKg(total)} KG</div>
    <div style="margin-top:12px"><div style="display:grid;grid-template-columns:34px 1fr 95px;background:#e4f8e9;color:#14532d;font-weight:800;padding:10px;border:1px solid #c8e8d0"><span>No</span><span>Model / Barcode</span><span style="text-align:right">Berat</span></div>${details}</div></div>`);
   }
-  box.innerHTML=cards.join('')||'<p class="muted">Belum ada riwayat Cekstok Ingot.</p>';
- }catch(e){box.innerHTML='<p class="bad">Gagal memuat arsip Cekstok Ingot: '+esc(e.message||e)+'</p>';}
+  box.innerHTML=cards.join('')||'<p class="muted">Belum ada riwayat Stock Taking.</p>';
+ }catch(e){box.innerHTML='<p class="bad">Gagal memuat arsip Stock Taking: '+esc(e.message||e)+'</p>';}
 }
 async function adminUnlockFromArchive(sessionId){
  if(appRole!=='admin')return;
@@ -3034,7 +3093,7 @@ async function loadStoBodReport(){
  const from=$('bodStoFrom')?.value,to=$('bodStoTo')?.value;
  if(!from||!to){out.innerHTML='<p class="bad">Pilih tanggal awal dan akhir laporan.</p>';return}
  if(from>to){out.innerHTML='<p class="bad">Tanggal awal tidak boleh melewati tanggal akhir.</p>';return}
- out.innerHTML='<p class="muted">Memuat laporan Cekstok Ingot...</p>';
+ out.innerHTML='<p class="muted">Memuat laporan Stock Taking...</p>';
  try{
   const {data:records,error:re}=await sb.from('stock_taking_records')
    .select('id,period_id,model_id,weight_kg,qr_code,created_at,part_models(model_code),stock_taking_periods(id,session_id,work_sessions(work_date,session_code))')
@@ -3048,7 +3107,7 @@ async function loadStoBodReport(){
    return d&&d>=from&&d<=to;
   });
   if(!inRange.length){
-   out.innerHTML='<div class="notice">Tidak ada data Cekstok Ingot pada periode '+stoDateLabel(from)+' s.d. '+stoDateLabel(to)+'.</div>';
+   out.innerHTML='<div class="notice">Tidak ada data Stock Taking pada periode '+stoDateLabel(from)+' s.d. '+stoDateLabel(to)+'.</div>';
    return;
   }
   const groups=new Map();
@@ -3103,10 +3162,10 @@ async function loadStoBodReport(){
   const followup=modelSummary.filter(m=>m.latest.status!=='OK').map(m=>`${m.code}: lakukan pengecekan ulang hasil scan, transaksi penerimaan/pengeluaran, dan lokasi penyimpanan.`);
   out.innerHTML=`
    <div class="bod-report-sheet" id="stoBodPrintable">
-    <div class="bod-report-head"><h2>CEKSTOK INGOT REPORT</h2><p>PART WEIGHT MANAGEMENT CKD-RM 2026 | PT KAYABA INDONESIA</p><p>LOGISTICS & WAREHOUSE</p></div>
+    <div class="bod-report-head"><h2>STOCK TAKING REPORT</h2><p>PART WEIGHT MANAGEMENT CKD-RM 2026 | PT KAYABA INDONESIA</p><p>LOGISTICS & WAREHOUSE</p></div>
     <div class="bod-report-meta">
      <div><b>Periode:</b> ${stoDateLabel(from)} – ${stoDateLabel(to)}</div>
-     <div><b>Frekuensi:</b> Cekstok Ingot Harian</div>
+     <div><b>Frekuensi:</b> Stock Taking Harian</div>
      <div><b>Scope:</b> CKD-RM (${modelSummary.map(m=>esc(m.code)).join(' & ')})</div>
      <div><b>Jumlah hari STO:</b> ${dateCount} | <b>Sesi/shift:</b> ${sessionCount}</div>
     </div>
@@ -3119,7 +3178,7 @@ async function loadStoBodReport(){
      <div><b>BAAN belum diinput:</b> ${pendingCount}</div>
      <div><b>Model yang dilaporkan:</b> ${modelSummary.length}</div>
     </div>
-    <div class="bod-report-section">DETAIL CEKSTOK INGOT HARIAN – ACTUAL vs BAAN</div>
+    <div class="bod-report-section">DETAIL STOCK TAKING HARIAN – ACTUAL vs BAAN</div>
     <table class="bod-report-table"><thead><tr><th>Tanggal</th><th>Shift</th><th>Model</th><th>Actual (KG)</th><th>BAAN (KG)</th><th>Selisih (KG)</th><th>Status</th></tr></thead><tbody>${tableRows}</tbody></table>
     <div class="bod-report-section">KESIMPULAN</div>
     <div class="bod-report-notes">${latestFindings.map(x=>'• '+esc(x)).join('<br>')}</div>
@@ -3138,7 +3197,7 @@ async function loadStoBodReport(){
 async function shareStoBodReport(){
  const report=window._stoBodReport;
  if(!report?.entries?.length){showMessagePopup('Tampilkan laporan terlebih dahulu.',true);return}
- const lines=['PT KAYABA INDONESIA','BOD REPORT – DAILY CEKSTOK INGOT vs BAAN',
+ const lines=['PT KAYABA INDONESIA','BOD REPORT – DAILY STOCK TAKING vs BAAN',
   'Periode: '+stoDateLabel(report.from)+' s.d. '+stoDateLabel(report.to),''];
  const ids=[...new Set(report.entries.map(x=>x.modelId))];
  ids.forEach(id=>{
@@ -3156,7 +3215,7 @@ async function shareStoBodReport(){
  lines.push('','Part Weight Management CKD-RM 2026');
  const text=lines.join('\n');
  try{
-  if(navigator.share)await navigator.share({title:'BOD Cekstok Ingot Report',text});
+  if(navigator.share)await navigator.share({title:'BOD Stock Taking Report',text});
   else window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank');
  }catch(e){if(e?.name!=='AbortError')showMessagePopup('Gagal membuka menu berbagi: '+(e.message||e),true)}
 }
@@ -3230,7 +3289,7 @@ async function buildStockTakingReportImage({date,shift,dateLabel,submittedAt,sum
  ctx.fillStyle='#102b50';ctx.fillRect(0,0,width,170);
  ctx.fillStyle='#f7c843';ctx.fillRect(0,164,width,7);
  txt('PT KAYABA INDONESIA',pad,55,26,'#cfe5ff','700');
- txt('CEKSTOK INGOT REPORT',pad,112,48,'#ffffff','800');
+ txt('STOCK TAKING REPORT',pad,112,48,'#ffffff','800');
  txt('Part Weight Management  |  Logistics & Warehouse',pad,148,22,'#dcecff','500');
  // Metadata
  let y=205;
@@ -3255,7 +3314,7 @@ async function buildStockTakingReportImage({date,shift,dateLabel,submittedAt,sum
   vals.forEach((v,i)=>txt(v,(cols[i]+cols[i+1])/2,y+37,23,i===3&&status==='NG'?'#c62828':(i===4?(status==='OK'?'#16803c':'#c62828'):'#102b50'),'800','center'));
   y+=58;
  });
- y+=36;txt('DETAIL CEKSTOK INGOT',pad,y,28,'#123e70','800');y+=20;
+ y+=36;txt('DETAIL STOCK TAKING',pad,y,28,'#123e70','800');y+=20;
  summaries.forEach(g=>{
   y+=18;round(pad,y,width-pad*2,modelHeaderH,12,'#dcecff','#b8d4f0');
   txt('MODEL: '+g.code,pad+20,y+42,25,'#123e70','800');
@@ -3280,7 +3339,7 @@ async function buildStockTakingReportImage({date,shift,dateLabel,submittedAt,sum
  });
  round(pad,y,width-pad*2,78,14,'#e4f6eb','#b9e4c8');
  txt('✓  APPROVE DIGITAL',pad+22,y+34,25,'#13723b','800');
- txt('Cekstok Ingot Report  •  Logistics & Warehouse - CKD Ingot',pad+22,y+61,17,'#315c45','600');
+ txt('Stock Taking Report  •  Logistics & Warehouse - CKD Ingot',pad+22,y+61,17,'#315c45','600');
  return await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
 }
 
@@ -3289,12 +3348,12 @@ async function submitStockTakingWhatsApp(){
   const date=$('sDate')?.value||localDateKey();
   const shift=$('sSession')?.value||'';
   const rows=getVisibleStockRows();
-  if(!rows.length)throw Error('Belum ada data Cekstok Ingot untuk tanggal dan shift yang dipilih.');
+  if(!rows.length)throw Error('Belum ada data Stock Taking untuk tanggal dan shift yang dipilih.');
   const sid=await getSession(date,shift);
   const {data:period,error:periodError}=await sb.from('stock_taking_periods')
    .select('id').eq('session_id',sid).maybeSingle();
   if(periodError)throw periodError;
-  if(!period)throw Error('Periode Cekstok Ingot belum tersedia.');
+  if(!period)throw Error('Periode Stock Taking belum tersedia.');
   const {data:balances,error:balanceError}=await sb.from('stock_baan_balances')
    .select('*').eq('period_id',period.id);
   if(balanceError)throw balanceError;
@@ -3321,9 +3380,9 @@ async function submitStockTakingWhatsApp(){
   const blob=await buildStockTakingReportImage({date,shift,dateLabel,submittedAt,summaries});
   if(!blob)throw Error('Gagal membuat gambar laporan.');
   const file=new File([blob],'Stock-Taking-Report-'+date+'-Shift-'+shift.replace(/\s+/g,'-')+'.png',{type:'image/png'});
-  const shareText='PT KAYABA INDONESIA\\nCEKSTOK INGOT REPORT\\n'+dateLabel+' | '+shift+' | '+submittedAt+'\\nLaporan Cekstok Ingot Actual vs BAAN terlampir.';
+  const shareText='PT KAYABA INDONESIA\\nSTOCK TAKING REPORT\\n'+dateLabel+' | '+shift+' | '+submittedAt+'\\nLaporan Stock Taking Actual vs BAAN terlampir.';
   if(navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
-   await navigator.share({title:'Cekstok Ingot Report',text:shareText,files:[file]});
+   await navigator.share({title:'Stock Taking Report',text:shareText,files:[file]});
   }else{
    const url=URL.createObjectURL(blob);
    const a=document.createElement('a');a.href=url;a.download=file.name;a.click();
@@ -3331,12 +3390,12 @@ async function submitStockTakingWhatsApp(){
    showMessagePopup('Gambar laporan berhasil dibuat dan diunduh. Silakan lampirkan gambar tersebut ke WhatsApp.',false);
   }
  }catch(e){
-  if(e?.name!=='AbortError')showMessagePopup(e.message||'Gagal submit laporan Cekstok Ingot.',true);
+  if(e?.name!=='AbortError')showMessagePopup(e.message||'Gagal submit laporan Stock Taking.',true);
  }
 }
 
 async function saveBaan(pid,mid){if(appRole!=='admin'){alert('Hanya Admin yang dapat mengubah saldo BAAN.');return}let v=Number($('baan_'+mid).value);if(!Number.isFinite(v)||v<0){alert('Isi saldo BAAN yang valid');return}let {error}=await sb.from('stock_baan_balances').upsert({period_id:pid,model_id:mid,baan_weight_kg:v,updated_by:user.id},{onConflict:'period_id,model_id'});if(error){alert(error.message);return}await refresh()}
-function exportCsv(){let lines=[['Module','Date','Shift','PIC','Model','Unique QR','Weight KG']];cachedDelivery.forEach(r=>lines.push(['Delivery',r.work_sessions?.work_date,r.work_sessions?.session_code,r.pic_name,r.part_models?.model_code,r.qr_code,r.weight_kg]));cachedStock.forEach(r=>lines.push(['Cekstok Ingot',r.stock_taking_periods?.work_sessions?.work_date,r.stock_taking_periods?.work_sessions?.session_code,'',r.part_models?.model_code,r.qr_code,r.weight_kg]));let csv=lines.map(a=>a.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');let blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='part-weight-report.csv';a.click();URL.revokeObjectURL(a.href)}
+function exportCsv(){let lines=[['Module','Date','Shift','PIC','Model','Unique QR','Weight KG']];cachedDelivery.forEach(r=>lines.push(['Delivery',r.work_sessions?.work_date,r.work_sessions?.session_code,r.pic_name,r.part_models?.model_code,r.qr_code,r.weight_kg]));cachedStock.forEach(r=>lines.push(['Stock Taking',r.stock_taking_periods?.work_sessions?.work_date,r.stock_taking_periods?.work_sessions?.session_code,'',r.part_models?.model_code,r.qr_code,r.weight_kg]));let csv=lines.map(a=>a.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');let blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='part-weight-report.csv';a.click();URL.revokeObjectURL(a.href)}
 async function stopActiveScanner(){
  const reader=$('reader');
  if(qrScanner){
@@ -4096,7 +4155,7 @@ async function epSaveStandard(){const supplier_id=$('epStdSupplier').value,palle
 async function epToggleMaster(table,id,is_active){const r=await sb.from(table).update({is_active}).eq('id',id);if(r.error)return showMessagePopup(r.error.message,true);await epLoadMaster();}
 </script><div id="stockTakingFormModal" class="modal hidden" style="position:fixed;inset:0;z-index:2000;background:#0009;overflow:auto;padding:16px">
  <div style="max-width:940px;margin:20px auto;background:#f3f6fa;border-radius:14px;padding:12px">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>PREVIEW FORM CEKSTOK INGOT</b><button class="secondary" onclick="closeStockTakingForm()">TUTUP</button></div>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>PREVIEW FORM STOCK TAKING</b><button class="secondary" onclick="closeStockTakingForm()">TUTUP</button></div>
   <div id="stockTakingFormPreview"></div>
  </div>
 </div>
