@@ -1734,7 +1734,22 @@ header small{font-size:13px!important;line-height:1.1!important}
   <div class="ma-form-grid"><div><label>Tanggal</label><input id="maListDate" type="date" onchange="maLoadList()"></div><div><label>Area</label><select id="maListArea" onchange="maLoadList()"><option value="">Semua Area</option><option>FG</option><option>CKD</option><option>ENVIGO</option></select></div></div><div id="maListRows">Belum ada data.</div>
  </div></section>
  <section id="maReport" class="hidden"><div class="card"><h3>Laporan Bulanan</h3><label>Pilih bulan</label><input id="maMonth" type="month" onchange="maLoadReport()"><div id="maReportSummary"></div><button class="ma-primary" onclick="maShareDailyImage()">💬 KIRIM WHATSAPP SUMMARY (GAMBAR)</button><small class="muted">Gambar dibuat dari data harian yang dipilih pada dashboard.</small></div></section>
- <div id="maDetailModal" class="ma-modal hidden"><div class="ma-modal-card"><div class="topline"><h3 style="margin:0">Detail Ketidakhadiran</h3><button class="secondary smallbtn" onclick="maCloseDetail()">TUTUP</button></div><div id="maDetailBody"></div></div></div>
+ 
+<div id="maConfirmSaveModal" class="ma-confirm-overlay hidden" onclick="if(event.target===this)maCloseSaveConfirm()">
+ <div class="ma-confirm-card">
+  <div class="ma-confirm-head"><span>☑</span><b>Konfirmasi Simpan Data</b><button type="button" onclick="maCloseSaveConfirm()">✕</button></div>
+  <div class="ma-confirm-content">
+   <div class="ma-confirm-intro">Pastikan informasi ketidakhadiran berikut sudah benar.</div>
+   <div id="maConfirmSummary"></div>
+   <div class="ma-confirm-question">Simpan data ini ke SYSTEM CKD?</div>
+   <div class="ma-confirm-actions">
+    <button type="button" class="secondary" onclick="maCloseSaveConfirm()">BATAL</button>
+    <button type="button" class="ma-primary" id="maConfirmSaveBtn" onclick="maConfirmSaveAbsence()">✓ YA, SIMPAN</button>
+   </div>
+  </div>
+ </div>
+</div>
+<div id="maDetailModal" class="ma-modal hidden"><div class="ma-modal-card"><div class="topline"><h3 style="margin:0">Detail Ketidakhadiran</h3><button class="secondary smallbtn" onclick="maCloseDetail()">TUTUP</button></div><div id="maDetailBody"></div></div></div>
 <div id="maDocUpdateModal" class="ma-doc-modal hidden" onclick="if(event.target===this)maCloseDocUpdate()">
  <div class="ma-doc-card">
   <div class="ma-doc-head"><span style="font-size:28px">📄</span><div style="flex:1"><h3>Update Dokumen Ketidakhadiran</h3><small>Perbarui surat dokter atau surat cuti</small></div><button class="secondary smallbtn" onclick="maCloseDocUpdate()">✕</button></div>
@@ -2104,7 +2119,69 @@ async function maUploadEvidence(rowId){const f=$('maDocFile').files?.[0];if(!f)r
 function maToggleSickCondition(){/* Perkiraan tanggal kembali boleh kosong jika belum diketahui. */}
 function maOpenSickPanel(show){$('maSickPanel')?.classList.toggle('hidden',!show)}
 async function maUpdateSickEpisode(){if(appRole!=='admin'){alert('Hanya Admin.');return;}const r=window.maCurrent;if(!r)return;const condition=prompt('Kondisi sakit (Rawat Jalan / Rawat Inap / Sakit Berkelanjutan):',r.sick_condition||'Sakit Berkelanjutan');if(condition===null)return;const expected=prompt('Perkiraan tanggal kembali (YYYY-MM-DD), kosongkan jika belum diketahui:',r.sick_expected_return||'');if(expected===null)return;const note=prompt('Catatan perkembangan kondisi:',r.sick_note||'');if(note===null)return;const care=prompt('Status (Masih Sakit / Perlu Konfirmasi Perpanjangan / Sudah Kembali Bekerja):',r.sick_episode_status||'Masih Sakit');if(care===null)return;const actual=care==='Sudah Kembali Bekerja'?prompt('Tanggal kembali bekerja (YYYY-MM-DD):',maToday()):null;if(care==='Sudah Kembali Bekerja'&&actual===null)return;const payload={sick_condition:condition,sick_expected_return:expected||null,sick_note:note||null,sick_episode_status:care,sick_actual_return:actual||null,sick_last_updated:new Date().toISOString()};const {error}=await sb.from('manpower_absences').update(payload).eq('id',r.id);if(error){alert('Gagal memperbarui kondisi sakit: '+error.message);return;}Object.assign(r,payload);window.maCurrent=r;await maLoadDashboard();await maLoadList();await maOpenDetail(r.id);}
-async function maSaveAbsence(){if(appRole!=='admin'){alert('Hanya Admin yang dapat input ketidakhadiran.');return;}const date=$('maDate').value,area=$('maArea').value,pic=$('maPic').value,reason=$('maReason').value;if(!date||!area||!pic||!reason){alert('Tanggal, area, nama MP, dan alasan wajib diisi.');return;}const selectedMp=$('maPic').selectedOptions[0];const mpNpk=selectedMp?.dataset.npk||null,mpLine=selectedMp?.dataset.line||null;const reasonNotice=reason==='Cuti Terencana'||reason==='Sakit'?'Tidak wajib':reason==='Tidak Ada Pemberitahuan'?'Tidak ada informasi':null;const notice=reasonNotice||document.querySelector('input[name="maNotice"]:checked')?.value||'Tidak ada informasi';if(reason==='Izin Mendadak'&&notice==='Sudah izin ke FM'&&!$('maFmName').value.trim()){alert('Nama FM yang dihubungi wajib diisi untuk izin mendadak.');return;}const docStatus=$('maDocStatus').value;const docNo=$('maDocNo').value.trim();const file=$('maDocFile').files?.[0];if(docStatus==='Dokumen Lengkap'&&!docNo&&!file){alert('Dokumen lengkap memerlukan nomor surat atau file bukti.');return;}const payload={absence_date:date,area,mp_name:pic,mp_npk:mpNpk,mp_line:mpLine,reason,notice_status:notice,fm_name:notice==='Sudah izin ke FM'&&reason!=='Cuti Terencana'&&reason!=='Sakit'?$('maFmName').value.trim():null,notice_channel:notice==='Sudah izin ke FM'&&reason!=='Cuti Terencana'&&reason!=='Sakit'?$('maChannel').value:null,notice_detail:notice==='Sudah izin ke FM'&&reason!=='Cuti Terencana'&&reason!=='Sakit'?$('maNoticeDetail').value.trim():null,document_status:docStatus,document_type:docStatus!=='Tidak Memerlukan Dokumen'?$('maDocType').value:null,document_number:docNo||null,sick_condition:reason==='Sakit'?$('maSickCondition').value:null,sick_expected_return:reason==='Sakit'?($('maSickExpected').value||null):null,sick_episode_status:reason==='Sakit'?$('maSickCareStatus').value:null,sick_note:reason==='Sakit'?($('maSickNote').value.trim()||null):null,sick_last_updated:reason==='Sakit'?new Date().toISOString():null,admin_note:$('maNote').value.trim()||null,created_by:(await sb.auth.getUser()).data.user?.id};try{const {data,error}=await sb.from('manpower_absences').insert(payload).select().single();if(error)throw error;if(file){const path=await maUploadEvidence(data.id);const up=await sb.from('manpower_absences').update({document_path:path}).eq('id',data.id);if(up.error)throw up.error;}$('maInputMsg').innerHTML='<div class="notice">Data ketidakhadiran berhasil disimpan.</div>';maResetForm();await maLoadDashboard();}catch(e){alert('Gagal menyimpan. Pastikan SQL dan Storage Manpower Absence sudah disiapkan. '+(e.message||e));}}
+
+function maConfirmRow(label,value){
+ const v=(value===null||value===undefined||value==='')?'-':value;
+ return `<div class="ma-confirm-row"><span class="ma-confirm-label">${esc(label)}</span><span>:</span><span class="ma-confirm-value">${v}</span></div>`;
+}
+function maOpenSaveConfirm(){
+ if(appRole!=='admin'){alert('Hanya Admin yang dapat input ketidakhadiran.');return;}
+ const date=$('maDate').value,area=$('maArea').value,pic=$('maPic').value,reason=$('maReason').value;
+ if(!date||!area||!pic||!reason){alert('Tanggal, area, nama MP, dan alasan wajib diisi.');return;}
+ const selectedMp=$('maPic').selectedOptions[0],npk=selectedMp?.dataset.npk||'-',line=selectedMp?.dataset.line||area;
+ const docStatus=$('maDocStatus').value,docNo=$('maDocNo').value.trim(),file=$('maDocFile').files?.[0];
+ if(docStatus==='Dokumen Lengkap'&&!docNo&&!file){alert('Dokumen lengkap memerlukan nomor surat atau file bukti.');return;}
+ if(file&&file.size>10*1024*1024){alert('Ukuran file maksimal 10 MB.');return;}
+ const notice=reason==='Cuti Terencana'||reason==='Sakit'?'Tidak wajib':reason==='Tidak Ada Pemberitahuan'?'Tidak ada informasi':document.querySelector('input[name="maNotice"]:checked')?.value||'Tidak ada informasi';
+ if(reason==='Izin Mendadak'&&notice==='Sudah izin ke FM'&&!$('maFmName').value.trim()){alert('Nama FM yang dihubungi wajib diisi untuk izin mendadak.');return;}
+ const rows=[];
+ rows.push(maConfirmRow('MP / NPK',`${esc(pic)} (${esc(npk)})`));
+ rows.push(maConfirmRow('Area / Line',esc(line)));
+ rows.push(maConfirmRow('Tanggal',esc(date)));
+ rows.push(maConfirmRow('Alasan Tidak Masuk',`<span class="ma-confirm-pill">${esc(reason)}</span>`));
+ if(reason==='Izin Mendadak'){
+  rows.push(maConfirmRow('Pemberitahuan',esc(notice)));
+  if(notice==='Sudah izin ke FM'){
+   rows.push(maConfirmRow('Nama FM',esc($('maFmName').value.trim())));
+   rows.push(maConfirmRow('Media',esc($('maChannel').value)));
+   rows.push(maConfirmRow('Waktu / Keterangan',esc($('maNoticeDetail').value.trim()||'-')));
+  }
+ }else if(reason==='Tidak Ada Pemberitahuan'){
+  rows.push(maConfirmRow('Pemberitahuan','Tidak ada informasi'));
+ }else{
+  rows.push(maConfirmRow('Informasi FM','Tidak wajib'));
+ }
+ if(reason==='Sakit'){
+  rows.push(maConfirmRow('Kondisi Sakit',esc($('maSickCondition').value)));
+  rows.push(maConfirmRow('Perkiraan Kembali',esc($('maSickExpected').value||'Belum diketahui')));
+  rows.push(maConfirmRow('Status Perawatan',esc($('maSickCareStatus').value)));
+  rows.push(maConfirmRow('Catatan Kondisi',esc($('maSickNote').value.trim()||'-')));
+ }
+ rows.push(maConfirmRow('Jenis Dokumen',esc(docStatus!=='Tidak Memerlukan Dokumen'?$('maDocType').value:'Tidak diperlukan')));
+ rows.push(maConfirmRow('Nomor Surat',esc(docNo||'-')));
+ rows.push(maConfirmRow('File Dokumen',esc(file?file.name:'Belum dilampirkan')));
+ rows.push(maConfirmRow('Status Dokumen',`<span class="ma-confirm-pill">${esc(docStatus)}</span>`));
+ rows.push(maConfirmRow('Catatan Admin',esc($('maNote').value.trim()||'-')));
+ $('maConfirmSummary').innerHTML=`<div class="ma-confirm-grid">${rows.join('')}</div>`;
+ $('maConfirmSaveModal').classList.remove('hidden');
+}
+function maCloseSaveConfirm(){$('maConfirmSaveModal')?.classList.add('hidden');}
+async function maConfirmSaveAbsence(){
+ const btn=$('maConfirmSaveBtn');if(btn){btn.disabled=true;btn.textContent='MENYIMPAN...';}
+ const date=$('maDate').value,area=$('maArea').value,pic=$('maPic').value,reason=$('maReason').value;
+ const selectedMp=$('maPic').selectedOptions[0],mpNpk=selectedMp?.dataset.npk||null,mpLine=selectedMp?.dataset.line||null;
+ const reasonNotice=reason==='Cuti Terencana'||reason==='Sakit'?'Tidak wajib':reason==='Tidak Ada Pemberitahuan'?'Tidak ada informasi':null;
+ const notice=reasonNotice||document.querySelector('input[name="maNotice"]:checked')?.value||'Tidak ada informasi';
+ const docStatus=$('maDocStatus').value,docNo=$('maDocNo').value.trim(),file=$('maDocFile').files?.[0];
+ const payload={absence_date:date,area,mp_name:pic,mp_npk:mpNpk,mp_line:mpLine,reason,notice_status:notice,fm_name:notice==='Sudah izin ke FM'&&reason!=='Cuti Terencana'&&reason!=='Sakit'?$('maFmName').value.trim():null,notice_channel:notice==='Sudah izin ke FM'&&reason!=='Cuti Terencana'&&reason!=='Sakit'?$('maChannel').value:null,notice_detail:notice==='Sudah izin ke FM'&&reason!=='Cuti Terencana'&&reason!=='Sakit'?$('maNoticeDetail').value.trim():null,document_status:docStatus,document_type:docStatus!=='Tidak Memerlukan Dokumen'&&reason!=='Tidak Ada Pemberitahuan'?$('maDocType').value:null,document_number:docNo||null,sick_condition:reason==='Sakit'?$('maSickCondition').value:null,sick_expected_return:reason==='Sakit'?($('maSickExpected').value||null):null,sick_episode_status:reason==='Sakit'?$('maSickCareStatus').value:null,sick_note:reason==='Sakit'?($('maSickNote').value.trim()||null):null,sick_last_updated:reason==='Sakit'?new Date().toISOString():null,admin_note:$('maNote').value.trim()||null,created_by:(await sb.auth.getUser()).data.user?.id};
+ try{
+  const {data,error}=await sb.from('manpower_absences').insert(payload).select().single();if(error)throw error;
+  if(file){const path=await maUploadEvidence(data.id);const up=await sb.from('manpower_absences').update({document_path:path}).eq('id',data.id);if(up.error)throw up.error;}
+  maCloseSaveConfirm();$('maInputMsg').innerHTML='<div class="notice">Data ketidakhadiran berhasil disimpan.</div>';maResetForm();await maLoadDashboard();
+ }catch(e){alert('Gagal menyimpan. Pastikan SQL dan Storage Manpower Absence sudah disiapkan. '+(e.message||e));}
+ finally{if(btn){btn.disabled=false;btn.textContent='✓ YA, SIMPAN';}}
+}
+async function maSaveAbsence(){maOpenSaveConfirm();}
 async function maFetch(date,area=''){let q=sb.from('manpower_absences').select('*').eq('absence_date',date).order('created_at',{ascending:false});if(area)q=q.eq('area',area);const {data,error}=await q;if(error)throw error;return data||[];}
 function maStatusChip(r){if(r.document_status==='Dokumen Lengkap')return '<span class="ma-chip ok">Dokumen Lengkap</span>';if(r.notice_status==='Tidak ada informasi')return '<span class="ma-chip red">Belum Ada Info</span>';if(r.notice_status==='Tidak wajib')return '<span class="ma-chip ok">Tidak Perlu Izin FM</span>';return '<span class="ma-chip">Menunggu Dokumen</span>';}
 async function maLoadDashboard(){if(!sb||!$('maDashDate'))return;try{const rows=await maFetch($('maDashDate').value||maToday());maRowsCache=rows;$('maTotal').textContent=rows.length;$('maComplete').textContent=rows.filter(x=>x.document_status==='Dokumen Lengkap'||x.document_status==='Tidak Memerlukan Dokumen').length;$('maPending').textContent=rows.filter(x=>['Menunggu Dokumen','Perlu Verifikasi','Dokumen Tidak Valid'].includes(x.document_status)).length;$('maNoInfo').textContent=rows.filter(x=>x.notice_status==='Tidak ada informasi').length;const areas=['FG','CKD','ENVIGO'];$('maAreaSummary').innerHTML=`<table class="ma-table"><thead><tr><th>Area</th><th>Tidak masuk</th><th>Lengkap</th><th>Menunggu</th></tr></thead><tbody>${areas.map(a=>{const z=rows.filter(x=>x.area===a);return `<tr><th>${a}</th><td>${z.length}</td><td>${z.filter(x=>!['Menunggu Dokumen','Perlu Verifikasi','Dokumen Tidak Valid'].includes(x.document_status)).length}</td><td>${z.filter(x=>['Menunggu Dokumen','Perlu Verifikasi','Dokumen Tidak Valid'].includes(x.document_status)).length}</td></tr>`}).join('')}</tbody></table>`;await maLoadSickMonitoring();}catch(e){$('maAreaSummary').innerHTML=`<div class="notice err">${esc(e.message||e)}</div>`;}}
@@ -5008,4 +5085,19 @@ body.sp-keyboard-open #spWork .sp-inline-metric b{display:block!important;font-s
 #spWork .sp-line-back-btn{flex:1;min-height:44px;border:0;border-radius:12px;background:#176daf;color:#fff;font-size:14px;font-weight:900;padding:10px 12px;box-shadow:0 3px 0 #10558b}
 #spWork .sp-active-line-badge{flex:0 0 auto;border-radius:999px;background:#e6f1ff;color:#17365d;padding:10px 12px;font-size:12px;font-weight:900;white-space:nowrap}
 @media(max-width:390px){#spWork .sp-line-back-btn{font-size:12px;padding:9px 8px}#spWork .sp-active-line-badge{font-size:10px;padding:9px 8px}}
+
+.ma-confirm-overlay{position:fixed;inset:0;z-index:10080;background:rgba(8,20,38,.62);display:flex;align-items:center;justify-content:center;padding:16px}
+.ma-confirm-overlay.hidden{display:none!important}
+.ma-confirm-card{width:min(100%,560px);max-height:88vh;overflow:auto;background:#fff;border-radius:22px;box-shadow:0 18px 55px rgba(0,0,0,.28)}
+.ma-confirm-head{display:flex;align-items:center;gap:12px;background:linear-gradient(110deg,#0755a2,#123b72);color:#fff;padding:17px 20px;font-size:20px}
+.ma-confirm-head span{font-size:27px}.ma-confirm-head b{flex:1}.ma-confirm-head button{border:0;background:transparent;color:#fff;font-size:25px;padding:4px 8px}
+.ma-confirm-content{padding:18px}.ma-confirm-intro{background:#eaf3ff;color:#18385e;border-radius:12px;padding:12px;text-align:center;font-weight:700;margin-bottom:14px}
+.ma-confirm-grid{border:1px solid #d7e2ef;border-radius:13px;overflow:hidden}
+.ma-confirm-row{display:grid;grid-template-columns:minmax(105px, .9fr) 14px minmax(0,1.5fr);gap:7px;padding:10px 12px;border-bottom:1px solid #e4ebf3;font-size:14px;align-items:start}
+.ma-confirm-row:last-child{border-bottom:0}.ma-confirm-label{color:#40536b}.ma-confirm-value{font-weight:700;color:#172b45;overflow-wrap:anywhere}
+.ma-confirm-pill{display:inline-block;border-radius:30px;padding:4px 9px;background:#e8f7ed;color:#16723b;font-size:12px}
+.ma-confirm-question{background:#eaf3ff;color:#173e6b;padding:13px;border-radius:12px;margin:15px 0;font-weight:700}
+.ma-confirm-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ma-confirm-actions button{min-height:50px;border-radius:13px;font-weight:800}
+.ma-confirm-actions .ma-primary{background:#0868b5;color:#fff;border:0}
+@media(max-width:390px){.ma-confirm-overlay{padding:9px}.ma-confirm-content{padding:12px}.ma-confirm-row{font-size:12px;padding:9px 8px;grid-template-columns:94px 10px minmax(0,1fr)}.ma-confirm-head{font-size:17px;padding:14px}}
 </style>
