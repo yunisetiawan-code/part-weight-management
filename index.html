@@ -1097,6 +1097,30 @@ body.scanner-active #reader{
 .mm-mobile-list{display:none}
 @media(max-width:600px){.mm-summary{gap:6px}.mm-summary-card{padding:10px 7px;gap:6px;display:block;text-align:center}.mm-summary-card .mm-icon{margin:0 auto 5px;width:30px;height:30px;font-size:15px}.mm-summary-card strong{font-size:21px}.mm-summary-card small{font-size:10px}.mm-table-wrap{display:none}.mm-mobile-list{display:block;padding:8px}.mm-person-card{border:1px solid #e0e8f2;border-radius:13px;padding:12px;margin:7px 0;background:linear-gradient(135deg,#fff,#f8fbff)}.mm-person-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.mm-person-name{font-size:15px;font-weight:900;color:#17365f;line-height:1.3}.mm-person-npk{font-size:12px;color:#65758a;margin-top:3px}.mm-person-meta{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-top:10px}.mm-person-line{font-size:12px;color:#475569;background:#f1f5f9;border-radius:8px;padding:6px 9px}.mm-person-actions{display:flex;gap:7px;margin-top:10px}.mm-person-actions button{flex:1;min-height:38px!important;font-size:12px!important}.mm-pagination{padding:12px 3px}.mm-pages{gap:3px}}
 @media(max-width:520px){.ma-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.ma-form-grid{grid-template-columns:1fr}.ma-row{align-items:flex-start}}
+
+/* Compact and polished Manpower Absence input form */
+#maInput>.card{border:1px solid #dbe5ef;border-radius:19px;padding:16px;background:linear-gradient(180deg,#fff 0%,#fbfdff 100%);box-shadow:0 8px 24px rgba(20,48,78,.06)}
+#maInput>.card>.topline{padding:0 0 12px;margin-bottom:12px;border-bottom:1px solid #e8eef5}
+#maInput .ma-input-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:10px 0}
+#maInput .ma-input-grid>div,#maInput .ma-fm-grid>div{min-width:0}
+#maInput label{display:block;margin:0 0 5px;font-size:13px;font-weight:800;color:#263b55}
+#maInput input:not([type=radio]):not([type=file]),#maInput select,#maInput textarea{width:100%;min-width:0;min-height:43px;border:1px solid #cfdbe8;border-radius:11px;padding:9px 11px;background:#fff;font-size:14px;box-sizing:border-box}
+#maInput .ma-box{border-radius:15px;padding:13px;margin:12px 0;background:#f5f8fc;border:1px solid #dce7f2}
+#maInput .ma-notice-box{background:linear-gradient(135deg,#f0f7ff,#f8fbff);border-color:#d6e7f8}
+#maInput .ma-box-title{font-size:14px;color:#173c67}
+#maInput .ma-notice-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:9px 0 11px}
+#maInput .ma-notice-options label{display:flex;align-items:center;gap:7px;padding:10px;border:1px solid #dbe5ef;border-radius:11px;background:#fff;margin:0;font-size:12px;line-height:1.3}
+#maInput .ma-notice-options input{width:17px;height:17px;flex:0 0 auto}
+#maInput .ma-fm-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#maInput .ma-fm-detail{margin-top:9px}
+#maInput .ma-doc-box{background:#f8fbff}
+#maInput .ma-actions-grid{align-items:end;margin-top:12px}
+#maInput .ma-submit-stack{display:flex;flex-direction:column;justify-content:flex-end}
+#maInput .ma-submit-stack .ma-primary{margin-top:0;min-height:44px}
+#maInput .ma-submit-stack .secondary{min-height:40px}
+@media(max-width:520px){#maInput .ma-input-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}#maInput .ma-notice-options{grid-template-columns:1fr 1fr}#maInput .ma-fm-grid{grid-template-columns:1fr 1fr}#maInput>.card{padding:13px}#maInput label{font-size:12px}#maInput input:not([type=radio]):not([type=file]),#maInput select{font-size:13px;padding:8px 9px;min-height:41px}}
+@media(max-width:360px){#maInput .ma-notice-options{grid-template-columns:1fr}#maInput .ma-actions-grid{grid-template-columns:1fr}#maInput .ma-submit-stack{display:grid;grid-template-columns:1fr 1fr;gap:8px}#maInput .ma-submit-stack .secondary{margin-top:0!important}}
+
 </style>
 <style>
 .stock-save-btn{font-size:18px!important;font-weight:900!important;padding:16px!important;background:#176fae!important;color:#fff!important;border-radius:14px!important}
@@ -1716,9 +1740,9 @@ header small{font-size:13px!important;line-height:1.1!important}
  </section>
  <section id="maInput" class="hidden">
   <div class="card"><div class="topline"><h3 style="margin:0">Input Ketidakhadiran MP</h3><span class="pill">ADMIN</span></div>
-   <div class="ma-form-grid"><div><label>Tanggal tidak masuk *</label><input id="maDate" type="date"></div><div><label>Area *</label><select id="maArea" onchange="maLoadPics()"><option value="">Pilih area</option><option>FG</option><option>CKD</option><option>ENVIGO</option></select></div></div>
-   <label>Nama MP *</label><select id="maPic"><option value="">Pilih nama MP</option></select>
-   <label>Alasan tidak masuk *</label><select id="maReason" onchange="maToggleReason()"><option value="">Pilih alasan</option><option value="Cuti Terencana">Cuti Terencana</option><option value="Sakit">Sakit</option><option value="Izin Mendadak">Izin Mendadak</option><option value="Tidak Ada Pemberitahuan">Tidak Ada Pemberitahuan</option><option value="Lainnya">Lainnya</option></select>
+   <div class="ma-form-grid ma-input-grid"><div><label>Tanggal tidak masuk *</label><input id="maDate" type="date"></div><div><label>Area *</label><select id="maArea" onchange="maLoadPics()"><option value="">Pilih area</option><option>FG</option><option>CKD</option><option>ENVIGO</option></select></div></div>
+   <div class="ma-form-grid ma-input-grid"><div><label>Nama MP *</label><select id="maPic"><option value="">Pilih nama MP</option></select>
+   </div><div class="ma-form-grid ma-input-grid"><div><label>Alasan tidak masuk *</label><select id="maReason" onchange="maToggleReason()"><option value="">Pilih alasan</option><option value="Cuti Terencana">Cuti Terencana</option><option value="Sakit">Sakit</option><option value="Izin Mendadak">Izin Mendadak</option><option value="Tidak Ada Pemberitahuan">Tidak Ada Pemberitahuan</option><option value="Lainnya">Lainnya</option></select></div></div>
    <div id="maSickPanel" class="ma-box hidden">
     <b>Informasi Kondisi Sakit</b>
     <label>Kondisi MP *</label>
@@ -1727,11 +1751,11 @@ header small{font-size:13px!important;line-height:1.1!important}
     <label>Catatan kondisi / perkembangan</label><textarea id="maSickNote" rows="2" placeholder="Contoh: rawat inap, menunggu informasi dokter..."></textarea>
     <small class="muted">Jika belum tahu tanggal masuk kembali, biarkan kosong. Admin dapat memperbarui perkembangan dan tanggal kembali setelah ada informasi.</small>
    </div>
-   <div id="maNoticePanel" class="ma-box"><b>Status pemberitahuan kepada FM</b><div class="ma-radio"><label><input type="radio" name="maNotice" value="Sudah izin ke FM" checked onchange="maToggleFm()"> Sudah izin ke FM</label><label><input type="radio" name="maNotice" value="Tidak ada informasi" onchange="maToggleFm()"> Tidak ada informasi</label></div>
-    <div id="maFmFields"><label>Nama FM yang dihubungi</label><input id="maFmName" placeholder="Nama FM"><label>Media pemberitahuan</label><select id="maChannel"><option>WhatsApp</option><option>Telepon</option><option>Langsung</option><option>Lainnya</option></select><label>Waktu / keterangan izin</label><input id="maNoticeDetail" placeholder="Contoh: WA pukul 06.00, izin sakit"></div>
+   <div id="maNoticePanel" class="ma-box ma-notice-box"><b class="ma-box-title">Status pemberitahuan kepada FM</b><div class="ma-radio ma-notice-options"><label><input type="radio" name="maNotice" value="Sudah izin ke FM" checked onchange="maToggleFm()"> Sudah izin ke FM</label><label><input type="radio" name="maNotice" value="Tidak ada informasi" onchange="maToggleFm()"> Tidak ada informasi</label></div>
+    <div id="maFmFields" class="ma-fm-grid"><div><label>Nama FM yang dihubungi</label><input id="maFmName" placeholder="Nama FM"></div><div><label>Media pemberitahuan</label><select id="maChannel"><option>WhatsApp</option><option>Telepon</option><option>Langsung</option><option>Lainnya</option></select></div><div class="ma-fm-detail"><label>Waktu / keterangan izin</label><input id="maNoticeDetail" placeholder="Contoh: WA pukul 06.00, izin sakit"></div></div>
    </div>
    <label>Status dokumen</label><select id="maDocStatus" onchange="maToggleDoc()"><option value="Menunggu Dokumen">Menunggu dokumen</option><option value="Perlu Verifikasi">Sudah diserahkan · perlu verifikasi</option><option value="Dokumen Lengkap">Dokumen lengkap</option><option value="Dokumen Tidak Valid">Dokumen tidak valid</option><option value="Tidak Memerlukan Dokumen">Tidak memerlukan dokumen</option></select>
-   <div id="maDocFields" class="ma-box"><label>Jenis dokumen</label><select id="maDocType"><option>Surat Dokter</option><option>Surat Cuti</option><option>Bukti Izin Lainnya</option></select><label>Nomor surat (opsional jika upload)</label><input id="maDocNo" placeholder="Nomor surat"><label>Bukti dokumen (foto / PDF)</label>
+   <div id="maDocFields" class="ma-box ma-doc-box"><div class="ma-form-grid ma-input-grid"><div><label>Jenis dokumen</label><select id="maDocType"><option>Surat Dokter</option><option>Surat Cuti</option><option>Bukti Izin Lainnya</option></select></div><div><label>Nomor surat (opsional jika upload)</label><input id="maDocNo" placeholder="Nomor surat"></div></div><label>Bukti dokumen (foto / PDF)</label>
 <div class="ma-evidence-actions">
  <label class="ma-evidence-choice" for="maDocCamera"><span>📷</span><b>AMBIL FOTO</b><small>Buka kamera HP</small></label>
  <label class="ma-evidence-choice" for="maDocPicker"><span>🖼️</span><b>PILIH FILE</b><small>Galeri foto / PDF</small></label>
@@ -1741,8 +1765,7 @@ header small{font-size:13px!important;line-height:1.1!important}
 <input id="maDocFile" type="file" class="ma-evidence-hidden" accept="image/*,.pdf">
 <div id="maDocPreview" class="ma-evidence-preview"></div>
 <small class="muted">Ambil foto langsung atau pilih foto/PDF dari HP. Maksimal 10 MB. Nomor surat tetap bisa diisi tanpa melampirkan file.</small></div>
-   <label>Catatan Admin</label><textarea id="maNote" rows="2" placeholder="Keterangan tambahan (opsional)"></textarea>
-   <button class="ma-primary" onclick="maSaveAbsence()">SIMPAN KETIDAKHADIRAN</button><button class="secondary" style="width:100%;margin-top:8px" onclick="maResetForm()">RESET FORM</button><div id="maInputMsg"></div>
+   <div class="ma-form-grid ma-input-grid ma-actions-grid"><div><label>Catatan Admin</label><textarea id="maNote" rows="2" placeholder="Keterangan tambahan (opsional)"></textarea></div><div class="ma-submit-stack"><button class="ma-primary" onclick="maSaveAbsence()">SIMPAN KETIDAKHADIRAN</button><button class="secondary" style="width:100%;margin-top:8px" onclick="maResetForm()">RESET FORM</button></div></div><div id="maInputMsg"></div>
   </div>
  </section>
  <section id="maList" class="hidden"><div class="card"><div class="topline"><h3 style="margin:0">Daftar Ketidakhadiran</h3><button class="secondary smallbtn" onclick="maLoadList()">REFRESH</button></div>
