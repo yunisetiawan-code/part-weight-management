@@ -1698,7 +1698,7 @@ header small{font-size:13px!important;line-height:1.1!important}
 </div>
 <div id="manpowerAbsence" class="panel hidden">
  <div class="card ma-header"><div class="topline"><div><h2 style="margin:0">MANPOWER ABSENCE CONTROL</h2><p class="muted" style="margin:5px 0 0">Pencatatan ketidakhadiran, kelengkapan dokumen, dan tindak lanjut MP.</p></div><span class="pill">MP CONTROL</span></div>
-  <div class="ma-tabs"><button class="active" onclick="maSection('maDashboard',this)">DASHBOARD</button><button onclick="maSection('maInput',this)">INPUT ABSEN</button><button onclick="maSection('maList',this);maLoadList()">DAFTAR MP</button><button onclick="maSection('maReport',this);maLoadReport()">LAPORAN</button></div>
+  <div class="ma-tabs"><button class="active" onclick="maSection('maDashboard',this)">DASHBOARD</button><button onclick="maSection('maInput',this)">INPUT ABSEN</button><button onclick="maSection('maList',this);maLoadList()">DAFTAR MP</button><button onclick="maSection('maReport',this);maLoadReport()">LAPORAN</button><button onclick="maSection('maLeaveCalendar',this);maLoadLeaveCalendar()">KALENDER CUTI</button></div>
  </div>
  <section id="maDashboard">
   <div class="card"><div class="topline"><h3 style="margin:0">Ringkasan Hari Ini</h3><input id="maDashDate" type="date" style="max-width:160px" onchange="maLoadDashboard()"></div>
@@ -1742,8 +1742,36 @@ header small{font-size:13px!important;line-height:1.1!important}
  <section id="maList" class="hidden"><div class="card"><div class="topline"><h3 style="margin:0">Daftar Ketidakhadiran</h3><button class="secondary smallbtn" onclick="maLoadList()">REFRESH</button></div>
   <div class="ma-form-grid"><div><label>Tanggal</label><input id="maListDate" type="date" onchange="maLoadList()"></div><div><label>Area</label><select id="maListArea" onchange="maLoadList()"><option value="">Semua Area</option><option>FG</option><option>CKD</option><option>ENVIGO</option></select></div></div><div id="maListRows">Belum ada data.</div>
  </div></section>
- <section id="maReport" class="hidden"><div class="card"><h3>Laporan Bulanan</h3><label>Pilih bulan</label><input id="maMonth" type="month" onchange="maLoadReport()"><div id="maReportSummary"></div><button class="ma-primary" onclick="maShareDailyImage()">💬 KIRIM WHATSAPP SUMMARY (GAMBAR)</button><small class="muted">Gambar dibuat dari data harian yang dipilih pada dashboard.</small></div></section>
  
+ <section id="maLeaveCalendar" class="hidden">
+  <div class="card">
+   <div class="topline"><div><h3 style="margin:0">Kalender Kontrol Cuti MP</h3><p class="muted" style="margin:5px 0 0">Pantau rencana cuti, persetujuan FM, dan jadwal cuti aktual dalam satu tampilan.</p></div><span class="pill">MONTHLY CONTROL</span></div>
+   <div class="ma-form-grid"><div><label>Pilih bulan</label><input id="maLeaveMonth" type="month" onchange="maLoadLeaveCalendar()"></div><div><label>Area</label><select id="maLeaveArea" onchange="maLoadLeaveCalendar()"><option value="">Semua Area</option><option>FG</option><option>CKD</option><option>ENVIGO</option></select></div></div>
+   <div id="maLeaveStats" class="ma-stats"></div>
+   <div class="ma-leave-legend"><span><i class="planned"></i>Rencana cuti</span><span><i class="pending"></i>Menunggu persetujuan</span><span><i class="approved"></i>Disetujui</span></div>
+   <div id="maLeaveCalendarGrid" class="ma-leave-calendar-grid">Memuat kalender...</div>
+   <div class="ma-leave-actions"><button class="ma-primary" onclick="maOpenLeaveForm()">＋ TAMBAH RENCANA CUTI</button><button class="secondary" onclick="maLoadLeaveCalendar()">↻ REFRESH</button></div>
+   <h4>Daftar Rencana Cuti Bulan Ini</h4><div id="maLeavePlanList">Memuat data...</div>
+  </div>
+ </section>
+<section id="maReport" class="hidden"><div class="card"><h3>Laporan Bulanan</h3><label>Pilih bulan</label><input id="maMonth" type="month" onchange="maLoadReport()"><div id="maReportSummary"></div><button class="ma-primary" onclick="maShareDailyImage()">💬 KIRIM WHATSAPP SUMMARY (GAMBAR)</button><small class="muted">Gambar dibuat dari data harian yang dipilih pada dashboard.</small></div></section>
+ 
+
+<div id="maLeaveModal" class="ma-confirm-overlay hidden" onclick="if(event.target===this)maCloseLeaveForm()">
+ <div class="ma-confirm-card ma-leave-modal-card">
+  <div class="ma-confirm-head"><span>🗓</span><b id="maLeaveModalTitle">Tambah Rencana Cuti</b><button type="button" onclick="maCloseLeaveForm()">✕</button></div>
+  <div class="ma-confirm-content">
+   <input id="maLeaveId" type="hidden">
+   <label>Area *</label><select id="maLeaveFormArea" onchange="maLoadLeavePics()"><option value="">Pilih area</option><option>FG</option><option>CKD</option><option>ENVIGO</option></select>
+   <label>Nama MP *</label><select id="maLeavePic"><option value="">Pilih MP</option></select>
+   <div class="ma-form-grid"><div><label>Mulai cuti *</label><input id="maLeaveStart" type="date"></div><div><label>Selesai cuti *</label><input id="maLeaveEnd" type="date"></div></div>
+   <label>Jenis cuti</label><select id="maLeaveType"><option>Cuti Tahunan</option><option>Cuti Khusus</option><option>Cuti Pengganti</option><option>Lainnya</option></select>
+   <label>Catatan</label><textarea id="maLeaveNote" rows="2" placeholder="Catatan tambahan (opsional)"></textarea>
+   <div id="maLeaveFormStatus" class="notice">Rencana baru akan berstatus Menunggu Persetujuan FM.</div>
+   <div class="ma-confirm-actions"><button class="secondary" onclick="maCloseLeaveForm()">BATAL</button><button class="ma-primary" onclick="maSaveLeavePlan()">SIMPAN RENCANA</button></div>
+  </div>
+ </div>
+</div>
 <div id="maConfirmSaveModal" class="ma-confirm-overlay hidden" onclick="if(event.target===this)maCloseSaveConfirm()">
  <div class="ma-confirm-card">
   <div class="ma-confirm-head"><span>☑</span><b>Konfirmasi Simpan Data</b><button type="button" onclick="maCloseSaveConfirm()">✕</button></div>
@@ -2154,7 +2182,57 @@ function maClearEvidence(targetId,previewId,isUpdate=false){$(targetId).value=''
 function maToggleReason(){const reason=$('maReason').value;const panel=$('maNoticePanel');const show=reason==='Izin Mendadak'||reason==='Lainnya';panel.classList.toggle('hidden',!show);maOpenSickPanel(reason==='Sakit');if(reason==='Cuti Terencana'){$('maDocType').value='Surat Cuti';$('maDocStatus').value='Menunggu Dokumen';}else if(reason==='Sakit'){$('maDocType').value='Surat Dokter';$('maDocStatus').value='Menunggu Dokumen';}else if(reason==='Tidak Ada Pemberitahuan'){$('maDocStatus').value='Tidak Memerlukan Dokumen';}maToggleFm();maToggleDoc()}
 function maToggleDoc(){const v=$('maDocStatus').value;$('maDocFields').classList.toggle('hidden',v!=='Menunggu Dokumen'&&v!=='Dokumen Lengkap')}
 function maResetForm(){['maPic','maArea','maReason','maFmName','maNoticeDetail','maDocNo','maNote','maSickExpected','maSickNote'].forEach(id=>$(id).value='');$('maSickCondition').value='Rawat Jalan';$('maSickCareStatus').value='Masih Sakit';$('maDocFile').value='';$('maDocCamera').value='';$('maDocPicker').value='';$('maDocPreview').innerHTML='';$('maDate').value=maToday();$('maDocStatus').value='Menunggu Dokumen';document.querySelector('input[name="maNotice"][value="Sudah izin ke FM"]').checked=true;maToggleReason();maToggleFm();maToggleDoc();}
-async function maInit(){if(!$('maDate'))return;$('maDate').value=$('maDate').value||maToday();$('maDashDate').value=$('maDashDate').value||maToday();$('maListDate').value=$('maListDate').value||maToday();$('maMonth').value=$('maMonth').value||maToday().slice(0,7);await maLoadPics();await maLoadDashboard();}
+
+let maLeaveCache=[];
+function maLeaveDate(d){return new Date(d+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'});}
+function maLeaveRole(){return String(appRole||'').toLowerCase();}
+function maLeaveCanAdmin(){return maLeaveRole()==='admin';}
+function maLeaveCanApprove(){return ['admin','fm','supervisor logistics'].includes(maLeaveRole());}
+async function maLoadLeavePics(){const area=$('maLeaveFormArea').value;let q=sb.from('manpower_master').select('npk,mp_name,area,line_name').eq('is_active',true).order('mp_name');if(area)q=q.eq('area',area);const {data,error}=await q;if(error)throw error;const sel=$('maLeavePic');sel.innerHTML='<option value="">Pilih MP</option>'+(data||[]).map(x=>`<option value="${esc(x.npk)}" data-name="${esc(x.mp_name)}" data-area="${esc(x.area)}" data-line="${esc(x.line_name)}">${esc(x.npk)} · ${esc(x.mp_name)} · ${esc(x.line_name)}</option>`).join('');}
+async function maLoadLeaveCalendar(){
+ if(!$('maLeaveCalendarGrid'))return;
+ const month=$('maLeaveMonth').value||maToday().slice(0,7),area=$('maLeaveArea').value;
+ const [yy,mm]=month.split('-').map(Number),first=new Date(yy,mm-1,1),days=new Date(yy,mm,0).getDate(),offset=(first.getDay()+6)%7;
+ let q=sb.from('manpower_leave_plans').select('*').lte('start_date',`${month}-${String(days).padStart(2,'0')}`).gte('end_date',`${month}-01`).order('start_date');
+ if(area)q=q.eq('area',area);
+ const {data,error}=await q;
+ if(error){$('maLeaveCalendarGrid').innerHTML=`<div class="notice err">Gagal memuat kalender cuti: ${esc(error.message)}. Pastikan SQL kalender cuti sudah dijalankan.</div>`;$('maLeavePlanList').innerHTML='';return;}
+ maLeaveCache=data||[];
+ const pending=maLeaveCache.filter(x=>x.status==='Menunggu Persetujuan').length,approved=maLeaveCache.filter(x=>x.status==='Disetujui').length,rejected=maLeaveCache.filter(x=>x.status==='Ditolak').length;
+ $('maLeaveStats').innerHTML=`<div class="ma-stat blue"><b>${maLeaveCache.length}</b><span>Rencana cuti</span></div><div class="ma-stat orange"><b>${pending}</b><span>Menunggu FM</span></div><div class="ma-stat green"><b>${approved}</b><span>Disetujui</span></div><div class="ma-stat red"><b>${rejected}</b><span>Ditolak</span></div>`;
+ const heads=['SEN','SEL','RAB','KAM','JUM','SAB','MIN'];let daysHtml=heads.map(x=>`<div class="ma-leave-week">${x}</div>`).join('');
+ for(let i=0;i<offset;i++)daysHtml+='<div class="ma-leave-day empty"></div>';
+ for(let d=1;d<=days;d++){const date=`${month}-${String(d).padStart(2,'0')}`,plans=maLeaveCache.filter(x=>x.start_date<=date&&x.end_date>=date);daysHtml+=`<div class="ma-leave-day"><b>${d}</b>${plans.slice(0,3).map(p=>`<button class="ma-leave-event ${p.status==='Disetujui'?'approved':p.status==='Ditolak'?'rejected':'pending'}" onclick="maOpenLeaveDetail('${p.id}')">${esc((p.mp_name||'').split(' ')[0])}</button>`).join('')}${plans.length>3?`<small>+${plans.length-3} lainnya</small>`:''}</div>`;}
+ $('maLeaveCalendarGrid').innerHTML=`<div class="ma-leave-calendar">${daysHtml}</div>`;
+ $('maLeavePlanList').innerHTML=maLeaveCache.length?maLeaveCache.map(p=>`<div class="ma-leave-list-row"><div><b>${esc(p.mp_name)}</b><small>NPK ${esc(p.mp_npk)} · ${esc(p.area)} · ${esc(p.line_name||'-')}</small><small>${maLeaveDate(p.start_date)} – ${maLeaveDate(p.end_date)} · ${esc(p.leave_type||'Cuti')}</small></div><div class="ma-leave-list-actions"><span class="ma-chip ${p.status==='Disetujui'?'ok':p.status==='Ditolak'?'invalid':'pending'}">${esc(p.status)}</span><button class="secondary smallbtn" onclick="maOpenLeaveDetail('${p.id}')">DETAIL</button></div></div>`).join(''):'<p class="muted">Belum ada rencana cuti pada bulan ini.</p>';
+}
+async function maOpenLeaveForm(row=null){
+ if(!maLeaveCanAdmin()){alert('Hanya Admin yang dapat membuat atau mengubah rencana cuti.');return;}
+ $('maLeaveId').value=row?.id||'';$('maLeaveModalTitle').textContent=row?'Update Rencana Cuti':'Tambah Rencana Cuti';
+ $('maLeaveFormArea').value=row?.area||'';await maLoadLeavePics();
+ if(row){$('maLeavePic').value=row.mp_npk;$('maLeaveStart').value=row.start_date;$('maLeaveEnd').value=row.end_date;$('maLeaveType').value=row.leave_type||'Cuti Tahunan';$('maLeaveNote').value=row.notes||'';$('maLeaveFormStatus').textContent=`Status saat ini: ${row.status}`;}
+ else{$('maLeavePic').value='';$('maLeaveStart').value=$('maLeaveMonth').value+'-01';$('maLeaveEnd').value=$('maLeaveMonth').value+'-01';$('maLeaveType').value='Cuti Tahunan';$('maLeaveNote').value='';$('maLeaveFormStatus').textContent='Rencana baru akan berstatus Menunggu Persetujuan FM.';}
+ $('maLeaveModal').classList.remove('hidden');
+}
+function maCloseLeaveForm(){$('maLeaveModal').classList.add('hidden')}
+async function maSaveLeavePlan(){
+ if(!maLeaveCanAdmin()){alert('Hanya Admin.');return;}
+ const id=$('maLeaveId').value,sel=$('maLeavePic').selectedOptions[0],start=$('maLeaveStart').value,end=$('maLeaveEnd').value;
+ if(!sel?.value||!start||!end){alert('Area, MP, dan tanggal cuti wajib diisi.');return;}
+ if(end<start){alert('Tanggal selesai tidak boleh sebelum tanggal mulai.');return;}
+ const payload={mp_npk:sel.value,mp_name:sel.dataset.name,area:sel.dataset.area,line_name:sel.dataset.line,start_date:start,end_date:end,leave_type:$('maLeaveType').value,notes:$('maLeaveNote').value.trim()||null,status:'Menunggu Persetujuan',updated_at:new Date().toISOString()};
+ try{if(id){const {error}=await sb.from('manpower_leave_plans').update(payload).eq('id',id);if(error)throw error;}else{const user=(await sb.auth.getUser()).data.user;payload.created_by=user?.id||null;const {error}=await sb.from('manpower_leave_plans').insert(payload);if(error)throw error;}maCloseLeaveForm();await maLoadLeaveCalendar();alert('Rencana cuti berhasil disimpan dan menunggu persetujuan FM.');}catch(e){alert('Gagal menyimpan rencana cuti: '+e.message);}
+}
+async function maOpenLeaveDetail(id){
+ const p=maLeaveCache.find(x=>String(x.id)===String(id));if(!p)return;
+ const info=`MP: ${p.mp_name} (${p.mp_npk})\nArea/Line: ${p.area} / ${p.line_name||'-'}\nPeriode: ${p.start_date} s.d. ${p.end_date}\nJenis: ${p.leave_type}\nCatatan: ${p.notes||'-'}\nStatus: ${p.status}`;
+ if(maLeaveCanApprove()&&p.status==='Menunggu Persetujuan'){const action=prompt(info+'\n\nKetik SETUJUI, TOLAK, atau BATAL:','SETUJUI');if(!action||action.toUpperCase()==='BATAL')return;const status=action.toUpperCase()==='SETUJUI'?'Disetujui':action.toUpperCase()==='TOLAK'?'Ditolak':null;if(!status){alert('Pilihan tidak dikenal.');return;}const user=(await sb.auth.getUser()).data.user;const {error}=await sb.from('manpower_leave_plans').update({status,approved_by:user?.id||null,approved_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',p.id);if(error){alert('Gagal memproses persetujuan: '+error.message);return;}await maLoadLeaveCalendar();return;}
+ const action=prompt(info+'\n\nKetik EDIT untuk ubah, HAPUS untuk menghapus (Admin), atau BATAL:','BATAL');if(!action||action.toUpperCase()==='BATAL')return;
+ if(action.toUpperCase()==='EDIT'&&maLeaveCanAdmin()){await maOpenLeaveForm(p);return;}
+ if(action.toUpperCase()==='HAPUS'&&maLeaveCanAdmin()){if(!confirm('Hapus rencana cuti ini?'))return;const {error}=await sb.from('manpower_leave_plans').delete().eq('id',p.id);if(error){alert('Gagal menghapus: '+error.message);return;}await maLoadLeaveCalendar();return;}
+ alert('Aksi tidak tersedia untuk akun ini.');
+}
+async function maInit(){if(!$('maDate'))return;$('maDate').value=$('maDate').value||maToday();$('maDashDate').value=$('maDashDate').value||maToday();$('maListDate').value=$('maListDate').value||maToday();$('maMonth').value=$('maMonth').value||maToday().slice(0,7);if($('maLeaveMonth'))$('maLeaveMonth').value=$('maLeaveMonth').value||maToday().slice(0,7);await maLoadPics();await maLoadDashboard();}
 async function maLoadPics(){const sel=$('maPic');if(!sel)return;const area=$('maArea').value;let q=sb.from('manpower_master').select('npk,mp_name,area,line_name').eq('is_active',true).order('mp_name');if(area)q=q.eq('area',area);const {data,error}=await q;if(error)throw error;sel.innerHTML='<option value="">Pilih nama MP</option>'+(data||[]).map(x=>`<option value="${esc(x.mp_name)}" data-npk="${esc(x.npk)}" data-area="${esc(x.area)}" data-line="${esc(x.line_name)}">${esc(x.npk)} · ${esc(x.mp_name)} · ${esc(x.line_name)}</option>`).join('');}
 async function maUploadEvidence(rowId){const f=$('maDocFile').files?.[0];if(!f)return null;const ext=(f.name.split('.').pop()||'jpg').toLowerCase();const path=`${rowId}/${Date.now()}.${ext}`;const {error}=await sb.storage.from('manpower-absence').upload(path,f,{upsert:false,contentType:f.type||'application/octet-stream'});if(error)throw error;return path;}
 function maToggleSickCondition(){/* Perkiraan tanggal kembali boleh kosong jika belum diketahui. */}
@@ -5248,4 +5326,10 @@ body.sp-keyboard-open #spWork .sp-inline-metric b{display:block!important;font-s
 .ma-report-action-row>div>b{display:block;color:#173e68;font-size:14px}
 .ma-report-action-btn{flex:0 0 auto;background:#176eb0!important;color:#fff!important;border:0!important;border-radius:10px!important;padding:10px 12px!important;font-size:11px!important;font-weight:800!important;max-width:130px;white-space:normal}
 @media(max-width:420px){.ma-report-action-row{align-items:stretch;flex-direction:column}.ma-report-action-btn{max-width:none;width:100%}}
+
+.ma-leave-legend{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0;font-size:12px;color:#526276}.ma-leave-legend span{display:flex;align-items:center;gap:5px}.ma-leave-legend i{width:9px;height:9px;border-radius:3px;display:inline-block;background:#2878b8}.ma-leave-legend i.pending{background:#d99a28}.ma-leave-legend i.approved{background:#269b64}
+.ma-leave-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.ma-leave-week{text-align:center;background:#edf3f9;border-radius:6px;padding:8px 1px;font-size:10px;font-weight:800;color:#4d6075}.ma-leave-day{min-height:75px;min-width:0;border:1px solid #e1e8f0;border-radius:7px;padding:4px;background:#fff;overflow:hidden}.ma-leave-day.empty{background:#f7f9fb;border-style:dashed}.ma-leave-day>b{font-size:11px;color:#30445b;display:block;margin-bottom:4px}
+.ma-leave-event{display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;border:0!important;border-radius:4px!important;padding:3px 4px!important;margin:2px 0!important;font-size:9px!important;font-weight:700!important;background:#fff0d5!important;color:#8a5a09!important}.ma-leave-event.approved{background:#e6f6ec!important;color:#187344!important}.ma-leave-event.rejected{background:#ffeded!important;color:#b4232c!important}.ma-leave-day small{font-size:9px;color:#64748b}
+.ma-leave-actions{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:14px}.ma-leave-list-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #e7edf4}.ma-leave-list-row>div:first-child{min-width:0}.ma-leave-list-row b{display:block;color:#173e68}.ma-leave-list-row small{display:block;color:#64748b;font-size:12px;margin-top:3px}.ma-leave-list-actions{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0}.ma-leave-modal-card{max-height:90vh;overflow:auto}
+@media(max-width:420px){.ma-leave-day{min-height:62px;padding:3px}.ma-leave-event{font-size:8px!important;padding:2px!important}.ma-leave-week{font-size:9px}.ma-leave-actions{grid-template-columns:1fr}}
 </style>
