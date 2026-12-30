@@ -2272,7 +2272,37 @@ async function maDeleteAbsence(){
 }
 
 async function maRecordSP(){if(appRole!=='admin'){alert('Hanya Admin yang dapat mencatat SP.');return;}const r=window.maCurrent;const type=prompt('Jenis SP (SP1 / SP2 / SP3):','SP1');if(!type)return;if(!['SP1','SP2','SP3'].includes(type.toUpperCase())){alert('Jenis SP harus SP1, SP2, atau SP3.');return;}const no=prompt('Nomor dokumen SP:','');if(no===null)return;const note=prompt('Catatan / dasar penerbitan SP:','');if(note===null)return;const {error}=await sb.from('manpower_absence_sp').insert({absence_id:r.id,mp_name:r.mp_name,sp_type:type.toUpperCase(),sp_number:no||null,sp_note:note||null,issued_by:(await sb.auth.getUser()).data.user?.id});if(error){alert('Gagal mencatat SP: '+error.message);return;}alert('Riwayat SP berhasil dicatat.');}
-async function maLoadReport(){if(!sb||!$('maMonth'))return;const month=$('maMonth').value||maToday().slice(0,7);const start=month+'-01';const end=new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).toLocaleDateString('en-CA');try{const {data,error}=await sb.from('manpower_absences').select('*').gte('absence_date',start).lte('absence_date',end).order('absence_date');if(error)throw error;const rows=data||[];const areas=['FG','CKD','ENVIGO'];$('maReportSummary').innerHTML=`<div class="ma-stats"><div class="ma-stat red"><b>${rows.length}</b><span>Total kejadian</span></div><div class="ma-stat green"><b>${rows.filter(x=>!['Menunggu Dokumen','Perlu Verifikasi','Dokumen Tidak Valid'].includes(x.document_status)).length}</b><span>Dokumen lengkap / tidak perlu</span></div><div class="ma-stat orange"><b>${rows.filter(x=>['Menunggu Dokumen','Perlu Verifikasi','Dokumen Tidak Valid'].includes(x.document_status)).length}</b><span>Menunggu dokumen</span></div><div class="ma-stat blue"><b>${new Set(rows.map(x=>x.mp_name)).size}</b><span>MP berbeda</span></div></div><table class="ma-table"><thead><tr><th>Area</th><th>Kejadian</th><th>Lengkap</th><th>Menunggu</th></tr></thead><tbody>${areas.map(a=>{const z=rows.filter(x=>x.area===a);return `<tr><th>${a}</th><td>${z.length}</td><td>${z.filter(x=>!['Menunggu Dokumen','Perlu Verifikasi','Dokumen Tidak Valid'].includes(x.document_status)).length}</td><td>${z.filter(x=>['Menunggu Dokumen','Perlu Verifikasi','Dokumen Tidak Valid'].includes(x.document_status)).length}</td></tr>`}).join('')}</tbody></table><h4>Rekap per MP</h4>${[...new Set(rows.map(x=>x.mp_name))].map(n=>{const z=rows.filter(x=>x.mp_name===n);return `<div class="ma-row"><div><b>${esc(n)}</b><small>${esc(z[0].area)} · ${z.length} hari tidak masuk</small></div><span class="ma-chip">${z.filter(x=>['Menunggu Dokumen','Perlu Verifikasi','Dokumen Tidak Valid'].includes(x.document_status)).length} menunggu</span></div>`}).join('')||'<p class="muted">Belum ada data pada bulan ini.</p>'}`;}catch(e){$('maReportSummary').innerHTML=`<div class="notice err">${esc(e.message||e)}</div>`;}}
+async function maLoadReport(){
+ if(!sb||!$('maMonth'))return;
+ const month=$('maMonth').value||maToday().slice(0,7);
+ const start=month+'-01';
+ const end=new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).toLocaleDateString('en-CA');
+ try{
+  const {data,error}=await sb.from('manpower_absences').select('*').gte('absence_date',start).lte('absence_date',end).order('absence_date');
+  if(error)throw error;
+  const rows=data||[],areas=['FG','CKD','ENVIGO'];
+  const pendingStatus=['Menunggu Dokumen','Perlu Verifikasi','Dokumen Tidak Valid'];
+  const completeCount=rows.filter(x=>!pendingStatus.includes(x.document_status)).length;
+  const pendingCount=rows.length-completeCount;
+  const groups=new Map();
+  rows.forEach(r=>{
+   const key=(r.mp_npk||'')+'|'+(r.mp_name||'').toLowerCase()+'|'+(r.area||'');
+   if(!groups.has(key))groups.set(key,{npk:r.mp_npk||'-',name:r.mp_name||'-',area:r.area||'-',items:[]});
+   groups.get(key).items.push(r);
+  });
+  const mpCards=[...groups.values()].map(g=>{
+   g.items.sort((a,b)=>a.absence_date.localeCompare(b.absence_date));
+   const dateRows=g.items.map(r=>{
+    const status=pendingStatus.includes(r.document_status)?'Menunggu dokumen':r.document_status==='Dokumen Tidak Memerlukan'? 'Tidak perlu dokumen':(r.document_status||'Status belum diisi');
+    const doc=[r.document_type,r.document_number?`No. ${r.document_number}`:''].filter(Boolean).join(' · ')||'Belum ada detail surat';
+    return `<div class="ma-report-date"><div class="ma-report-date-top"><b>${esc(new Date(r.absence_date+'T00:00:00').toLocaleDateString('id-ID',{weekday:'short',day:'2-digit',month:'short',year:'numeric'}))}</b><span class="ma-chip ${pendingStatus.includes(r.document_status)?'pending':'ok'}">${esc(status)}</span></div><div class="ma-report-date-detail"><b>Alasan:</b> ${esc(r.reason||'-')} · <b>Dokumen:</b> ${esc(doc)}</div>${r.notice_status==='Sudah izin ke FM'?`<div class="ma-report-date-detail"><b>Izin FM:</b> ${esc(r.fm_name||'Nama FM tidak dicatat')} · ${esc(r.notice_channel||'-')}</div>`:''}${r.admin_note?`<div class="ma-report-date-detail"><b>Catatan:</b> ${esc(r.admin_note)}</div>`:''}</div>`;
+   }).join('');
+   const pend=g.items.filter(r=>pendingStatus.includes(r.document_status)).length;
+   return `<div class="ma-report-mp-card"><div class="ma-report-mp-head"><div><b>${esc(g.name)}</b><small>NPK ${esc(g.npk)} · Area ${esc(g.area)}</small></div><span class="ma-chip ${pend?'pending':'ok'}">${g.items.length} hari tidak masuk</span></div><div class="ma-report-mp-dates">${dateRows}</div></div>`;
+  }).join('');
+  $('maReportSummary').innerHTML=`<div class="ma-stats"><div class="ma-stat red"><b>${rows.length}</b><span>Total kejadian</span></div><div class="ma-stat green"><b>${completeCount}</b><span>Dokumen lengkap / tidak perlu</span></div><div class="ma-stat orange"><b>${pendingCount}</b><span>Menunggu dokumen</span></div><div class="ma-stat blue"><b>${groups.size}</b><span>MP berbeda</span></div></div><table class="ma-table"><thead><tr><th>Area</th><th>Kejadian</th><th>Lengkap</th><th>Menunggu</th></tr></thead><tbody>${areas.map(a=>{const z=rows.filter(x=>x.area===a);return `<tr><th>${a}</th><td>${z.length}</td><td>${z.filter(x=>!pendingStatus.includes(x.document_status)).length}</td><td>${z.filter(x=>pendingStatus.includes(x.document_status)).length}</td></tr>`}).join('')}</tbody></table><h4>Rekap per MP – Tanggal & Alasan Tidak Masuk</h4><p class="muted">Setiap MP ditampilkan beserta tanggal ketidakhadiran, alasan, dan status dokumennya pada bulan ${esc(month)}.</p><div class="ma-report-mp-list">${mpCards||'<p class="muted">Belum ada data pada bulan ini.</p>'}</div>`;
+ }catch(e){$('maReportSummary').innerHTML=`<div class="notice err">${esc(e.message||e)}</div>`;}
+}
 async function maShareDailyImage(){const date=$('maDashDate').value||maToday();const rows=await maFetch(date);const c=document.createElement('canvas');c.width=1000;c.height=Math.max(650,300+rows.length*68);const x=c.getContext('2d');x.fillStyle='#f3f7fc';x.fillRect(0,0,c.width,c.height);x.fillStyle='#123e70';x.fillRect(0,0,c.width,150);x.fillStyle='#fff';x.font='bold 38px Arial';x.fillText('MANPOWER ABSENCE REPORT',42,62);x.font='24px Arial';x.fillText('PT KAYABA INDONESIA  |  '+new Date(date+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'}),42,108);const complete=rows.filter(r=>!['Menunggu Dokumen','Perlu Verifikasi','Dokumen Tidak Valid'].includes(r.document_status)).length,pending=rows.length-complete,noInfo=rows.filter(r=>r.notice_status==='Tidak ada informasi').length;x.fillStyle='#fff';x.fillRect(35,180,930,105);x.fillStyle='#152b45';x.font='bold 28px Arial';x.fillText(`TIDAK MASUK: ${rows.length}     LENGKAP: ${complete}     MENUNGGU: ${pending}     TANPA INFO: ${noInfo}`,55,244);let y=345;x.fillStyle='#123e70';x.font='bold 23px Arial';x.fillText('NAMA MP',45,y);x.fillText('AREA',490,y);x.fillText('ALASAN / STATUS',620,y);y+=24;for(const r of rows){x.fillStyle='#fff';x.fillRect(35,y,930,58);x.fillStyle='#18283b';x.font='bold 22px Arial';x.fillText(r.mp_name.slice(0,28),48,y+36);x.font='20px Arial';x.fillText(r.area,500,y+36);x.fillText((r.reason+' · '+(r.document_status==='Dokumen Lengkap'?'Lengkap':r.document_status==='Menunggu Dokumen'?'Menunggu surat':r.notice_status==='Tidak ada informasi'?'Tanpa info':'Tidak perlu surat')).slice(0,38),620,y+36);y+=66;}x.fillStyle='#123e70';x.fillRect(35,y+12,930,54);x.fillStyle='#fff';x.font='bold 19px Arial';x.fillText('Status mangkir tidak ditetapkan otomatis. Perlu klarifikasi dan keputusan berwenang.',52,y+46);const blob=await new Promise(res=>c.toBlob(res,'image/png'));const file=new File([blob],`Manpower-Absence-${date}.png`,{type:'image/png'});if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:'Manpower Absence Report'});}catch(e){if(e.name!=='AbortError')alert(e.message||e);}}else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;a.click();alert('Gambar diunduh. Silakan lampirkan ke WhatsApp.');}}
 
 async function showDashboardHome(){
@@ -5186,4 +5216,15 @@ body.sp-keyboard-open #spWork .sp-inline-metric b{display:block!important;font-s
 .ma-evidence-hidden{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;overflow:hidden!important;pointer-events:none!important}
 .ma-evidence-preview{margin:8px 0}.ma-evidence-preview img{max-width:100%;max-height:210px;object-fit:contain;border-radius:12px;border:1px solid #d8e2ec}.ma-evidence-file{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #d8e2ec;border-radius:12px;background:#f8fbff}.ma-evidence-file button{margin-left:auto}
 @media(max-width:360px){.ma-evidence-actions{gap:7px}.ma-evidence-choice{min-height:100px;padding:8px}.ma-evidence-choice b{font-size:11px}}
+
+.ma-report-mp-list{display:grid;gap:12px;margin-top:12px}
+.ma-report-mp-card{background:#fff;border:1px solid #dce5ee;border-radius:15px;padding:13px;box-shadow:0 2px 7px rgba(20,45,75,.05)}
+.ma-report-mp-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding-bottom:10px;border-bottom:1px solid #e7edf4}
+.ma-report-mp-head b{display:block;font-size:16px;color:#172d49}
+.ma-report-mp-head small{display:block;color:#64748b;margin-top:4px}
+.ma-report-mp-dates{display:grid;gap:8px;padding-top:9px}
+.ma-report-date{background:#f6f9fd;border:1px solid #e3ebf4;border-radius:11px;padding:10px}
+.ma-report-date-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.ma-report-date-top b{color:#173e68}
+.ma-report-date-detail{font-size:13px;color:#526276;margin-top:5px;line-height:1.45;overflow-wrap:anywhere}
 </style>
