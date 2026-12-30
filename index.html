@@ -2164,7 +2164,7 @@ async function fgApproveMonthly(unitNo,month){const userInfo=await sb.auth.getUs
 
 // MANPOWER ABSENCE CONTROL — independent Supabase module
 let maRowsCache=[];
-function maSection(id,btn){['maDashboard','maInput','maList','maReport'].forEach(x=>$(x)?.classList.toggle('hidden',x!==id));document.querySelectorAll('.ma-tabs button').forEach(x=>x.classList.remove('active'));if(btn)btn.classList.add('active');if(id==='maDashboard')maLoadDashboard();}
+function maSection(id,btn){['maDashboard','maInput','maList','maReport','maLeaveCalendar'].forEach(x=>$(x)?.classList.toggle('hidden',x!==id));document.querySelectorAll('.ma-tabs button').forEach(x=>x.classList.remove('active'));if(btn)btn.classList.add('active');if(id==='maDashboard')maLoadDashboard();}
 function maToday(){return new Date().toLocaleDateString('en-CA')}
 function maToggleFm(){const v=document.querySelector('input[name="maNotice"]:checked')?.value;$('maFmFields').classList.toggle('hidden',v!=='Sudah izin ke FM')}
 function maSetEvidenceFile(sourceId,targetId,previewId,isUpdate=false){
