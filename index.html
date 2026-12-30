@@ -2192,19 +2192,31 @@ async function maLoadLeavePics(){const area=$('maLeaveFormArea').value;let q=sb.
 async function maLoadLeaveCalendar(){
  if(!$('maLeaveCalendarGrid'))return;
  const month=$('maLeaveMonth').value||maToday().slice(0,7),area=$('maLeaveArea').value;
- const [yy,mm]=month.split('-').map(Number),first=new Date(yy,mm-1,1),days=new Date(yy,mm,0).getDate(),offset=(first.getDay()+6)%7;
- let q=sb.from('manpower_leave_plans').select('*').lte('start_date',`${month}-${String(days).padStart(2,'0')}`).gte('end_date',`${month}-01`).order('start_date');
- if(area)q=q.eq('area',area);
- const {data,error}=await q;
- if(error){$('maLeaveCalendarGrid').innerHTML=`<div class="notice err">Gagal memuat kalender cuti: ${esc(error.message)}. Pastikan SQL kalender cuti sudah dijalankan.</div>`;$('maLeavePlanList').innerHTML='';return;}
- maLeaveCache=data||[];
- const pending=maLeaveCache.filter(x=>x.status==='Menunggu Persetujuan').length,approved=maLeaveCache.filter(x=>x.status==='Disetujui').length,rejected=maLeaveCache.filter(x=>x.status==='Ditolak').length;
- $('maLeaveStats').innerHTML=`<div class="ma-stat blue"><b>${maLeaveCache.length}</b><span>Rencana cuti</span></div><div class="ma-stat orange"><b>${pending}</b><span>Menunggu FM</span></div><div class="ma-stat green"><b>${approved}</b><span>Disetujui</span></div><div class="ma-stat red"><b>${rejected}</b><span>Ditolak</span></div>`;
+ const [yy,mm]=month.split('-').map(Number),days=new Date(yy,mm,0).getDate();
+ const firstDate=`${month}-01`,lastDate=`${month}-${String(days).padStart(2,'0')}`;
+ let planQuery=sb.from('manpower_leave_plans').select('*').lte('start_date',lastDate).gte('end_date',firstDate).order('start_date');
+ let absenceQuery=sb.from('manpower_absences').select('id,absence_date,mp_npk,mp_name,area,mp_line,reason,document_status,document_type,document_number,notice_status,admin_note').eq('reason','Cuti Terencana').gte('absence_date',firstDate).lte('absence_date',lastDate).order('absence_date');
+ if(area){planQuery=planQuery.eq('area',area);absenceQuery=absenceQuery.eq('area',area);}
+ const [plansResult,absenceResult]=await Promise.all([planQuery,absenceQuery]);
+ if(plansResult.error||absenceResult.error){
+  const err=plansResult.error||absenceResult.error;
+  $('maLeaveCalendarGrid').innerHTML=`<div class="notice err">Gagal memuat kalender cuti: ${esc(err.message)}.</div>`;
+  $('maLeavePlanList').innerHTML='';return;
+ }
+ const plans=(plansResult.data||[]).map(x=>({...x,calendar_source:'plan'}));
+ const absences=(absenceResult.data||[]).map(x=>({...x,calendar_source:'absence',start_date:x.absence_date,end_date:x.absence_date,line_name:x.mp_line,leave_type:x.document_type||x.reason,status:'Tercatat dari Input Absen',notes:x.admin_note||'',notice_status:x.notice_status,document_status:x.document_status,document_number:x.document_number}));
+ maLeaveCache=[...plans,...absences];
+ const pending=plans.filter(x=>x.status==='Menunggu Persetujuan').length,approved=plans.filter(x=>x.status==='Disetujui').length,rejected=plans.filter(x=>x.status==='Ditolak').length;
+ $('maLeaveStats').innerHTML=`<div class="ma-stat blue"><b>${maLeaveCache.length}</b><span>Total cuti tercatat</span></div><div class="ma-stat orange"><b>${pending}</b><span>Menunggu FM</span></div><div class="ma-stat green"><b>${approved+absences.length}</b><span>Disetujui / Input Absen</span></div><div class="ma-stat red"><b>${rejected}</b><span>Ditolak</span></div>`;
  const heads=['SEN','SEL','RAB','KAM','JUM','SAB','MIN'];let daysHtml=heads.map(x=>`<div class="ma-leave-week">${x}</div>`).join('');
+ const offset=(new Date(yy,mm-1,1).getDay()+6)%7;
  for(let i=0;i<offset;i++)daysHtml+='<div class="ma-leave-day empty"></div>';
- for(let d=1;d<=days;d++){const date=`${month}-${String(d).padStart(2,'0')}`,plans=maLeaveCache.filter(x=>x.start_date<=date&&x.end_date>=date);daysHtml+=`<div class="ma-leave-day"><b>${d}</b>${plans.slice(0,3).map(p=>`<button class="ma-leave-event ${p.status==='Disetujui'?'approved':p.status==='Ditolak'?'rejected':'pending'}" onclick="maOpenLeaveDetail('${p.id}')">${esc((p.mp_name||'').split(' ')[0])}</button>`).join('')}${plans.length>3?`<small>+${plans.length-3} lainnya</small>`:''}</div>`;}
+ for(let d=1;d<=days;d++){
+  const date=`${month}-${String(d).padStart(2,'0')}`,items=maLeaveCache.filter(x=>x.start_date<=date&&x.end_date>=date);
+  daysHtml+=`<div class="ma-leave-day"><b>${d}</b>${items.slice(0,3).map(x=>`<button class="ma-leave-event ${x.calendar_source==='absence'?'approved':x.status==='Disetujui'?'approved':x.status==='Ditolak'?'rejected':'pending'}" onclick="maOpenLeaveDetail('${x.id}')">${esc((x.mp_name||'').split(' ')[0])}</button>`).join('')}${items.length>3?`<small>+${items.length-3} lainnya</small>`:''}</div>`;
+ }
  $('maLeaveCalendarGrid').innerHTML=`<div class="ma-leave-calendar">${daysHtml}</div>`;
- $('maLeavePlanList').innerHTML=maLeaveCache.length?maLeaveCache.map(p=>`<div class="ma-leave-list-row"><div><b>${esc(p.mp_name)}</b><small>NPK ${esc(p.mp_npk)} · ${esc(p.area)} · ${esc(p.line_name||'-')}</small><small>${maLeaveDate(p.start_date)} – ${maLeaveDate(p.end_date)} · ${esc(p.leave_type||'Cuti')}</small></div><div class="ma-leave-list-actions"><span class="ma-chip ${p.status==='Disetujui'?'ok':p.status==='Ditolak'?'invalid':'pending'}">${esc(p.status)}</span><button class="secondary smallbtn" onclick="maOpenLeaveDetail('${p.id}')">DETAIL</button></div></div>`).join(''):'<p class="muted">Belum ada rencana cuti pada bulan ini.</p>';
+ $('maLeavePlanList').innerHTML=maLeaveCache.length?maLeaveCache.sort((a,b)=>a.start_date.localeCompare(b.start_date)).map(x=>`<div class="ma-leave-list-row"><div><b>${esc(x.mp_name)}</b><small>NPK ${esc(x.mp_npk)} · ${esc(x.area)} · ${esc(x.line_name||'-')}</small><small>${maLeaveDate(x.start_date)}${x.end_date!==x.start_date?' – '+maLeaveDate(x.end_date):''} · ${esc(x.leave_type||'Cuti')}</small></div><div class="ma-leave-list-actions"><span class="ma-chip ${x.calendar_source==='absence'||x.status==='Disetujui'?'ok':x.status==='Ditolak'?'invalid':'pending'}">${esc(x.status)}</span><button class="secondary smallbtn" onclick="maOpenLeaveDetail('${x.id}')">DETAIL</button></div></div>`).join(''):'<p class="muted">Belum ada rencana atau catatan cuti pada bulan ini.</p>';
 }
 async function maOpenLeaveForm(row=null){
  if(!maLeaveCanAdmin()){alert('Hanya Admin yang dapat membuat atau mengubah rencana cuti.');return;}
@@ -2225,6 +2237,7 @@ async function maSaveLeavePlan(){
 }
 async function maOpenLeaveDetail(id){
  const p=maLeaveCache.find(x=>String(x.id)===String(id));if(!p)return;
+ if(p.calendar_source==='absence'){alert(`CATATAN CUTI DARI INPUT ABSEN\n\nMP: ${p.mp_name} (${p.mp_npk})\nArea / Line: ${p.area} / ${p.mp_line||'-'}\nTanggal tidak masuk: ${p.absence_date}\nAlasan: ${p.reason}\nStatus dokumen: ${p.document_status||'-'}\nJenis dokumen: ${p.document_type||'-'}\nNomor dokumen: ${p.document_number||'-'}\nPemberitahuan FM: ${p.notice_status||'-'}\nCatatan: ${p.admin_note||'-'}\n\nUntuk koreksi data, buka menu Daftar Ketidakhadiran.`);return;}
  const info=`MP: ${p.mp_name} (${p.mp_npk})\nArea/Line: ${p.area} / ${p.line_name||'-'}\nPeriode: ${p.start_date} s.d. ${p.end_date}\nJenis: ${p.leave_type}\nCatatan: ${p.notes||'-'}\nStatus: ${p.status}`;
  if(maLeaveCanApprove()&&p.status==='Menunggu Persetujuan'){const action=prompt(info+'\n\nKetik SETUJUI, TOLAK, atau BATAL:','SETUJUI');if(!action||action.toUpperCase()==='BATAL')return;const status=action.toUpperCase()==='SETUJUI'?'Disetujui':action.toUpperCase()==='TOLAK'?'Ditolak':null;if(!status){alert('Pilihan tidak dikenal.');return;}const user=(await sb.auth.getUser()).data.user;const {error}=await sb.from('manpower_leave_plans').update({status,approved_by:user?.id||null,approved_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',p.id);if(error){alert('Gagal memproses persetujuan: '+error.message);return;}await maLoadLeaveCalendar();return;}
  const action=prompt(info+'\n\nKetik EDIT untuk ubah, HAPUS untuk menghapus (Admin), atau BATAL:','BATAL');if(!action||action.toUpperCase()==='BATAL')return;
