@@ -1112,7 +1112,7 @@ body.scanner-active #reader{
 #maInput .ma-notice-options label{display:flex;align-items:center;gap:7px;padding:10px;border:1px solid #dbe5ef;border-radius:11px;background:#fff;margin:0;font-size:12px;line-height:1.3}
 #maInput .ma-notice-options input{width:17px;height:17px;flex:0 0 auto}
 #maInput .ma-fm-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#maInput .ma-fm-detail{margin-top:9px}
+#maInput .ma-fm-detail{margin-top:0;grid-column:1/-1}
 #maInput .ma-doc-box{background:#f8fbff}
 #maInput .ma-actions-grid{align-items:end;margin-top:12px}
 #maInput .ma-submit-stack{display:flex;flex-direction:column;justify-content:flex-end}
@@ -1120,6 +1120,29 @@ body.scanner-active #reader{
 #maInput .ma-submit-stack .secondary{min-height:40px}
 @media(max-width:520px){#maInput .ma-input-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}#maInput .ma-notice-options{grid-template-columns:1fr 1fr}#maInput .ma-fm-grid{grid-template-columns:1fr 1fr}#maInput>.card{padding:13px}#maInput label{font-size:12px}#maInput input:not([type=radio]):not([type=file]),#maInput select{font-size:13px;padding:8px 9px;min-height:41px}}
 @media(max-width:360px){#maInput .ma-notice-options{grid-template-columns:1fr}#maInput .ma-actions-grid{grid-template-columns:1fr}#maInput .ma-submit-stack{display:grid;grid-template-columns:1fr 1fr;gap:8px}#maInput .ma-submit-stack .secondary{margin-top:0!important}}
+
+ 
+#maInput,#maInput *{box-sizing:border-box}
+#maInput>.card{width:100%;max-width:100%;overflow:hidden}
+#maInput .ma-input-grid,#maInput .ma-fm-grid,#maInput .ma-form-grid{width:100%;min-width:0}
+#maInput .ma-box{width:100%;max-width:100%;min-width:0}
+#maInput .ma-doc-box>.ma-input-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#maInput .ma-evidence-actions{grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+#maInput .ma-evidence-choice{width:100%;min-width:0;overflow-wrap:anywhere}
+#maInput .ma-evidence-choice b,#maInput .ma-evidence-choice small{overflow-wrap:anywhere}
+#maInput .ma-submit-stack{min-width:0}
+@media(max-width:520px){
+ #maInput .ma-input-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ #maInput .ma-fm-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ #maInput .ma-doc-box>.ma-input-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #maInput .ma-evidence-choice{padding:9px 6px;min-height:100px}
+ #maInput .ma-evidence-choice b{font-size:11px;line-height:1.25}
+ #maInput .ma-evidence-choice small{font-size:10px;line-height:1.2}
+}
+@media(max-width:360px){
+ #maInput .ma-input-grid,#maInput .ma-fm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #maInput .ma-notice-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 
 </style>
 <style>
@@ -1741,8 +1764,7 @@ header small{font-size:13px!important;line-height:1.1!important}
  <section id="maInput" class="hidden">
   <div class="card"><div class="topline"><h3 style="margin:0">Input Ketidakhadiran MP</h3><span class="pill">ADMIN</span></div>
    <div class="ma-form-grid ma-input-grid"><div><label>Tanggal tidak masuk *</label><input id="maDate" type="date"></div><div><label>Area *</label><select id="maArea" onchange="maLoadPics()"><option value="">Pilih area</option><option>FG</option><option>CKD</option><option>ENVIGO</option></select></div></div>
-   <div class="ma-form-grid ma-input-grid"><div><label>Nama MP *</label><select id="maPic"><option value="">Pilih nama MP</option></select>
-   </div><div class="ma-form-grid ma-input-grid"><div><label>Alasan tidak masuk *</label><select id="maReason" onchange="maToggleReason()"><option value="">Pilih alasan</option><option value="Cuti Terencana">Cuti Terencana</option><option value="Sakit">Sakit</option><option value="Izin Mendadak">Izin Mendadak</option><option value="Tidak Ada Pemberitahuan">Tidak Ada Pemberitahuan</option><option value="Lainnya">Lainnya</option></select></div></div>
+   <div class="ma-form-grid ma-input-grid"><div><label>Nama MP *</label><select id="maPic"><option value="">Pilih nama MP</option></select></div><div><label>Alasan tidak masuk *</label><select id="maReason" onchange="maToggleReason()"><option value="">Pilih alasan</option><option value="Cuti Terencana">Cuti Terencana</option><option value="Sakit">Sakit</option><option value="Izin Mendadak">Izin Mendadak</option><option value="Tidak Ada Pemberitahuan">Tidak Ada Pemberitahuan</option><option value="Lainnya">Lainnya</option></select></div></div>
    <div id="maSickPanel" class="ma-box hidden">
     <b>Informasi Kondisi Sakit</b>
     <label>Kondisi MP *</label>
