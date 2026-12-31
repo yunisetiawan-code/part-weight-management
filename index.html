@@ -2507,9 +2507,9 @@ async function maLoadReport(){
     return `<div class="ma-report-date"><div class="ma-report-date-top"><b>${esc(new Date(r.absence_date+'T00:00:00').toLocaleDateString('id-ID',{weekday:'short',day:'2-digit',month:'short',year:'numeric'}))}</b><span class="ma-chip ${pendingStatus.includes(r.document_status)?'pending':'ok'}">${esc(status)}</span></div><div class="ma-report-date-detail"><b>Alasan:</b> ${esc(r.reason||'-')} · <b>Dokumen:</b> ${esc(doc)}</div>${r.notice_status==='Sudah izin ke FM'?`<div class="ma-report-date-detail"><b>Izin FM:</b> ${esc(r.fm_name||'Nama FM tidak dicatat')} · ${esc(r.notice_channel||'-')}</div>`:''}${r.admin_note?`<div class="ma-report-date-detail"><b>Catatan:</b> ${esc(r.admin_note)}</div>`:''}</div>`;
    }).join('');
    const pend=g.items.filter(r=>pendingStatus.includes(r.document_status)).length;
-   return `<div class="ma-report-mp-card"><div class="ma-report-mp-head"><div><b>${esc(g.name)}</b><small>NPK ${esc(g.npk)} · Area ${esc(g.area)}</small></div><span class="ma-chip ${pend?'pending':'ok'}">${g.items.length} hari tidak masuk</span></div><div class="ma-report-mp-dates">${dateRows}</div></div>`;
+   return `<div class="ma-report-mp-card"><div class="ma-report-mp-head"><div><b>${esc(g.name)}</b><small>NPK ${esc(g.npk)} · ${esc(g.area)}</small></div><span class="ma-chip ${pend?'pending':'ok'}">${g.items.length} hari tidak masuk</span></div><div class="ma-report-mp-dates">${dateRows}</div></div>`;
   }).join('');
-  $('maReportSummary').innerHTML=`<div class="ma-stats"><div class="ma-stat red"><b>${rows.length}</b><span>Total kejadian</span></div><div class="ma-stat green"><b>${completeCount}</b><span>Dokumen lengkap / tidak perlu</span></div><div class="ma-stat orange"><b>${pendingCount}</b><span>Menunggu dokumen</span></div><div class="ma-stat blue"><b>${groups.size}</b><span>MP berbeda</span></div></div><table class="ma-table"><thead><tr><th>Area</th><th>Kejadian</th><th>Lengkap</th><th>Menunggu</th></tr></thead><tbody>${areas.map(a=>{const z=rows.filter(x=>x.area===a);return `<tr><th>${a}</th><td>${z.length}</td><td>${z.filter(x=>!pendingStatus.includes(x.document_status)).length}</td><td>${z.filter(x=>pendingStatus.includes(x.document_status)).length}</td></tr>`}).join('')}</tbody></table>${actionQueue}<h4>Rekap per MP – Tanggal & Alasan Tidak Masuk</h4><p class="muted">Setiap MP ditampilkan beserta tanggal ketidakhadiran, alasan, dan status dokumennya pada bulan ${esc(month)}.</p><div class="ma-report-mp-list">${mpCards||'<p class="muted">Belum ada data pada bulan ini.</p>'}</div>`;
+  $('maReportSummary').innerHTML=`<div class="ma-report-section-head"><h3>Ringkasan Bulanan</h3><span>${esc(month)}</span></div><div class="ma-stats ma-report-stats"><div class="ma-stat red"><b>${rows.length}</b><span>Total tidak masuk</span></div><div class="ma-stat green"><b>${completeCount}</b><span>Dokumen lengkap</span></div><div class="ma-stat orange"><b>${pendingCount}</b><span>Perlu dilengkapi</span></div><div class="ma-stat blue"><b>${groups.size}</b><span>Jumlah MP</span></div></div><div class="ma-report-section-head"><h3>Rekap Area</h3></div><div class="ma-report-table-wrap"><table class="ma-table"><thead><tr><th>Area</th><th>Total</th><th>Lengkap</th><th>Pending</th></tr></thead><tbody>${areas.map(a=>{const z=rows.filter(x=>x.area===a);return `<tr><th>${a}</th><td>${z.length}</td><td class="ma-count-good">${z.filter(x=>!pendingStatus.includes(x.document_status)).length}</td><td class="ma-count-warn">${z.filter(x=>pendingStatus.includes(x.document_status)).length}</td></tr>`}).join('')}</tbody></table></div>${actionQueue}<div class="ma-report-section-head"><h3>Riwayat Ketidakhadiran per MP</h3><span>${groups.size} MP</span></div><div class="ma-report-mp-list">${mpCards||'<div class="ma-report-empty">Belum ada data ketidakhadiran pada bulan ini.</div>'}</div>`;
  }catch(e){$('maReportSummary').innerHTML=`<div class="notice err">${esc(e.message||e)}</div>`;}
 }
 async function maReportQuickUpdate(id){
@@ -5500,4 +5500,43 @@ function maSaveNotePopup(){const n=document.getElementById('maNote'),t=document.
 .ma-calendar-detail-note{display:flex;flex-direction:column;gap:4px;margin-top:13px;padding:12px;border-radius:12px;background:#fff7df;color:#76500d;font-size:12px;line-height:1.45}
 .ma-calendar-detail-ok{width:100%;margin-top:13px;min-height:46px}
 @media(max-width:390px){.ma-calendar-detail-card{max-height:88vh}.ma-calendar-detail-grid .ma-confirm-row{grid-template-columns:104px 8px minmax(0,1fr);padding:9px 8px;gap:5px}.ma-calendar-detail-grid .ma-confirm-label,.ma-calendar-detail-grid .ma-confirm-value{font-size:11px}}
+
+
+/* Report monthly dashboard refresh */
+.ma-report-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:24px 0 12px}
+.ma-report-section-head h3{margin:0;color:#142d4d;font-size:19px;font-weight:800}
+.ma-report-section-head>span{font-size:12px;font-weight:700;color:#245987;background:#eaf3fc;border-radius:999px;padding:7px 11px}
+.ma-report-stats{gap:10px}
+.ma-report-stats .ma-stat{border:1px solid rgba(25,65,105,.06);border-radius:18px;min-height:112px;padding:16px}
+.ma-report-stats .ma-stat b{font-size:30px;line-height:1.1}
+.ma-report-stats .ma-stat span{font-size:13px;font-weight:700;line-height:1.25}
+.ma-report-table-wrap{overflow:hidden;border:1px solid #dce6f0;border-radius:16px;background:#fff}
+.ma-report-table-wrap .ma-table{margin:0;width:100%;border-collapse:separate;border-spacing:0}
+.ma-report-table-wrap .ma-table th,.ma-report-table-wrap .ma-table td{padding:12px 10px;text-align:center}
+.ma-report-table-wrap .ma-table thead th{background:#eaf2fb;color:#183b63;font-size:13px}
+.ma-report-table-wrap .ma-table tbody th{text-align:left;color:#173e69;background:#f5f8fc}
+.ma-count-good{color:#16804b;font-weight:800}.ma-count-warn{color:#c17a08;font-weight:800}
+.ma-report-action-queue{border:1px solid #f0d8a4;border-radius:16px;padding:14px;background:#fff9eb;margin-top:18px}
+.ma-report-action-queue.empty{background:#effaf4;border-color:#c8ead7}
+.ma-report-action-queue.empty b{display:block;color:#147347;font-size:16px;margin-bottom:4px}
+.ma-report-action-queue.empty small{color:#48675a}
+.ma-report-action-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.ma-report-action-title b{display:block;color:#704b0b;font-size:16px}
+.ma-report-action-title small{display:block;color:#806b48;margin-top:3px}
+.ma-report-action-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid #efdfbf}
+.ma-report-action-row>div{min-width:0}.ma-report-action-row b{display:block;color:#193653}
+.ma-report-action-row small{display:block;color:#64748b;margin-top:4px;line-height:1.35}
+.ma-report-action-btn{flex:0 0 auto;border:0;border-radius:12px;background:#1769aa;color:white;font-weight:800;padding:11px 13px;font-size:12px}
+.ma-report-mp-list{display:grid;gap:12px}
+.ma-report-mp-card{background:#fff;border:1px solid #dce6ef;border-radius:18px;padding:14px;box-shadow:0 3px 12px rgba(22,52,84,.04)}
+.ma-report-mp-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.ma-report-mp-head>div{min-width:0}.ma-report-mp-head b{display:block;color:#142f50;font-size:16px}
+.ma-report-mp-head small{display:block;color:#66788c;font-size:12px;margin-top:4px}
+.ma-report-date{border-top:1px solid #edf1f5;padding:11px 0 2px}
+.ma-report-date-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ma-report-date-top>b{color:#263f5b;font-size:13px}
+.ma-report-date-detail{font-size:12px;color:#667587;line-height:1.45;margin-top:6px}
+.ma-report-date-detail b{color:#334b66}
+.ma-report-empty{padding:22px;text-align:center;border:1px dashed #cbd8e5;border-radius:15px;color:#64748b;background:#f8fafc}
+@media(max-width:480px){.ma-report-action-row{align-items:flex-start;flex-direction:column}.ma-report-action-btn{width:100%}.ma-report-stats .ma-stat{min-height:100px;padding:12px}.ma-report-stats .ma-stat span{font-size:12px}.ma-report-section-head h3{font-size:17px}.ma-report-table-wrap .ma-table th,.ma-report-table-wrap .ma-table td{padding:10px 6px;font-size:12px}}
 </style>
