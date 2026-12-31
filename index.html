@@ -2519,7 +2519,81 @@ async function maReportQuickUpdate(id){
  window.maCurrent=r;
  await maUpdateDocument();
 }
-async function maShareDailyImage(){const date=$('maDashDate').value||maToday();const rows=await maFetch(date);const c=document.createElement('canvas');c.width=1000;c.height=Math.max(650,300+rows.length*68);const x=c.getContext('2d');x.fillStyle='#f3f7fc';x.fillRect(0,0,c.width,c.height);x.fillStyle='#123e70';x.fillRect(0,0,c.width,150);x.fillStyle='#fff';x.font='bold 38px Arial';x.fillText('MANPOWER ABSENCE REPORT',42,62);x.font='24px Arial';x.fillText('PT KAYABA INDONESIA  |  '+new Date(date+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'}),42,108);const complete=rows.filter(r=>!['Menunggu Dokumen','Perlu Verifikasi','Dokumen Tidak Valid'].includes(r.document_status)).length,pending=rows.length-complete,noInfo=rows.filter(r=>r.notice_status==='Tidak ada informasi').length;x.fillStyle='#fff';x.fillRect(35,180,930,105);x.fillStyle='#152b45';x.font='bold 28px Arial';x.fillText(`TIDAK MASUK: ${rows.length}     LENGKAP: ${complete}     MENUNGGU: ${pending}     TANPA INFO: ${noInfo}`,55,244);let y=345;x.fillStyle='#123e70';x.font='bold 23px Arial';x.fillText('NAMA MP',45,y);x.fillText('AREA',490,y);x.fillText('ALASAN / STATUS',620,y);y+=24;for(const r of rows){x.fillStyle='#fff';x.fillRect(35,y,930,58);x.fillStyle='#18283b';x.font='bold 22px Arial';x.fillText(r.mp_name.slice(0,28),48,y+36);x.font='20px Arial';x.fillText(r.area,500,y+36);x.fillText((r.reason+' · '+(r.document_status==='Dokumen Lengkap'?'Lengkap':r.document_status==='Menunggu Dokumen'?'Menunggu surat':r.notice_status==='Tidak ada informasi'?'Tanpa info':'Tidak perlu surat')).slice(0,38),620,y+36);y+=66;}x.fillStyle='#123e70';x.fillRect(35,y+12,930,54);x.fillStyle='#fff';x.font='bold 19px Arial';x.fillText('Status mangkir tidak ditetapkan otomatis. Perlu klarifikasi dan keputusan berwenang.',52,y+46);const blob=await new Promise(res=>c.toBlob(res,'image/png'));const file=new File([blob],`Manpower-Absence-${date}.png`,{type:'image/png'});if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:'Manpower Absence Report'});}catch(e){if(e.name!=='AbortError')alert(e.message||e);}}else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;a.click();alert('Gambar diunduh. Silakan lampirkan ke WhatsApp.');}}
+async function maShareDailyImage(){
+ if(!sb){alert('Koneksi database belum tersedia.');return;}
+ const month=$('maMonth')?.value||maToday().slice(0,7);
+ const start=month+'-01';
+ const end=new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).toLocaleDateString('en-CA');
+ try{
+  const {data,error}=await sb.from('manpower_absences').select('*').gte('absence_date',start).lte('absence_date',end).order('absence_date');
+  if(error)throw error;
+  const rows=data||[];
+  const norm=v=>String(v||'').toLowerCase();
+  const isLeave=r=>/cuti/.test(norm(r.reason));
+  const isSick=r=>/sakit/.test(norm(r.reason))||/surat dokter/.test(norm(r.document_type));
+  // Mangkir hanya dihitung jika memang dicatat eksplisit; ketiadaan surat tidak otomatis berarti mangkir.
+  const isMangkir=r=>/mangkir/.test(norm(r.reason))||/mangkir/.test(norm(r.document_status));
+  const categories=[
+   {title:'CUTI',items:rows.filter(isLeave),color:'#1769aa'},
+   {title:'SAKIT / SURAT DOKTER',items:rows.filter(r=>isSick(r)&&!isLeave(r)),color:'#16804b'},
+   {title:'MANGKIR',items:rows.filter(isMangkir),color:'#b42318'},
+   {title:'LAINNYA',items:rows.filter(r=>!isLeave(r)&&!isMangkir(r)&&!isSick(r)),color:'#a56808'}
+  ];
+  const distinct=a=>new Set(a.map(r=>String(r.mp_npk||r.mp_name||'').toLowerCase())).size;
+  const dateFmt=d=>new Date(d+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'short'});
+  const monthLabel=new Date(start+'T00:00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'});
+  const c=document.createElement('canvas'),w=1200;
+  const lineCount=categories.reduce((n,g)=>n+Math.max(1,g.items.length),0);
+  c.width=w;c.height=Math.max(1050,610+lineCount*76);
+  const x=c.getContext('2d');
+  x.fillStyle='#f2f6fb';x.fillRect(0,0,w,c.height);
+  x.fillStyle='#122b49';x.fillRect(0,0,w,190);
+  x.fillStyle='#fff';x.font='bold 48px Arial';x.fillText('MANPOWER ABSENCE SUMMARY',48,76);
+  x.font='28px Arial';x.fillText('PT KAYABA INDONESIA  •  PERIODE '+monthLabel.toUpperCase(),50,132);
+  const cards=[
+   ['TOTAL ABSENSI',String(rows.length),'#fff0ef','#b42318'],
+   ['MP BERBEDA',String(distinct(rows)),'#eaf2ff','#1769aa'],
+   ['CUTI',String(categories[0].items.length),'#eaf4ff','#1769aa'],
+   ['SAKIT',String(categories[1].items.length),'#eaf8f0','#16804b'],
+   ['MANGKIR*',String(categories[2].items.length),'#fff0ef','#b42318']
+  ];
+  const cardW=208,gap=18;
+  cards.forEach((a,i)=>{const xx=40+i*(cardW+gap);x.fillStyle=a[2];x.fillRect(xx,220,cardW,135);x.fillStyle=a[3];x.font='bold 42px Arial';x.fillText(a[1],xx+18,278);x.font='bold 18px Arial';x.fillText(a[0],xx+18,323);});
+  let y=405;
+  x.fillStyle='#122b49';x.font='bold 30px Arial';x.fillText('RINCIAN KETIDAKHADIRAN',45,y);y+=28;
+  for(const group of categories){
+   x.fillStyle=group.color;x.fillRect(40,y,1120,54);
+   x.fillStyle='#fff';x.font='bold 24px Arial';x.fillText(`${group.title}  •  ${group.items.length} kejadian  •  ${distinct(group.items)} MP`,60,y+36);y+=66;
+   if(!group.items.length){
+    x.fillStyle='#fff';x.fillRect(40,y,1120,52);x.fillStyle='#667085';x.font='20px Arial';x.fillText('Tidak ada data pada periode ini.',60,y+34);y+=62;continue;
+   }
+   group.items.forEach(r=>{
+    x.fillStyle='#fff';x.fillRect(40,y,1120,66);
+    x.fillStyle='#183653';x.font='bold 21px Arial';
+    x.fillText(`${r.mp_name||'-'}  (${r.mp_npk||'-'})`,58,y+27);
+    x.font='18px Arial';x.fillStyle='#536579';
+    const doc=r.document_status||'Status dokumen belum diisi';
+    const info=`${dateFmt(r.absence_date)}  |  ${r.area||'-'}  |  ${r.reason||'-'}  |  ${doc}`;
+    x.fillText(info.slice(0,105),58,y+52);
+    y+=74;
+   });
+   y+=12;
+  }
+  x.fillStyle='#fff7e6';x.fillRect(40,y,1120,76);
+  x.fillStyle='#8a5a00';x.font='bold 18px Arial';x.fillText('*Mangkir hanya dihitung jika status/alasan dicatat eksplisit sebagai Mangkir.',58,y+31);
+  x.font='17px Arial';x.fillText('Tidak ada surat atau dokumen yang belum lengkap tidak otomatis dikategorikan Mangkir.',58,y+57);
+  const blob=await new Promise(resolve=>c.toBlob(resolve,'image/png'));
+  if(!blob)throw new Error('Gagal membuat gambar laporan.');
+  const file=new File([blob],`Manpower-Absence-Summary-${month}.png`,{type:'image/png'});
+  if(navigator.canShare?.({files:[file]})){
+   try{await navigator.share({files:[file],title:'Manpower Absence Summary '+monthLabel});}
+   catch(e){if(e.name!=='AbortError')throw e;}
+  }else{
+   const a=document.createElement('a');const url=URL.createObjectURL(blob);a.href=url;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+   alert('Gambar summary bulanan diunduh. Silakan lampirkan ke WhatsApp.');
+  }
+ }catch(e){alert('Gagal membuat summary WhatsApp: '+(e.message||e));}
+}
 
 async function showDashboardHome(){
  await stopActiveScanner();
