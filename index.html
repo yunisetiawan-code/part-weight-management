@@ -1787,9 +1787,19 @@ header small{font-size:13px!important;line-height:1.1!important}
 <input id="maDocFile" type="file" class="ma-evidence-hidden" accept="image/*,.pdf">
 <div id="maDocPreview" class="ma-evidence-preview"></div>
 <small class="muted">Ambil foto langsung atau pilih foto/PDF dari HP. Maksimal 10 MB. Nomor surat tetap bisa diisi tanpa melampirkan file.</small></div>
-   <div class="ma-form-grid ma-input-grid ma-actions-grid"><div><label>Catatan Admin</label><textarea id="maNote" rows="2" placeholder="Keterangan tambahan (opsional)"></textarea></div><div class="ma-submit-stack"><button class="ma-primary" onclick="maSaveAbsence()">SIMPAN KETIDAKHADIRAN</button><button class="secondary" style="width:100%;margin-top:8px" onclick="maResetForm()">RESET FORM</button></div></div><div id="maInputMsg"></div>
+   <div class="ma-note-launch"><button type="button" class="secondary" onclick="maOpenNotePopup()">＋ TAMBAH CATATAN ADMIN (OPSIONAL)</button><span id="maNoteState">Belum ada catatan</span></div>
+   <textarea id="maNote" rows="2" placeholder="Keterangan tambahan (opsional)" class="ma-note-storage" aria-hidden="true"></textarea>
+   <div class="ma-form-actions"><button type="button" class="ma-primary" onclick="maSaveAbsence()">SIMPAN KETIDAKHADIRAN</button><button type="button" class="secondary" onclick="maResetForm()">RESET FORM</button></div><div id="maInputMsg"></div>
   </div>
  </section>
+ <div id="maNotePopup" class="ma-note-overlay hidden" onclick="if(event.target===this)maCloseNotePopup()">
+  <div class="ma-note-dialog" role="dialog" aria-modal="true" aria-labelledby="maNoteTitle">
+   <div class="ma-note-dialog-head"><b id="maNoteTitle">Catatan Admin</b><button type="button" onclick="maCloseNotePopup()" aria-label="Tutup">✕</button></div>
+   <p class="muted">Tambahkan keterangan jika diperlukan. Catatan ini akan tersimpan bersama data ketidakhadiran.</p>
+   <textarea id="maNotePopupText" rows="4" placeholder="Tulis catatan tambahan..."></textarea>
+   <div class="ma-note-dialog-actions"><button type="button" class="secondary" onclick="maCloseNotePopup()">BATAL</button><button type="button" class="ma-primary" onclick="maSaveNotePopup()">SIMPAN CATATAN</button></div>
+  </div>
+ </div>
  <section id="maList" class="hidden"><div class="card"><div class="topline"><h3 style="margin:0">Daftar Ketidakhadiran</h3><button class="secondary smallbtn" onclick="maLoadList()">REFRESH</button></div>
   <div class="ma-form-grid"><div><label>Tanggal</label><input id="maListDate" type="date" onchange="maLoadList()"></div><div><label>Area</label><select id="maListArea" onchange="maLoadList()"><option value="">Semua Area</option><option>FG</option><option>CKD</option><option>ENVIGO</option></select></div></div><div id="maListRows">Belum ada data.</div>
  </div></section>
@@ -1950,6 +1960,17 @@ header small{font-size:13px!important;line-height:1.1!important}
 <div class="card" id="recentHistoryCard" style="display:none!important"><h2>Riwayat transaksi terbaru</h2><div id="history" class="muted">Belum ada data.</div><button class="secondary" style="width:100%;margin-top:12px" onclick="exportCsv()">Export CSV / Excel</button></div>
 </section>
 </div><div class="bottom"><span>Part Weight Management • Data tersimpan di Supabase</span></div>
+<div id="maCalendarAbsenceModal" class="ma-confirm-overlay hidden" onclick="if(event.target===this)maCloseCalendarAbsenceDetail()">
+ <div class="ma-confirm-card ma-calendar-detail-card">
+  <div class="ma-confirm-head ma-calendar-detail-head"><span>📋</span><div><b>DETAIL KETIDAKHADIRAN</b><small>Ringkasan data dari Input Absen MP</small></div><button type="button" onclick="maCloseCalendarAbsenceDetail()" aria-label="Tutup">✕</button></div>
+  <div class="ma-confirm-content">
+   <div class="ma-calendar-detail-section-title">INFORMASI MP</div>
+   <div id="maCalendarAbsenceSummary"></div>
+   <div class="ma-calendar-detail-note"><b>Catatan koreksi</b><span>Jika ada data yang salah atau dokumen perlu dilengkapi, buka menu Daftar Ketidakhadiran untuk melakukan perubahan.</span></div>
+   <button type="button" class="ma-primary ma-calendar-detail-ok" onclick="maCloseCalendarAbsenceDetail()">✓ TUTUP</button>
+  </div>
+ </div>
+</div>
 <script>
 const SUPABASE_URL="https://srkqatggdjsjdhcekgau.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_I6ksEsXN3Y8X896musNnZw_uQezO3DL";
@@ -2288,7 +2309,7 @@ async function maSaveLeavePlan(){
 }
 async function maOpenLeaveDetail(id){
  const p=maLeaveCache.find(x=>String(x.id)===String(id));if(!p)return;
- if(p.calendar_source==='absence'){alert(`CATATAN CUTI DARI INPUT ABSEN\n\nMP: ${p.mp_name} (${p.mp_npk})\nArea / Line: ${p.area} / ${p.mp_line||'-'}\nTanggal tidak masuk: ${p.absence_date}\nAlasan: ${p.reason}\nStatus dokumen: ${p.document_status||'-'}\nJenis dokumen: ${p.document_type||'-'}\nNomor dokumen: ${p.document_number||'-'}\nPemberitahuan FM: ${p.notice_status||'-'}\nCatatan: ${p.admin_note||'-'}\n\nUntuk koreksi data, buka menu Daftar Ketidakhadiran.`);return;}
+ if(p.calendar_source==='absence'){maOpenCalendarAbsenceDetail(p);return;}
  const info=`MP: ${p.mp_name} (${p.mp_npk})\nArea/Line: ${p.area} / ${p.line_name||'-'}\nPeriode: ${p.start_date} s.d. ${p.end_date}\nJenis: ${p.leave_type}\nCatatan: ${p.notes||'-'}\nStatus: ${p.status}`;
  if(maLeaveCanApprove()&&p.status==='Menunggu Persetujuan'){const action=prompt(info+'\n\nKetik SETUJUI, TOLAK, atau BATAL:','SETUJUI');if(!action||action.toUpperCase()==='BATAL')return;const status=action.toUpperCase()==='SETUJUI'?'Disetujui':action.toUpperCase()==='TOLAK'?'Ditolak':null;if(!status){alert('Pilihan tidak dikenal.');return;}const user=(await sb.auth.getUser()).data.user;const {error}=await sb.from('manpower_leave_plans').update({status,approved_by:user?.id||null,approved_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',p.id);if(error){alert('Gagal memproses persetujuan: '+error.message);return;}await maLoadLeaveCalendar();return;}
  const action=prompt(info+'\n\nKetik EDIT untuk ubah, HAPUS untuk menghapus (Admin), atau BATAL:','BATAL');if(!action||action.toUpperCase()==='BATAL')return;
@@ -2303,6 +2324,24 @@ function maToggleSickCondition(){/* Perkiraan tanggal kembali boleh kosong jika 
 function maOpenSickPanel(show){$('maSickPanel')?.classList.toggle('hidden',!show)}
 async function maUpdateSickEpisode(){if(appRole!=='admin'){alert('Hanya Admin.');return;}const r=window.maCurrent;if(!r)return;const condition=prompt('Kondisi sakit (Rawat Jalan / Rawat Inap / Sakit Berkelanjutan):',r.sick_condition||'Sakit Berkelanjutan');if(condition===null)return;const expected=prompt('Perkiraan tanggal kembali (YYYY-MM-DD), kosongkan jika belum diketahui:',r.sick_expected_return||'');if(expected===null)return;const note=prompt('Catatan perkembangan kondisi:',r.sick_note||'');if(note===null)return;const care=prompt('Status (Masih Sakit / Perlu Konfirmasi Perpanjangan / Sudah Kembali Bekerja):',r.sick_episode_status||'Masih Sakit');if(care===null)return;const actual=care==='Sudah Kembali Bekerja'?prompt('Tanggal kembali bekerja (YYYY-MM-DD):',maToday()):null;if(care==='Sudah Kembali Bekerja'&&actual===null)return;const payload={sick_condition:condition,sick_expected_return:expected||null,sick_note:note||null,sick_episode_status:care,sick_actual_return:actual||null,sick_last_updated:new Date().toISOString()};const {error}=await sb.from('manpower_absences').update(payload).eq('id',r.id);if(error){alert('Gagal memperbarui kondisi sakit: '+error.message);return;}Object.assign(r,payload);window.maCurrent=r;await maLoadDashboard();await maLoadList();await maOpenDetail(r.id);}
 
+function maOpenCalendarAbsenceDetail(p){
+ const rows=[
+  maConfirmRow('Nama MP / NPK',`<b>${esc(p.mp_name||'-')} (${esc(p.mp_npk||'-')})</b>`),
+  maConfirmRow('Area / Line',`<span class="ma-calendar-value-pill">${esc(p.area||'-')} / ${esc(p.mp_line||'-')}</span>`),
+  maConfirmRow('Tanggal tidak masuk',`<b>${esc(p.absence_date||'-')}</b>`),
+  maConfirmRow('Alasan tidak masuk',`<span class="ma-calendar-reason">${esc(p.reason||'-')}</span>`),
+  maConfirmRow('Status dokumen',`<span class="ma-calendar-doc ${p.document_status==='Dokumen Lengkap'?'complete':'pending'}">${esc(p.document_status||'Belum diperiksa')}</span>`),
+  maConfirmRow('Jenis dokumen',esc(p.document_type||'Belum ditentukan')),
+  maConfirmRow('Nomor surat',esc(p.document_number||'-')),
+  maConfirmRow('Pemberitahuan FM',esc(p.notice_status||'Tidak ada informasi')),
+  maConfirmRow('Nama FM',esc(p.fm_name||'-')),
+  maConfirmRow('Media / waktu',esc([p.notice_channel,p.notice_detail].filter(Boolean).join(' · ')||'-')),
+  maConfirmRow('Catatan Admin',esc(p.admin_note||'-'))
+ ];
+ $('maCalendarAbsenceSummary').innerHTML=`<div class="ma-confirm-grid ma-calendar-detail-grid">${rows.join('')}</div>`;
+ $('maCalendarAbsenceModal').classList.remove('hidden');
+}
+function maCloseCalendarAbsenceDetail(){$('maCalendarAbsenceModal')?.classList.add('hidden');}
 function maConfirmRow(label,value){
  const v=(value===null||value===undefined||value==='')?'-':value;
  return `<div class="ma-confirm-row"><span class="ma-confirm-label">${esc(label)}</span><span>:</span><span class="ma-confirm-value">${v}</span></div>`;
@@ -5421,4 +5460,44 @@ body.sp-keyboard-open #spWork .sp-inline-metric b{display:block!important;font-s
 .ma-leave-event{display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;border:0!important;border-radius:4px!important;padding:3px 4px!important;margin:2px 0!important;font-size:9px!important;font-weight:700!important;background:#fff0d5!important;color:#8a5a09!important}.ma-leave-event.approved{background:#e6f6ec!important;color:#187344!important}.ma-leave-event.rejected{background:#ffeded!important;color:#b4232c!important}.ma-leave-day small{font-size:9px;color:#64748b}
 .ma-leave-actions{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:14px}.ma-leave-list-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #e7edf4}.ma-leave-list-row>div:first-child{min-width:0}.ma-leave-list-row b{display:block;color:#173e68}.ma-leave-list-row small{display:block;color:#64748b;font-size:12px;margin-top:3px}.ma-leave-list-actions{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0}.ma-leave-modal-card{max-height:90vh;overflow:auto}
 @media(max-width:420px){.ma-leave-day{min-height:62px;padding:3px}.ma-leave-event{font-size:8px!important;padding:2px!important}.ma-leave-week{font-size:9px}.ma-leave-actions{grid-template-columns:1fr}}
+</style>
+<style>
+#maInput .ma-note-storage{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;left:-9999px!important}
+#maInput .ma-note-launch{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:13px 0 10px;padding:10px 12px;border:1px dashed #c8d9e9;border-radius:12px;background:#f7faff}
+#maInput .ma-note-launch button{width:auto;max-width:100%;margin:0;padding:10px 12px;font-size:12px}
+#maInput #maNoteState{font-size:11px;color:#66778b;text-align:right;flex:1;min-width:0}
+#maInput .ma-form-actions{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,.8fr);gap:10px;margin-top:12px;align-items:stretch}
+#maInput .ma-form-actions button{width:100%;min-width:0;min-height:48px;margin:0!important;white-space:normal;line-height:1.25;padding:11px 10px}
+#maInput .ma-form-actions .ma-primary{font-size:14px}
+.ma-note-overlay{position:fixed;inset:0;z-index:10050;background:rgba(10,25,45,.58);display:flex;align-items:center;justify-content:center;padding:18px}
+.ma-note-overlay.hidden{display:none!important}
+.ma-note-dialog{width:min(440px,100%);background:#fff;border-radius:18px;padding:17px;box-shadow:0 18px 55px rgba(0,0,0,.25)}
+.ma-note-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#173b63;font-size:18px}
+.ma-note-dialog-head button{border:0;background:#edf4fb;border-radius:10px;width:38px;height:38px;font-size:18px}
+.ma-note-dialog p{font-size:13px;line-height:1.45;margin:10px 0;color:#64748b}
+.ma-note-dialog textarea{width:100%;box-sizing:border-box;min-height:110px;border:1px solid #cbd8e5;border-radius:12px;padding:12px;font:inherit;resize:vertical}
+.ma-note-dialog-actions{display:grid;grid-template-columns:1fr 1.3fr;gap:9px;margin-top:12px}
+.ma-note-dialog-actions button{width:100%;min-height:44px;margin:0!important}
+@media(max-width:380px){#maInput .ma-note-launch{align-items:flex-start;flex-direction:column}#maInput #maNoteState{text-align:left}#maInput .ma-form-actions{grid-template-columns:1fr 1fr}#maInput .ma-form-actions button{font-size:12px}}
+</style>
+<script>
+function maOpenNotePopup(){const n=document.getElementById('maNote'),t=document.getElementById('maNotePopupText'),p=document.getElementById('maNotePopup');if(n&&t)t.value=n.value||'';if(p)p.classList.remove('hidden');}
+function maCloseNotePopup(){const p=document.getElementById('maNotePopup');if(p)p.classList.add('hidden');}
+function maSaveNotePopup(){const n=document.getElementById('maNote'),t=document.getElementById('maNotePopupText'),st=document.getElementById('maNoteState');if(n&&t)n.value=t.value.trim();if(st)st.textContent=n&&n.value?'Catatan sudah ditambahkan':'Belum ada catatan';maCloseNotePopup();}
+</script>
+<style>
+.ma-calendar-detail-card{width:min(560px,100%);max-height:min(90vh,820px);overflow:auto;border-radius:20px}
+.ma-calendar-detail-head{background:linear-gradient(110deg,#12365e,#1d5c91);align-items:center;gap:12px}
+.ma-calendar-detail-head>div{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.ma-calendar-detail-head small{font-size:11px;font-weight:500;opacity:.9}
+.ma-calendar-detail-section-title{font-size:11px;font-weight:800;letter-spacing:.7px;color:#24618e;margin:0 0 9px}
+.ma-calendar-detail-grid .ma-confirm-row{grid-template-columns:minmax(112px,.9fr) 10px minmax(0,1.3fr);gap:7px;padding:11px 12px;align-items:start}
+.ma-calendar-detail-grid .ma-confirm-label{font-size:12px;color:#65758a;font-weight:650}
+.ma-calendar-detail-grid .ma-confirm-value{font-size:13px;color:#142b46;font-weight:650;overflow-wrap:anywhere;line-height:1.4}
+.ma-calendar-value-pill,.ma-calendar-reason,.ma-calendar-doc{display:inline-block;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:800}
+.ma-calendar-value-pill{background:#e9f3ff;color:#15538a}.ma-calendar-reason{background:#fff1c9;color:#86540a}
+.ma-calendar-doc.complete{background:#e2f7e9;color:#167344}.ma-calendar-doc.pending{background:#fff0d6;color:#895a08}
+.ma-calendar-detail-note{display:flex;flex-direction:column;gap:4px;margin-top:13px;padding:12px;border-radius:12px;background:#fff7df;color:#76500d;font-size:12px;line-height:1.45}
+.ma-calendar-detail-ok{width:100%;margin-top:13px;min-height:46px}
+@media(max-width:390px){.ma-calendar-detail-card{max-height:88vh}.ma-calendar-detail-grid .ma-confirm-row{grid-template-columns:104px 8px minmax(0,1fr);padding:9px 8px;gap:5px}.ma-calendar-detail-grid .ma-confirm-label,.ma-calendar-detail-grid .ma-confirm-value{font-size:11px}}
 </style>
